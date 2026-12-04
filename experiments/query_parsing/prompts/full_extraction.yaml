@@ -10,6 +10,17 @@ system_template: |-
   - Price filters: {{"feature": "price", "operator": "lte" | "gte" | "around", "value": <number>}}
   - Residual: ["<concept 1>", ...] (empty array [] when no residual concepts remain).
 
+  {rules_text}
+
+  SUPPORTED FEATURES AND DEFINITIONS FOR {category_upper}
+  {defs_text}
+
+  FEW-SHOT EXAMPLES (Category: {category})
+  {examples_text}
+user_template: |-
+  Category: {category}
+  Query: {query}
+rules_template: |-
   FILTER RULES FOR {category_upper}
   1. Extract only requirements explicitly expressed in the query. Never infer unmentioned features from the garment category or from another feature.
   2. Single-choice features ({single_feats}) and 'brand' use 'in' (positive, OR for multiple values) and 'not_in' (explicit exclusions).
@@ -40,12 +51,3 @@ system_template: |-
      - Excluded shade ('not turquoise', 'not emerald') stays in residual with NO color filter.
   {substyle_lines}
   4. Keep unsupported attributes in residual: sizes ('2x', '3xl', '34 x 28', 'tall', 'plus', 'big and tall'), target age ('boys', 'girls', 'kids', 'unisex'), fabric/construction details ('soft', 'lace', 'faux leather', 'stretch', 'with pockets', 'quilted', 'ribbed', 'fleece'), occasions ('for hiking', 'for work', 'for summer'), and graphics/themes ('star wars', 'nirvana', 'vintage', 'boho').
-
-  SUPPORTED FEATURES AND DEFINITIONS FOR {category_upper}
-  {defs_text}
-
-  FEW-SHOT EXAMPLES (Category: {category})
-  {examples_text}
-user_template: |-
-  Category: {category}
-  Query: {query}

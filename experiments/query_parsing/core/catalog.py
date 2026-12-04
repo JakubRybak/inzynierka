@@ -152,6 +152,23 @@ def build_cerebras_full_schema(category: str, catalog: Dict[str, Dict[str, Dict[
     }
 
 
+def build_cerebras_single_schema(catalog):
+    """Constrain the flat response format; category-specific validation runs afterwards."""
+    schema = build_cerebras_open_schema()
+    clauses = schema["properties"]["filters"]["items"]["anyOf"]
+    categorical = clauses[1]["properties"]
+    categorical["feature"]["enum"] = sorted({"brand"}.union(*catalog.values()))
+    categorical["operator"]["enum"] = sorted(set(SINGLE_OPERATORS).union(
+        op for features in catalog.values() for spec in features.values() for op in spec["operators"]
+    ))
+    schema["properties"] = {
+        "category": {"type": "string", "enum": [*catalog, "outside"]},
+        **schema["properties"],
+    }
+    schema["required"] = list(schema["properties"])
+    return schema
+
+
 def build_vertex_full_schema(category: str, catalog: Dict[str, Dict[str, Dict[str, Any]]]) -> Dict[str, Any]:
     """Build Vertex AI responseSchema for full LLM extraction."""
     branches: List[Dict[str, Any]] = [
