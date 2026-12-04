@@ -18,7 +18,6 @@ import common
 RANKING = common.SEARCH_UI / "ranking_data"
 CONCEPTS_YAML = RANKING / "concepts.yaml"
 SCORES = RANKING / "concept_scores.parquet"
-NAMES = RANKING / "concept_names.parquet"
 FILE = "concepts.parquet"
 PREFIX = "concept__"
 

@@ -2,7 +2,7 @@
 Builds the search index: extracted features + product metadata + images -> data/index.parquet.
 Product embeddings are the precomputed description and main image embeddings of the pilot. When
 ranking_data/concept_scores.parquet exists, its concept scores become concept__<id> columns and the concept names with
-their embeddings go to data/concepts.parquet (names from ranking_data/concept_names.parquet; a new name costs one
+their embeddings go to data/concepts.parquet (a name already there keeps its embedding; a new name costs one
 embedding call). The phrases of ranking_data/phrase_bank.jsonl are embedded into data/bank_embeddings.npz for the bank
 ranking (one call per phrase not embedded there yet; under $0.01 for the whole bank), and the colour names of
 ranking_data/color_names.parquet into data/color_embeddings.npz, and the detail names of
@@ -85,11 +85,10 @@ def main():
     concept_info = None
     if not args.no_concepts and args.concept_scores.exists():
         concept_list = concepts.load_list()
-        names = pd.read_parquet(concepts.NAMES) if concepts.NAMES.exists() else None
+        names = pd.read_parquet(args.output / concepts.FILE) if (args.output / concepts.FILE).exists() else None
         embedder = common.QueryEmbedder(manifest["model"], manifest["output_dimensionality"])
         d, rows, scored, partial = concepts.build(d, concept_list, pd.read_parquet(args.concept_scores), names,
                                                   lambda name: embedder(common.query_text(name)))
-        rows[["id", "name", "embedding"]].to_parquet(concepts.NAMES, index=False)
         categories = sorted(c for c, ids in scored.items() if len(ids) == len(concept_list))
         concept_info = dict(yaml=common.repo_relative(concepts.CONCEPTS_YAML), yaml_sha256=concepts.file_hash(concepts.CONCEPTS_YAML),
                             scores=common.repo_relative(args.concept_scores),
