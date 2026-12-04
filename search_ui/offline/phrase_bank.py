@@ -5,8 +5,8 @@ concepts, labelled offline by Gemini.
     python search_ui/offline/phrase_bank.py              # plan and cost, no API calls
     python search_ui/offline/phrase_bank.py --execute    # paid calls, then the bank
 
-Phrases: the current bank, the soft phrases of real ESCI clothing queries and of the category lists
-(concept_candidates.py), and Polish and Spanish versions of the most frequent ones. Polish forms of every detail name
+Phrases: the current bank, the soft phrases of real English ESCI clothing queries and of the category lists
+(concept_candidates.py), and Polish versions of the most frequent ones. Polish forms of every detail name
 (details.py) and colour name (colours.py), and of light and dark basic colours, come labelled from their English
 name: "z haftem" and "haftu" ask for embroidery, "jasnoczerwona" is light red with its colour. The bank keeps no
 negated forms: a negation is read from the phrase at search time ("bez haftu" -> "haftu", with a minus). A phrase
@@ -96,13 +96,16 @@ def test_phrases():
 
 def sources():
     """-> Counter of phrase -> number of queries (or lists) it comes from. A phrase of a benchmark test query is kept
-    only when ESCI queries or the category lists have it too: the older bank mixed benchmark phrases in."""
+    only when ESCI queries or the category lists have it too: the older bank mixed benchmark phrases in. The Spanish
+    ESCI queries that concept_candidates.py also reads are left out."""
     old = Counter({r["phrase"]: r["queries"] for r in bank.load_rows(OLD_BANK if OLD_BANK.exists() else bank.BANK)})
     new = Counter()
+    locale = {q: x["locale"] for q, x in concept_candidates.esci_queries().items()}
     for r in concept_candidates.logged(concept_candidates.EXTRACT_LOG, concept_candidates.prompt_version(
             concept_candidates.EXTRACT)):
         for item in r["items"]:
-            new.update({bank.normalize_phrase(x["phrase"]) for x in item["phrases"]})
+            if locale.get(item["query"]) == "us":
+                new.update({bank.normalize_phrase(x["phrase"]) for x in item["phrases"]})
     for r in concept_candidates.logged(concept_candidates.GENERATE_LOG, concept_candidates.prompt_version(
             concept_candidates.GENERATE)):
         new.update(bank.normalize_phrase(v) for values in r["lists"].values() for v in values)
@@ -270,7 +273,8 @@ def stamp():
 
 
 def variants(counts, execute, budget):
-    """Polish and Spanish versions of the most frequent English soft phrases (new phrases only)."""
+    """Polish versions of the most frequent English soft phrases (new phrases only); the Spanish versions the prompt
+    also asks for are not used."""
     v = version(VARIANT)
     soft = [p for p, _ in counts.most_common() if p.isascii()][:TOP_FOR_VARIANTS]
     done = {x["phrase"] for r in logged(VARIANTS, v) for x in r["items"]}
@@ -289,7 +293,7 @@ def variants(counts, execute, budget):
     out = Counter()
     for r in logged(VARIANTS, v):
         for x in r["items"]:
-            out.update(bank.normalize_phrase(t) for t in x["polish"] + x["spanish"])
+            out.update(bank.normalize_phrase(t) for t in x["polish"])
     out.pop("", None)
     return out
 

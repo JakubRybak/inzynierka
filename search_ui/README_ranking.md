@@ -8,7 +8,7 @@ The ranking orders the products that passed the filters; it never adds or remove
 - **product colours**: one to three colours of every product with their share, given offline by Gemini;
 - **product details**: the details of every product (lace, sequins, cable knit, a skull graphic) with their extent,
   given offline by Gemini;
-- **the phrase bank**: 7,493 residual phrases, labelled offline with what they ask for.
+- **the phrase bank**: 7,316 residual phrases, labelled offline with what they ask for.
 
 The default ranking adds a second stage: Jev 1.14 regrades the first 30 products from their text and main photo.
 This is the state of 2026-11-17.
@@ -98,8 +98,8 @@ Each phrase of `ranking_data/phrase_bank.jsonl` has the following labels:
 - an English version;
 - the concepts it asks for.
 
-The phrases come from Amazon ESCI clothing queries, typical needs listed per category, an earlier bank, and Polish
-and Spanish versions of the most frequent ones. Phrases found only in benchmark test queries are left out.
+The phrases come from English Amazon ESCI clothing queries, typical needs listed per category, an earlier bank, and
+Polish versions of the most frequent ones. Phrases found only in benchmark test queries are left out.
 
 The bank also has the Polish forms of every detail name and colour name, and of light and dark basic colours, with
 and without diacritics ("z haftem", "haftowana", "haftu"; "jasnoczerwona", "w kolorze pudrowego różu"). Gemini
