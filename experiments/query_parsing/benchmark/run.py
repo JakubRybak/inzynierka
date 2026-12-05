@@ -16,6 +16,7 @@ from ..clients.jev import (
     normalize_query,
 )
 from ..clients.llm import (
+    InvalidModelResponse,
     GPT_OSS_MODEL,
     QWEN_MODEL,
     CerebrasClient,
@@ -144,7 +145,7 @@ def run_benchmark(
 
     # 1. Jev Stage: category & closed_features (only if a split_* config is selected)
     run_closed_features = "closed_features" in needed_stages
-    needs_jev = any(
+    needs_jev = "category" in needed_stages and any(
         "category" not in q["stages"]
         or (
             run_closed_features
@@ -198,13 +199,20 @@ def run_benchmark(
             cat = q["stages"]["category"]["category"]
             if cat is None or "full_gemini" in q["stages"]:
                 continue
-            res = gemini.extract_full(q["query"], cat, catalog)
-            q["stages"]["full_gemini"] = {
-                "filters": res.parsed["filters"],
-                "residual": res.parsed["residual"],
-                "latency_seconds": round(res.latency_seconds, 4),
-                "cost_usd": round(res.cost_usd, 6),
-            }
+            try:
+                res = gemini.extract_full(q["query"], cat, catalog)
+                q["stages"]["full_gemini"] = {
+                    "filters": res.parsed["filters"],
+                    "residual": res.parsed["residual"],
+                    "latency_seconds": round(res.latency_seconds, 4),
+                    "cost_usd": round(res.cost_usd, 6),
+                }
+            except InvalidModelResponse as error:
+                q["stages"]["full_gemini"] = {
+                    "status": "invalid_response", "error": str(error),
+                    "raw_response": error.raw_response,
+                    "latency_seconds": error.latency_seconds, "cost_usd": error.cost_usd,
+                }
             save_state()
             print(
                 f"  [full_gemini] {q['index']+1}/{len(queries)} t={res.latency_seconds:.3f}s | {q['query']}",
@@ -231,23 +239,37 @@ def run_benchmark(
             if cat is None:
                 continue
             if run_full_qwen and "full_qwen" not in q["stages"]:
-                res_full = qwen.extract_full(q["query"], cat, catalog)
-                q["stages"]["full_qwen"] = {
-                    "filters": res_full.parsed["filters"],
-                    "residual": res_full.parsed["residual"],
-                    "latency_seconds": round(res_full.latency_seconds, 4),
-                    "cost_usd": round(res_full.cost_usd, 6),
-                }
+                try:
+                    res_full = qwen.extract_full(q["query"], cat, catalog)
+                    q["stages"]["full_qwen"] = {
+                        "filters": res_full.parsed["filters"],
+                        "residual": res_full.parsed["residual"],
+                        "latency_seconds": round(res_full.latency_seconds, 4),
+                        "cost_usd": round(res_full.cost_usd, 6),
+                    }
+                except InvalidModelResponse as error:
+                    q["stages"]["full_qwen"] = {
+                        "status": "invalid_response", "error": str(error),
+                        "raw_response": error.raw_response,
+                        "latency_seconds": error.latency_seconds, "cost_usd": error.cost_usd,
+                    }
                 save_state()
             if run_open_qwen and "open_qwen" not in q["stages"]:
                 closed_filters = q["stages"]["closed_features"]["filters"]
-                res_open = qwen.extract_open(q["query"], cat, closed_filters, catalog)
-                q["stages"]["open_qwen"] = {
-                    "filters": res_open.parsed["filters"],
-                    "residual": res_open.parsed["residual"],
-                    "latency_seconds": round(res_open.latency_seconds, 4),
-                    "cost_usd": round(res_open.cost_usd, 6),
-                }
+                try:
+                    res_open = qwen.extract_open(q["query"], cat, closed_filters, catalog)
+                    q["stages"]["open_qwen"] = {
+                        "filters": res_open.parsed["filters"],
+                        "residual": res_open.parsed["residual"],
+                        "latency_seconds": round(res_open.latency_seconds, 4),
+                        "cost_usd": round(res_open.cost_usd, 6),
+                    }
+                except InvalidModelResponse as error:
+                    q["stages"]["open_qwen"] = {
+                        "status": "invalid_response", "error": str(error),
+                        "raw_response": error.raw_response,
+                        "latency_seconds": error.latency_seconds, "cost_usd": error.cost_usd,
+                    }
                 save_state()
             msg_parts = [f"  [Qwen 3.8 27B] {q['index']+1}/{len(queries)}"]
             if run_full_qwen:
@@ -277,23 +299,37 @@ def run_benchmark(
             if cat is None:
                 continue
             if run_full_gpt and "full_gpt_oss" not in q["stages"]:
-                res_full = gpt.extract_full(q["query"], cat, catalog)
-                q["stages"]["full_gpt_oss"] = {
-                    "filters": res_full.parsed["filters"],
-                    "residual": res_full.parsed["residual"],
-                    "latency_seconds": round(res_full.latency_seconds, 4),
-                    "cost_usd": round(res_full.cost_usd, 6),
-                }
+                try:
+                    res_full = gpt.extract_full(q["query"], cat, catalog)
+                    q["stages"]["full_gpt_oss"] = {
+                        "filters": res_full.parsed["filters"],
+                        "residual": res_full.parsed["residual"],
+                        "latency_seconds": round(res_full.latency_seconds, 4),
+                        "cost_usd": round(res_full.cost_usd, 6),
+                    }
+                except InvalidModelResponse as error:
+                    q["stages"]["full_gpt_oss"] = {
+                        "status": "invalid_response", "error": str(error),
+                        "raw_response": error.raw_response,
+                        "latency_seconds": error.latency_seconds, "cost_usd": error.cost_usd,
+                    }
                 save_state()
             if run_open_gpt and "open_gpt_oss" not in q["stages"]:
                 closed_filters = q["stages"]["closed_features"]["filters"]
-                res_open = gpt.extract_open(q["query"], cat, closed_filters, catalog)
-                q["stages"]["open_gpt_oss"] = {
-                    "filters": res_open.parsed["filters"],
-                    "residual": res_open.parsed["residual"],
-                    "latency_seconds": round(res_open.latency_seconds, 4),
-                    "cost_usd": round(res_open.cost_usd, 6),
-                }
+                try:
+                    res_open = gpt.extract_open(q["query"], cat, closed_filters, catalog)
+                    q["stages"]["open_gpt_oss"] = {
+                        "filters": res_open.parsed["filters"],
+                        "residual": res_open.parsed["residual"],
+                        "latency_seconds": round(res_open.latency_seconds, 4),
+                        "cost_usd": round(res_open.cost_usd, 6),
+                    }
+                except InvalidModelResponse as error:
+                    q["stages"]["open_gpt_oss"] = {
+                        "status": "invalid_response", "error": str(error),
+                        "raw_response": error.raw_response,
+                        "latency_seconds": error.latency_seconds, "cost_usd": error.cost_usd,
+                    }
                 save_state()
             msg_parts = [f"  [GPT-OSS-120B] {q['index']+1}/{len(queries)}"]
             if run_full_gpt:
@@ -302,6 +338,28 @@ def run_benchmark(
                 msg_parts.append(f"open={q['stages']['open_gpt_oss']['latency_seconds']:.3f}s")
             msg_parts.append(f"| {q['query']}")
             print(" ".join(msg_parts), flush=True)
+
+    for name in selected_configs:
+        spec = CONFIGS[name]
+        if spec["architecture"] != "single":
+            continue
+        pending = [q for q in queries if name not in q["stages"]]
+        if pending:
+            client = CerebrasClient(model=spec["model"], reasoning_effort=spec["reasoning_effort"])
+            for q in pending:
+                try:
+                    result = client.extract_single(q["query"], catalog)
+                    q["stages"][name] = {
+                        **result.parsed, "latency_seconds": round(result.latency_seconds, 4),
+                        "cost_usd": round(result.cost_usd, 6),
+                    }
+                except InvalidModelResponse as error:
+                    q["stages"][name] = {
+                        "status": "invalid_response", "error": str(error),
+                        "raw_response": error.raw_response,
+                        "latency_seconds": error.latency_seconds, "cost_usd": error.cost_usd,
+                    }
+                save_state()
 
     # 5. Assemble end-to-end predictions and evaluate selected configurations
     clean_summaries: Dict[str, Any] = {}
@@ -314,9 +372,23 @@ def run_benchmark(
     for canon in selected_configs:
         cases: List[Dict[str, Any]] = []
         for q in queries:
-            assembled = assemble_stage_prediction(q["stages"], canon)
+            failed = [q["stages"][key] for key in CONFIGS[canon]["required_stages"]
+                      if q["stages"].get(key, {}).get("status") == "invalid_response"]
+            if failed:
+                stages = [q["stages"][key] for key in CONFIGS[canon]["required_stages"]
+                          if key in q["stages"]]
+                assembled = {
+                    "predicted": {"category": "__invalid_response__", "filters": [], "residual": []},
+                    "step1_latency_seconds": 0.0, "step2_1_latency_seconds": 0.0,
+                    "step2_llm_latency_seconds": 0.0,
+                    "total_latency_seconds": sum(stage["latency_seconds"] for stage in stages),
+                    "total_cost_usd": sum(stage["cost_usd"] for stage in stages),
+                }
+            else:
+                assembled = assemble_stage_prediction(q["stages"], canon)
             cases.append(
                 {
+                    "admissible": not failed,
                     "query": q["query"],
                     "expected": q["expected"],
                     "predicted": assembled["predicted"],
@@ -328,6 +400,11 @@ def run_benchmark(
                 }
             )
         clean_summaries[canon] = evaluate_predictions(cases)
+        valid_count = sum(case["admissible"] for case in cases)
+        clean_summaries[canon]["admissibility"] = {
+            "valid": valid_count, "invalid": len(cases) - valid_count,
+            "valid_pct": round(100 * valid_count / len(cases), 1) if cases else 0.0,
+        }
 
     state["summaries"] = clean_summaries
     save_state()

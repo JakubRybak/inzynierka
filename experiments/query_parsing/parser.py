@@ -77,6 +77,16 @@ CONFIGS: Dict[str, Dict[str, Any]] = {
     },
 }
 
+for model_name in ("qwen", "gpt_oss"):
+    name = f"single_{model_name}"
+    CONFIGS[name] = {
+        **CONFIGS[f"full_{model_name}"],
+        "name": name, "architecture": "single", "stage_key": name,
+        "required_stages": (name,), "label": f"Single · {CONFIGS[f'full_{model_name}']['model']}",
+        "stage_description": "Category, filters and residual in one call",
+    }
+
+
 CONFIG_ALIASES: Dict[str, str] = {k: k for k in CONFIGS}
 
 
@@ -109,6 +119,14 @@ def assemble_stage_prediction(stages: Dict[str, Any], config: str) -> Dict[str, 
     """Assemble predicted output and stage latencies/costs for a single query from recorded stages."""
     canon = resolve_config_name(config)
     spec = CONFIGS[canon]
+    if spec["architecture"] == "single":
+        stage = stages[canon]
+        return {
+            "predicted": {key: stage[key] for key in ("category", "filters", "residual")},
+            "step1_latency_seconds": 0.0, "step2_1_latency_seconds": 0.0,
+            "step2_llm_latency_seconds": stage["latency_seconds"],
+            "total_latency_seconds": stage["latency_seconds"], "total_cost_usd": stage["cost_usd"],
+        }
     s_cat = stages["category"]
     cat = s_cat["category"]
     t1 = float(s_cat["latency_seconds"])
@@ -162,7 +180,7 @@ def assemble_stage_prediction(stages: Dict[str, Any], config: str) -> Dict[str, 
 
 
 class QueryParser:
-    """Reusable, thread-safe query parser supporting all 5 pipeline configurations."""
+    """Reusable, thread-safe query parser supporting all pipeline configurations."""
 
     def __init__(
         self,
@@ -216,7 +234,8 @@ class QueryParser:
         """Warm up network connections for the specified configurations."""
         resolved = resolve_config_list(configs)
         timings: Dict[str, float] = {}
-        timings["jev"] = self._get_jev().warmup()
+        if any(CONFIGS[c]["architecture"] != "single" for c in resolved):
+            timings["jev"] = self._get_jev().warmup()
         for cfg_name in resolved:
             spec = CONFIGS[cfg_name]
             if spec["provider"] == "vertex" and "gemini" not in timings:
@@ -243,50 +262,55 @@ class QueryParser:
 
         canon = resolve_config_name(config)
         spec = CONFIGS[canon]
-        jev = self._get_jev()
+        if spec["architecture"] == "single":
+            call = self._get_cerebras(spec).extract_single(query, self.catalog)
+            stages = {canon: {**call.parsed, "latency_seconds": call.latency_seconds,
+                              "cost_usd": call.cost_usd}}
+        else:
+            jev = self._get_jev()
 
-        cat_res = jev.call(category_payload(query))
-        choice = cat_res.answers["category"]["choice"]
-        category = None if choice == "outside" else choice
+            cat_res = jev.call(category_payload(query))
+            choice = cat_res.answers["category"]["choice"]
+            category = None if choice == "outside" else choice
 
-        stages: Dict[str, Any] = {
-            "category": {
-                "category": category,
-                "latency_seconds": round(cat_res.latency_seconds, 4),
-                "cost_usd": round(cat_res.cost_usd, 6),
+            stages: Dict[str, Any] = {
+                "category": {
+                    "category": category,
+                    "latency_seconds": round(cat_res.latency_seconds, 4),
+                    "cost_usd": round(cat_res.cost_usd, 6),
+                }
             }
-        }
 
-        if category is not None:
-            if spec["architecture"] == "full":
-                if spec["provider"] == "vertex":
-                    llm_res = self._get_gemini().extract_full(query, category, self.catalog)
+            if category is not None:
+                if spec["architecture"] == "full":
+                    if spec["provider"] == "vertex":
+                        llm_res = self._get_gemini().extract_full(query, category, self.catalog)
+                    else:
+                        llm_res = self._get_cerebras(spec).extract_full(query, category, self.catalog)
+                    stages[spec["stage_key"]] = {
+                        "filters": llm_res.parsed["filters"],
+                        "residual": llm_res.parsed["residual"],
+                        "latency_seconds": round(llm_res.latency_seconds, 4),
+                        "cost_usd": round(llm_res.cost_usd, 6),
+                    }
                 else:
-                    llm_res = self._get_cerebras(spec).extract_full(query, category, self.catalog)
-                stages[spec["stage_key"]] = {
-                    "filters": llm_res.parsed["filters"],
-                    "residual": llm_res.parsed["residual"],
-                    "latency_seconds": round(llm_res.latency_seconds, 4),
-                    "cost_usd": round(llm_res.cost_usd, 6),
-                }
-            else:
-                fp, fmap = closed_features_payload(query, category, self.catalog)
-                feat_res = jev.call(fp)
-                closed_filters = filters_from_answers(feat_res.answers, category, self.catalog, fmap)
-                stages["closed_features"] = {
-                    "filters": closed_filters,
-                    "latency_seconds": round(feat_res.latency_seconds, 4),
-                    "cost_usd": round(feat_res.cost_usd, 6),
-                }
-                open_res = self._get_cerebras(spec).extract_open(
-                    query, category, closed_filters, self.catalog
-                )
-                stages[spec["stage_key"]] = {
-                    "filters": open_res.parsed["filters"],
-                    "residual": open_res.parsed["residual"],
-                    "latency_seconds": round(open_res.latency_seconds, 4),
-                    "cost_usd": round(open_res.cost_usd, 6),
-                }
+                    fp, fmap = closed_features_payload(query, category, self.catalog)
+                    feat_res = jev.call(fp)
+                    closed_filters = filters_from_answers(feat_res.answers, category, self.catalog, fmap)
+                    stages["closed_features"] = {
+                        "filters": closed_filters,
+                        "latency_seconds": round(feat_res.latency_seconds, 4),
+                        "cost_usd": round(feat_res.cost_usd, 6),
+                    }
+                    open_res = self._get_cerebras(spec).extract_open(
+                        query, category, closed_filters, self.catalog
+                    )
+                    stages[spec["stage_key"]] = {
+                        "filters": open_res.parsed["filters"],
+                        "residual": open_res.parsed["residual"],
+                        "latency_seconds": round(open_res.latency_seconds, 4),
+                        "cost_usd": round(open_res.cost_usd, 6),
+                    }
 
         assembled = assemble_stage_prediction(stages, canon)
         result = dict(assembled["predicted"])

@@ -14,7 +14,7 @@ Kompleksowy moduł semantycznej ekstrakcji intencji, kategorii, cech katalogowyc
    - [3. Próbkowanie zapytań (benchmark/dataset.py)](#3-próbkowanie-zbioru-testowego-benchmarkdatasetpy)
    - [4. Testy jednostkowe](#4-uruchamianie-testów-jednostkowych)
 5. [Użycie jako biblioteka Python (API)](#-użycie-jako-biblioteka-python-api)
-6. [Wyniki benchmarku (N = 250)](#-wyniki-benchmarku-próba-n--250)
+6. [Wyniki benchmarku](#wyniki-benchmarku)
 7. [Zmienne środowiskowe i wymagania](#-zmienne-środowiskowe-i-wymagania)
 
 ---
@@ -30,7 +30,6 @@ Moduł przetwarza surowe zapytanie użytkownika (np. *"czarna dopasowana sukienk
   - `price`: cena numeryczna z precyzyjną relacją (`around`, `lte`, `gte`, `lt`, `gt`).
 - **Pojęcia residualne (`residual`)**: słowa i frazy wykraczające poza sztywny schemat bazy (styl, okazja, specyficzne detale, np. *"na wesele"*, *"for gym"*, *"oversized"*, *"vintage"*), przekazywane do rankera wektorowego / wyszukiwania semantycznego.
 - **Wsparcie wielojęzyczne**: poprawne rozpoznawanie zapytań w języku polskim, angielskim, hiszpańskim oraz tolerancja na literówki.
-- **Ultra-niskie opóźnienia**: $\sim 0.7\text{ s}$ w architekturze `full_qwen` dzięki inferencji Cerebras.
 
 ---
 
@@ -68,7 +67,7 @@ experiments/query_parsing/
 │   ├── dataset.py             # Wczytywanie i warstwowe próbkowanie (stratified sampling) zbioru testowego
 │   ├── evaluate.py            # Obliczanie metryk: F1, Precision, Recall, Exact Match, percentyle latencji, koszty
 │   ├── queries/               # Zbiór 1535 zapytań testowych podzielonych na foldery tematyczne
-│   └── results/               # Pliki JSON z wynikami benchmarków (np. benchmark_250_seed42.json)
+│   └── results/               # Pliki JSON z wynikami benchmarków (np. benchmark_100_seed42.json)
 │
 └── tests/                     # Testy jednostkowe offline
     ├── test_query_parsing.py    # 9 testów offline (schematy, pokrycie 22 kategorii, walidacja, brak wycieku)
@@ -81,13 +80,17 @@ experiments/query_parsing/
 
 Wszystkie konfiguracje są zdefiniowane w słowniku `CONFIGS` w [`parser.py`](parser.py):
 
-| Klucz konfiguracji | Architektura | Model LLM / Dostawca | Etapy pipeline'u | Typowa latencja p50 | Rekomendacja |
-| :--- | :---: | :--- | :--- | :---: | :--- |
-| **`full_qwen`** *(domyślna)* | **2-step (Full)** | **Qwen 3.8 27B** (Cerebras, `reasoning: none`) | Jev 1.14 (Kategoria) → Qwen 3.8 27B (Pełna ekstrakcja) | **0.72 s** | 🏆 **Lider jakości i szybkości** (82% Exact Match) |
-| **`full_gpt_oss`** | **2-step (Full)** | **GPT-OSS-120B** (Cerebras, `reasoning: low`) | Jev 1.14 (Kategoria) → GPT-OSS-120B (Pełna ekstrakcja) | **0.74 s** | Najtańsza opcja LLM, słabsza w residualu |
-| **`full_gemini`** | **2-step (Full)** | **Gemini 3.5 Flash-Lite** (Vertex AI) | Jev 1.14 (Kategoria) → Gemini 3.5 Flash-Lite | **1.35 s** | Najwyższa czystość filtrów (97.2% F1), ale wolniejsza |
-| **`split_qwen`** | **3-step (Split)** | **Qwen 3.8 27B** (Cerebras, `reasoning: none`) | Jev (Kategoria) → Jev (Cechy zamknięte) → Qwen (Brand/Price/Residual) | **1.01 s** | Architektura dzielona (większe narzuty sieciowe) |
-| **`split_gpt_oss`** | **3-step (Split)** | **GPT-OSS-120B** (Cerebras, `reasoning: low`) | Jev (Kategoria) → Jev (Cechy zamknięte) → GPT-OSS (Brand/Price/Residual) | **1.05 s** | Architektura dzielona |
+| Klucz konfiguracji | Architektura | Model LLM / Dostawca | Etapy pipeline'u |
+| :--- | :---: | :--- | :--- |
+| **`full_qwen`** *(domyślna)* | **2-step (Full)** | **Qwen 3.8 27B** (Cerebras, `reasoning: none`) | Jev 1.14 (Kategoria) → Qwen 3.8 27B (Pełna ekstrakcja) |
+| **`full_gpt_oss`** | **2-step (Full)** | **GPT-OSS-120B** (Cerebras, `reasoning: low`) | Jev 1.14 (Kategoria) → GPT-OSS-120B (Pełna ekstrakcja) |
+| **`full_gemini`** | **2-step (Full)** | **Gemini 3.5 Flash-Lite** (Vertex AI) | Jev 1.14 (Kategoria) → Gemini 3.5 Flash-Lite |
+| **`split_qwen`** | **3-step (Split)** | **Qwen 3.8 27B** (Cerebras, `reasoning: none`) | Jev (Kategoria) → Jev (Cechy zamknięte) → Qwen (Brand/Price/Residual) |
+| **`split_gpt_oss`** | **3-step (Split)** | **GPT-OSS-120B** (Cerebras, `reasoning: low`) | Jev (Kategoria) → Jev (Cechy zamknięte) → GPT-OSS (Brand/Price/Residual) |
+| `single_qwen` | 1-step | Qwen 3.8 27B | Kategoria, filtry i residual w jednym wywołaniu |
+| `single_gpt_oss` | 1-step | GPT-OSS-120B | Kategoria, filtry i residual w jednym wywołaniu |
+
+Oba warianty jednoetapowe korzystają z tych samych instrukcji klasyfikacji, reguł ekstrakcji i definicji cech wszystkich 22 kategorii.
 
 ---
 
@@ -232,19 +235,16 @@ res = parser.parse("white silk blouse with long sleeves", config="full_qwen")
 
 ---
 
-## 📊 Wyniki benchmarku (Próba N = 250)
+## Wyniki benchmarku
 
-Poniższe wyniki pochodzą sprzed zmian w parserze i są już nieaktualne.
+Po aktualizacji promptów zapisano wynik dla 100 zapytań (seed 42, `full_qwen`).
+Wyniki wcześniejszych przebiegów dla 5, 30 i 250 zapytań są w historii Git.
 
-Zestawienie wyników na zrównoważonej próbie 250 zapytań ze wszystkich 22 kategorii oraz zapytań spoza katalogu:
+Porównanie wariantów na tej samej próbie:
 
-| Konfiguracja | Kategoria Acc | Zestaw filtrów Acc | Exact Match zapytania | Klauzule F1 | Residual F1 | Opóźnienie p50 | % < 1.0s SLA | Śr. koszt / zap. |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`full_qwen`** 🏆 | **100.0%** | **93.6%** | **82.0%** (205/250) | **96.9%** | **80.0%** | **0.719 s** | **94.0%** | **$0.0018** |
-| `full_gemini` | **100.0%** | **94.0%** | **80.0%** (200/250) | **97.2%** | 78.6% | 1.351 s | 2.4% | $0.0021 |
-| `split_qwen` | **100.0%** | 84.0% | 72.8% (182/250) | 94.1% | 79.6% | 1.007 s | 48.0% | $0.0018 |
-| `full_gpt_oss` | **100.0%** | 87.6% | 69.2% (173/250) | 94.2% | 65.5% | 0.735 s | **98.0%** | **$0.0015** |
-| `split_gpt_oss` | **100.0%** | 83.6% | 68.0% (170/250) | 94.1% | 72.0% | 1.052 s | 32.8% | $0.0017 |
+```sh
+.venv/bin/python -m experiments.query_parsing.benchmark.run --size 100 --seed 42 --configs full_qwen single_qwen single_gpt_oss
+```
 
 ---
 
