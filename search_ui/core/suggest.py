@@ -1,23 +1,31 @@
 """
-Suggestions for the search bar, in English: ways to finish what the shopper typed into a query the search understands
-and the catalog can answer. They come from data the search already has, with no API call:
-- a category, by its English names, and a brand;
-- a filter the parser sets: a value of a feature of the category (colour, length, sleeves, material...), with the
-  number of products the search returns, counted by the filters of the search (conditions.py);
-- an occasion, style or season: a concept scored in the category, by its name, when at least CONCEPT_MIN of the
-  candidates score CONCEPT_SCORE or more on it;
-- a detail the products of the category have (product details), written as shoppers write it.
-Suggestions are ranked by how often shoppers ask for them in queries of the category (Amazon ESCI clothing queries,
-without the benchmark test queries), then by the number of matching products. After a space, a suggestion adds to
-the query: at most MAX_PER_KIND of one kind, a filter only when it narrows the results, and what shoppers never ask
-for only to fill up the list; while a word is typed, a suggestion finishes it, possibly with up to TAIL_WORDS words
-before it ("dress long sl" -> "long sleeve dress"). Typed words are read as categories, feature values, brands,
-English phrases of the bank, concept names and detail names; a category is suggested only where enough products have
-the details and concepts typed ("lace dr" -> "lace dress"). When every typed word is understood, a suggestion carries
-its parse (category, filters, residual), so the page searches it without the parser. Occasions, styles and details
-only reorder the results, so a suggestion shows a count, the number of products that match, only when its query has
-none of them.
+Suggestions for the search bar, in English, with no API call: real shopper queries that finish what the shopper typed,
+then ways to finish it built from the catalog, so that the query is one the search understands and the catalog can
+answer.
+- Shopper queries (shopper_queries.py, from AmazonQAC): the most searched clothing queries of Amazon US that start with
+  the typed text, then those with its words in any order; the first REAL_FIRST of them come first.
+- Built from the catalog:
+  - a category, by its English names, and a brand;
+  - a filter the parser sets: a value of a feature of the category (colour, length, sleeves, material...), counted
+    by the filters of the search (conditions.py);
+  - an occasion, style or season: a concept scored in the category, by its name, when at least CONCEPT_MIN of the
+    candidates score CONCEPT_SCORE or more on it;
+  - a detail the products of the category have (product details), written as shoppers write it.
+  They are ranked by how often shoppers ask for them in queries of the category (the shopper queries, weighted by
+  how often each was searched, or else the Amazon ESCI clothing queries), then by the number of matching products.
+  After a space, a suggestion adds to the query: at most MAX_PER_KIND of one kind, a filter only when it narrows the
+  results, and what shoppers never ask for only to fill up the list; while a word is typed, a suggestion finishes it,
+  possibly with up to TAIL_WORDS words before it ("dress long sl" -> "long sleeve dress"). A word not understood stays
+  in the text ("dress for my sister " -> "black dress for my sister").
+Typed words are read as categories, feature values, brands, English phrases of the bank, concept names and detail
+names; a category is suggested only where enough products have the details and concepts typed ("lace dr" -> "lace
+dress"). When fewer than FEW suggestions are found, a word not known is corrected to the most searched known word one
+edit from it, two from 7 letters ("drses" -> "dresses"), and the suggestions of the corrected text are added. When
+every word of a suggestion is understood, it carries its parse (category, filters, residual), so the page searches it
+without the parser. Its count, the number of products that match, is given only when its query has no occasion, style
+or detail, which only reorder the results.
 """
+from bisect import bisect_left
 import csv
 import html
 import re
@@ -27,9 +35,12 @@ import numpy as np
 
 import common
 import conditions
+import shopper_queries
 
 ESCI = common.SEARCH_UI / "ranking_data/esci_clothing_queries.csv"
 LIMIT = 8
+REAL_FIRST = 5  # shopper queries shown before the suggestions built from the catalog
+FEW = 3  # fewer suggestions than this: the typed words are corrected for typos and suggested again
 MAX_PER_KIND = 2
 MAX_BRANDS = 2
 BRAND_CHARS = 3  # letters typed before brands are suggested
@@ -99,6 +110,24 @@ def operator(feature, kind):
     return "equals_set" if feature == "colors" else "in" if kind == "single" else "contains_any"
 
 
+def osa(a, b, limit):
+    """Edit distance with transpositions (optimal string alignment), or limit + 1 once it is over limit."""
+    if abs(len(a) - len(b)) > limit:
+        return limit + 1
+    before, row = None, list(range(len(b) + 1))
+    for i in range(1, len(a) + 1):
+        current = [i] + [0] * len(b)
+        for j in range(1, len(b) + 1):
+            v = min(row[j] + 1, current[j - 1] + 1, row[j - 1] + (a[i - 1] != b[j - 1]))
+            if i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
+                v = min(v, before[j - 2] + 1)
+            current[j] = v
+        if min(current) > limit:
+            return limit + 1
+        before, row = row, current
+    return row[-1]
+
+
 def names_product(text, product_keys):
     w = list(key(text))
     return any(len(k) <= len(w) and w[-len(k):] == list(k) for k in product_keys)
@@ -106,11 +135,13 @@ def names_product(text, product_keys):
 
 class Suggester:
     def __init__(self, products, facet_data, rows=(), vectors=None, details=None, concept_data=(), concept_raw=None,
-                 scored=None, queries=()):
+                 scored=None, queries=(), shopper=None):
         """products: prepared products (conditions.prepare_product); facet_data: facets.load(products); rows and
         vectors: the phrase bank and its embeddings; details: details.Details; concept_data: [{id, name, type}] in
         the order of the columns of concept_raw (products x concepts, the scores); scored: {category: concept ids
-        usable in it}; queries: shopper queries, for how often a phrase is asked for."""
+        usable in it}; queries: shopper queries, texts or (text, how often it was searched), for how often a phrase
+        is asked for; shopper: shopper_queries.QueryIndex, the queries suggested as they are."""
+        self.shopper = shopper
         self.products, self.facets, self.details, self.concept_raw = products, facet_data, details, concept_raw
         self.scored = scored or {}
         members = defaultdict(list)
@@ -123,12 +154,14 @@ class Suggester:
         # how often each phrase is asked for in queries of each category (a query counts once per phrase)
         self.asked, self.category_asked = defaultdict(Counter), Counter()
         for q in queries:
-            w = words(q)
+            text, weight = (q, 1) if isinstance(q, str) else q
+            w = words(text)
             found = self.find_category(w)
-            self.asked[found[0] if found else None].update(
-                {tuple(w[i:i + n]) for n in range(1, 5) for i in range(len(w) - n + 1)})
+            table = self.asked[found[0] if found else None]
+            for gram in {tuple(w[i:i + n]) for n in range(1, 5) for i in range(len(w) - n + 1)}:
+                table[gram] += weight
             if found:
-                self.category_asked[found[0]] += 1
+                self.category_asked[found[0]] += weight
         # what reading a query knows besides the categories: feature values, brands, phrases of the bank
         self.values = defaultdict(list)  # key -> [(feature, value)]
         self.brands = {}                 # key -> brand as the catalog writes it
@@ -180,13 +213,27 @@ class Suggester:
             for j, name in enumerate(details.names):
                 self.soft.setdefault(key(name), dict(phrase=name, concept=None, detail=j))
         self.longest = max(len(k) for k in [*self.values, *self.brands, *self.soft, *self.category_of, ("",)])
-        self._masks, self._candidates = {}, {}
+        # the words a typo is corrected to, by first letter, the most searched first
+        known = Counter(w for k in [*self.values, *self.brands, *self.soft, *self.category_of] for w in k)
+        if shopper is not None:
+            known.update(shopper.word_popularity)
+        self.known = sorted(known)
+        self.by_letter = defaultdict(list)
+        for w, n in sorted(known.items(), key=lambda x: -x[1]):
+            if w.isalpha() and len(w) >= 3:
+                self.by_letter[w[0]].append(w)
+        self._masks, self._candidates, self._fixes = {}, {}, {}
 
     @classmethod
-    def from_engine(cls, engine, esci=ESCI):
-        """A suggester over the index, phrase bank and concepts of a search engine (server.SearchEngine)."""
+    def from_engine(cls, engine, esci=ESCI, with_shopper=True):
+        """A suggester over the index, phrase bank and concepts of a search engine (server.SearchEngine), with the
+        shopper queries of ranking_data/shopper_queries.parquet, or else the ESCI queries for how often a phrase is
+        asked for."""
         queries = []
-        if esci.exists():
+        shopper = shopper_queries.QueryIndex.load(stopwords=STOPWORDS) if with_shopper else None
+        if shopper is not None:
+            queries = list(zip(shopper.text, shopper.pop.tolist()))
+        elif esci.exists():
             import benchmark_parser
             from parser_adapter import normalize_text
             with esci.open(encoding="utf-8") as f:
@@ -200,7 +247,17 @@ class Suggester:
             listed = [dict(id=c, name=n, type=types.get(c)) for c, n in zip(concept_data.ids, concept_data.names)]
         return cls(engine.products, engine.facets, bank.rows if bank else (), bank.matrix if bank else None,
                    bank.details if bank else None, listed, concept_data.raw if concept_data else None,
-                   bank.scored if bank else None, queries)
+                   bank.scored if bank else None, queries, shopper)
+
+    @staticmethod
+    def find_category_of(w):
+        """The category of the longest category name in the words, or None, without a suggester."""
+        names = {key(x): c for c, xs in CATEGORY_WORDS.items() for x in xs}
+        for length in range(min(max(map(len, names)), len(w)), 0, -1):
+            for s in range(len(w) - length + 1):
+                if tuple(w[s:s + length]) in names:
+                    return names[tuple(w[s:s + length])]
+        return None
 
     def find_category(self, w):
         """-> (category, (start, end) of its name in the words) for the longest category name, the first one."""
@@ -353,7 +410,97 @@ class Suggester:
 
     def __call__(self, text, limit=LIMIT):
         """Suggestions for the text typed so far: [{text, label, count, parse}]; count and parse are None when not
-        known."""
+        known. Shopper queries first, then the suggestions built from the catalog; when there are fewer than FEW,
+        those of the text with its typos corrected as well."""
+        text = str(text)
+        out = self.combined(text, limit)
+        if len(out) < FEW:
+            fixed = self.corrected(text)
+            if fixed:
+                seen = {x["text"] for x in out}
+                out += [x for x in self.combined(fixed, limit) if x["text"] not in seen]
+        return out[:limit]
+
+    def combined(self, text, limit):
+        """Up to REAL_FIRST shopper queries, then the suggestions built from the catalog, then more shopper queries;
+        one suggestion per query, plural and word order aside."""
+        out, seen = [], set()
+        real = self.real(text, limit)
+
+        def add(items, until):
+            for x in items:
+                k = shopper_queries.merge_key(words(x["text"]), STOPWORDS)
+                if len(out) < until and k not in seen:
+                    seen.add(k)
+                    out.append(x)
+
+        add(real, REAL_FIRST)
+        add(self.structured(text, limit), limit)
+        add(real, limit)
+        return out
+
+    def real(self, text, limit):
+        """Shopper queries that finish the text: the most searched that start with it, then those with its words in
+        any order; each with its parse when every word is understood."""
+        typed = words(text)
+        if self.shopper is None or not typed:
+            return []
+        ends = text[-1].isspace()
+        ids = self.shopper.prefix(" ".join(typed) + (" " if ends else ""), limit)
+        done, begun = (typed, "") if ends else (typed[:-1], typed[-1])
+        ids += [i for i in self.shopper.anywhere(done, begun, limit) if i not in ids]
+        out = []
+        for i in ids:
+            q = self.shopper.text[i]
+            reading = self.read(q.split())
+            understood = reading["category"] is not None and reading["unknown"] == 0
+            out.append(dict(text=q, label="popular", count=None,
+                            parse=self.parse(reading["category"], reading) if understood else None))
+        return out
+
+    def corrected(self, text):
+        """The text with its typos corrected, or None: a finished word not known becomes the most searched known word
+        at most TYPOS edits from it, and the word being typed the most searched beginning of a known word at most
+        TYPOS edits from it (one edit from 4 letters, two from 7; the first letter as typed)."""
+        tokens = text.split()
+        if not tokens:
+            return None
+        ends, out, changed = text[-1].isspace(), [], False
+        for n, token in enumerate(tokens):
+            w = words(token)
+            fix = None
+            if len(w) == 1:
+                fix = self.fix(w[0], begun=n == len(tokens) - 1 and not ends)
+            out.append(fix or token)
+            changed |= bool(fix)
+        return " ".join(out) + (" " if ends else "") if changed else None
+
+    def fix(self, word, begun):
+        k = (word, begun)
+        if k not in self._fixes:
+            self._fixes[k] = self.closest(word, begun)
+        return self._fixes[k]
+
+    def closest(self, word, begun):
+        if len(word) < 4 or not word.isalpha() or word in STOPWORDS:
+            return None
+        i = bisect_left(self.known, word)
+        if begun and i < len(self.known) and self.known[i].startswith(word) or not begun and i < len(self.known) \
+                and self.known[i] == word:
+            return None  # nothing to correct
+        allowed = 1 if len(word) < 7 else 2
+        best = None
+        for rank, w in enumerate(self.by_letter.get(word[0], [])):
+            for length in ((len(word) - 1, len(word), len(word) + 1) if begun else (len(w),)):
+                if length > len(w) or abs(length - len(word)) > allowed:
+                    continue
+                d = osa(word, w[:length], allowed)
+                if d <= allowed and (best is None or (d, rank) < best[:2]):
+                    best = (d, rank, w[:length])
+        return best[2] if best else None
+
+    def structured(self, text, limit):
+        """The suggestions built from the catalog."""
         text = str(text)
         tokens = text.split()
         typed = [(w, t) for t, token in enumerate(tokens) for w in words(token)]
@@ -384,6 +531,9 @@ class Suggester:
             if ends and got:
                 return got
             out += [x for x in got if x["text"] not in seen and not seen.add(x["text"])]
+        if not out and ends and free:
+            # no suggestion finishes the words not understood at the end: add to the text as it is
+            out = self.suggest(tokens, done, [""], limit)
         return out[:limit]
 
     def suggest(self, tokens, done, tail, limit, loose=False):
@@ -438,7 +588,7 @@ class Suggester:
                 column = self.concept_raw[ix, c["concept"]] >= CONCEPT_SCORE if "concept" in c else \
                     self.details.W[ix, c["column"]] > 0
                 n = int((m & column).sum())
-                if n < (CONCEPT_MIN if "concept" in c else DETAIL_MIN):
+                if n < ((CONCEPT_MIN if "concept" in c else DETAIL_MIN) if general else 1):
                     continue
                 parse, where = self.parse(category, reading, phrase=text), self.place(text, category)
                 if "concept" not in c and where == "before":

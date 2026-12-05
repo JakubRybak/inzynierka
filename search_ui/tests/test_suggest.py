@@ -11,6 +11,7 @@ import conditions  # noqa: E402
 import details  # noqa: E402
 import facets  # noqa: E402
 import parser_adapter  # noqa: E402
+import shopper_queries  # noqa: E402
 import suggest  # noqa: E402
 
 # six dresses, all for women; four T-shirts
@@ -126,8 +127,10 @@ class Suggest(unittest.TestCase):
         out = self.s("cute xyz dress bl")
         self.assertEqual(texts(out), ["cute xyz black dress", "cute xyz blue dress"])
         self.assertTrue(all(x["parse"] is None and x["count"] is None for x in out))
-        self.assertEqual(self.s("dress xyz "), [])
-        self.assertEqual(self.s("dress xyz"), [])
+        after = self.s("dress xyz ")  # the word stays, the suggestions add to the text around it
+        self.assertIn("black dress xyz", texts(after))
+        self.assertTrue(all("xyz" in x["text"] and x["parse"] is None for x in after))
+        self.assertEqual(self.s("dress xyz"), [])  # a begun word nothing begins with
 
     def test_nothing_typed(self):
         self.assertEqual(self.s(""), [])
@@ -153,6 +156,57 @@ class Suggest(unittest.TestCase):
         self.assertIn("lace dress", texts(s("dress ")))
         self.assertEqual(texts(s("dress with l")), ["dress with lace"])
         self.assertEqual(s("dress with l")[0]["parse"]["residual"], ["with lace"])
+
+
+SHOPPER = [("black dress", 50), ("black dresses for women", 40), ("dress for wedding guest", 30), ("midi black dress", 20),
+           ("white t shirt", 25), ("dress pants", 10)]
+
+
+def shopper_index():
+    return shopper_queries.QueryIndex([q for q, _ in SHOPPER], [n for _, n in SHOPPER], suggest.STOPWORDS)
+
+
+class ShopperQueries(unittest.TestCase):
+    def setUp(self):
+        self.index = shopper_index()
+        ps = products()
+        self.s = suggest.Suggester(ps, facets.load(ps, SCHEMAS), ROWS, None, None,
+                                   [dict(id="wedding_guest", name="wedding guest", type="occasion")],
+                                   np.full((len(ps), 1), 3.0), {"Dresses": {"wedding_guest"}}, SHOPPER, self.index)
+
+    def text(self, ids):
+        return [self.index.text[i] for i in ids]
+
+    def test_most_searched_completions_of_a_prefix(self):
+        self.assertEqual(self.text(self.index.prefix("black d", 5)), ["black dress", "black dresses for women"])
+        self.assertEqual(self.text(self.index.prefix("dress ", 5)), ["dress for wedding guest", "dress pants"])
+
+    def test_words_in_any_order_and_plurals(self):
+        self.assertEqual(self.text(self.index.anywhere(["dress"], "bl", 5)),
+                         ["black dress", "black dresses for women", "midi black dress"])
+        self.assertEqual(self.text(self.index.anywhere(["dresses", "black"], "", 5)),
+                         ["black dress", "black dresses for women", "midi black dress"])
+        self.assertEqual(self.text(self.index.anywhere([], "mid", 5)), ["midi black dress"])
+
+    def test_shopper_queries_first_with_their_parse(self):
+        out = self.s("black dr")
+        self.assertEqual([x["text"] for x in out[:2]], ["black dress", "black dresses for women"])
+        self.assertEqual(out[0]["label"], "popular")
+        self.assertEqual(out[0]["parse"], dict(category="Dresses", residual=[], filters=[
+            dict(feature="colors", operator="equals_set", values=["Black"])]))
+        keys = [shopper_queries.merge_key(suggest.words(x["text"]), suggest.STOPWORDS) for x in out]
+        self.assertEqual(len(keys), len(set(keys)))  # the catalog's "black dress" is not shown twice
+
+    def test_typos_are_corrected_when_little_is_found(self):
+        self.assertEqual(self.s.corrected("blakc dres"), "black dres")
+        self.assertIn("black dress", [x["text"] for x in self.s("blakc dres")])
+        self.assertIsNone(self.s.corrected("black dress "))  # nothing to correct
+        self.assertEqual(suggest.osa("dress", "drses", 2), 1)
+        self.assertEqual(suggest.osa("dress", "skirt", 2), 3)
+
+    def test_plural_endings(self):
+        stems = [shopper_queries.stem(w) for w in ("dress", "dresses", "pants", "boxes", "shoes", "jeans", "status")]
+        self.assertEqual(stems, ["dress", "dress", "pant", "box", "shoe", "jean", "status"])
 
 
 if __name__ == "__main__":

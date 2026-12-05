@@ -160,6 +160,7 @@ what is missing.
 | `color_names.parquet` | `product_colors.py`: the colour names of the products; Gemini left out names that are not colours ("leopard print", "grey knit") | $0.01 |
 | `sentence_weights.json` | the weights of `sentences`, fitted on the judge's grades of the dev queries | |
 | `esci_clothing_queries.csv` | 10,454 Amazon ESCI queries from the earlier proof of concept | |
+| `shopper_queries.parquet` | `amazonqac.py`: clothing searches of Amazon US from AmazonQAC (EMNLP 2024), each with how often it was searched, for the suggestions of the search bar; licence and changes in `shopper_queries.LICENSE.txt` | |
 
 To change the concepts:
 1. Edit `concepts.yaml`.

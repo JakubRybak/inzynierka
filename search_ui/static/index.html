@@ -145,7 +145,7 @@ body.view-dev .side::before { content:""; position:sticky; top:0; z-index:3; fle
 .cbar { position:sticky; top:12px; z-index:5; display:flex; justify-content:center; margin:0 0 14px; pointer-events:none; }
 #cq { pointer-events:auto; width:min(640px, 100%); font:inherit; font-size:16px; padding:11px 22px; border:1px solid var(--line); border-radius:999px; background:var(--card); color:var(--fg); box-shadow:0 2px 10px rgba(0,0,0,.10); outline:none; }
 #cq:focus { border-color:var(--acc); }
-/* suggestions under the search bar: the words they add in bold, their kind and number of results on the right */
+/* suggestions under the search bar: the words they add in bold, their kind on the right */
 .sugg { position:absolute; top:calc(100% + 6px); left:50%; transform:translateX(-50%); width:min(640px, 100%); pointer-events:auto;
   padding:6px 0; background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:0 6px 24px rgba(0,0,0,.12); }
 .sugg[hidden] { display:none; }
@@ -273,7 +273,7 @@ function drawSuggestions() {
   const typed = new Set($("cq").value.toLowerCase().split(/\s+/));
   box.innerHTML = SUG.map((s, i) => `<div class="sg${i === sugAt ? " on" : ""}" data-i="${i}"><span>` +
     s.text.split(" ").map(w => typed.has(w.toLowerCase()) ? esc(w) : `<b>${esc(w)}</b>`).join(" ") +
-    `</span><span class="sm">${esc(s.label)}${s.count === null || s.count === undefined ? "" : ` · ${num(s.count)}`}</span></div>`).join("");
+    `</span><span class="sm">${esc(s.label)}</span></div>`).join("");
   box.querySelectorAll(".sg").forEach(el => el.onmousedown = e => { e.preventDefault(); choose(+el.dataset.i); });
   box.hidden = false;
 }

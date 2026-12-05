@@ -89,14 +89,20 @@ The rankings use the embeddings of the 1024 px front photos
   its photos, brand, price and description. Parsed adds, under the search bar and staying at the top with it, the
   category, the filters and the residual phrases the parser found. Dev is the page described below. All three show the same search, with the
   ranking chosen in Dev, and the page opens in Clean.
-- **Suggestions**, under the search bar of Clean and Parsed while a query is typed, in English: ways to finish it that
-  the search understands and the catalog can answer (`core/suggest.py`). A word being typed becomes a category, a brand,
-  a feature value ("black dr" → "black dress · 904"), an occasion, style or season of the concepts, or a detail; after
-  a space they add one of these, ordered by how often shoppers ask for it in Amazon ESCI queries of the category, and
-  a filter only when it narrows the results. A suggestion shows the number of results when it asks only for filters
-  (occasions, styles and details only reorder the results). When every typed word is understood, the chosen
-  suggestion is searched with its parse, without the parser. Arrows and Enter choose one; Enter alone searches what is
-  typed.
+- **Suggestions**, under the search bar of Clean and Parsed while a query is typed, in English, with no API call
+  (`core/suggest.py`):
+  - first, real shopper queries that finish the text: the most searched clothing queries of Amazon US (AmazonQAC,
+    `ranking_data/shopper_queries.parquet`) that start with it, then those with its words in any order ("wedding gu"
+    → "wedding guest dresses for women");
+  - then ways to finish it built from the catalog: a category, a brand, a feature value, an occasion, style or season
+    of the concepts, or a detail ("lace dr" → "lace dress"), only where the catalog has such products;
+  - a typo is corrected when little is found ("sweter" → "sweaters for women"), and a word not understood stays in the
+    text ("dress for my sister " → "black dress for my sister").
+
+  When every word of a chosen suggestion is understood, it is searched with its parse, without the parser. Arrows
+  and Enter choose one; Enter alone searches what is typed. On the AmazonQAC test set the right search is among the
+  eight suggestions for about 31% of the clothing prefixes (13% with the catalog alone), see
+  `experiments/suggestions/`.
 - **Search bar, ranking and examples.** Type a query, in English or Polish, or pick a category and one of its example
   queries from the list. The ranking list names the three rankings (see [README_ranking.md](README_ranking.md)). With
   `--parser benchmark_parser:parse`, the examples are dev queries of the benchmark that find products.
@@ -144,7 +150,8 @@ The rankings use the embeddings of the 1024 px front photos
 | `bank.py` | the phrase bank and the terms of `hybrid` and `sentences` |
 | `sentences.py` | the names and description sentences of the products, for the `sentences` ranking |
 | `jev_reranker.py` | the Jev 1.14 second stage of the `*_jev` rankings |
-| `suggest.py` | the suggestions of the search bar, from the index, the phrase bank, the concepts and the details |
+| `suggest.py` | the suggestions of the search bar: shopper queries, then suggestions from the index, the phrase bank, the concepts and the details |
+| `shopper_queries.py` | the shopper queries of the suggestions and their completion by prefix and by words in any order |
 | `colours.py` | product colours and the colour dictionary, for shade phrases |
 | `details.py` | product details and the detail dictionary, for detail phrases |
 | `feature_text.py` | a product's features as a short text for its embedding |
@@ -181,7 +188,7 @@ A parser given as `module:function` can set three names in its module:
 | --- | --- |
 | `GET /api/search?q=…&ranking=…` | runs the whole pipeline |
 | `GET /api/search?q=…&filters=<json>` | skips the parser; `filters` is `{"category", "filters", "residual"}` in the parser format |
-| `GET /api/suggest?q=…` | suggestions for the text typed so far, a trailing space included: `{"suggestions": [{"text", "label", "count", "parse"}]}`, `count` and `parse` null when not known |
+| `GET /api/suggest?q=…` | suggestions for the text typed so far, a trailing space included: `{"suggestions": [{"text", "label", "count", "parse"}]}`, `label` "popular" for a shopper query, `count` and `parse` null when not known |
 | `GET /api/info` | parser, defaults, categories, filter panel values, example queries |
 | `GET /api/product?id=…` | one product, with its colours and details from Gemini |
 | `GET /images/<image_path>` | product image |
