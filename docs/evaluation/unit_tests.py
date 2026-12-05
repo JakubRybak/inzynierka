@@ -26,7 +26,7 @@ OUT = Path(__file__).with_suffix(".md")
 SUITES = [  # (name, what it tests, path of its tests)
     ("search UI", "query parsing adapter, filters, phrase bank, concepts, colours, details, sentences, Jev reranker, "
      "suggestions, index loading", "search_ui/tests"),
-    ("ranking experiments", "the baseline rankings of the evaluation", "experiments/ranking/test_baselines.py"),
+    ("ranking experiments", "the baseline rankings and the metrics of the evaluation", "experiments/ranking"),
     ("feature extraction", "prompts, schemas, keywords, the Gemini client and the batch pipeline",
      "feature_extraction/tests"),
     ("query parsing", "the query schema and the two-step parser", "experiments/query_parsing/tests"),
