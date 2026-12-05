@@ -4,6 +4,8 @@ offline/amazonqac.py from AmazonQAC): clothing searches of Amazon US with how of
 finished by the most searched queries that start with it (most popular completion).
 """
 from bisect import bisect_left
+from collections import Counter, defaultdict
+import heapq
 
 import numpy as np
 import pandas as pd
@@ -57,3 +59,55 @@ class QueryIndex:
         """The k most searched queries that start with text."""
         lo, hi = bisect_left(self.text, text), bisect_left(self.text, text + "\uffff")
         return self.top(range(lo, hi), k)
+
+
+class WordModel:
+    """Which word follows which in the shopper queries, weighted by how often each query was searched: after two words
+    in queries of the same category, after one word in all queries, and on its own (an interpolated n-gram model). It
+    finishes the word being typed, or gives the next word, so a text that no shopper query starts with still gets
+    finished ("jeans for wint" -> "jeans for winter")."""
+
+    WEIGHTS = (0.6, 0.3, 0.1)  # after two words of the category, after one word, on its own
+    SCAN = 50  # words on their own looked at for a begun word
+    EVIDENCE = 30  # searches with the word right after the last typed word, for the word to be suggested
+
+    def __init__(self, queries, popularity, category_of):
+        """category_of: words -> the category a query names, or None."""
+        self.uni, self.bi, self.tri = Counter(), defaultdict(Counter), defaultdict(Counter)
+        for q, n in zip(queries, popularity):
+            w = q.split()
+            category = category_of(w)
+            for i, x in enumerate(w):
+                self.uni[x] += n
+                if i:
+                    self.bi[w[i - 1]][x] += n
+                if i > 1 and category:
+                    self.tri[category, w[i - 2], w[i - 1]][x] += n
+        self.words = sorted(self.uni)
+        self.total = sum(self.uni.values())
+        self.sums = {k: sum(v.values()) for k, v in self.bi.items()} | {k: sum(v.values()) for k, v in self.tri.items()}
+
+    def next_words(self, context, begun, category, k):
+        """The k likeliest words after the context words that begin with begun, among those that follow the last
+        context word in at least EVIDENCE searches or the last two in a query of the category: [(word, probability)]."""
+        scores, seen = defaultdict(float), set()
+        a, b = ([""] + list(context))[-2:] if context else ("", "")
+        for table, key, weight in ((self.tri, (category, a, b), self.WEIGHTS[0]), (self.bi, b, self.WEIGHTS[1])):
+            for word, n in table.get(key, {}).items():
+                if word.startswith(begun):
+                    scores[word] += weight * n / self.sums[key]
+                    if table is self.tri or n >= self.EVIDENCE:
+                        seen.add(word)
+        if begun:
+            lo, hi = bisect_left(self.words, begun), bisect_left(self.words, begun + "\uffff")
+            for word in heapq.nlargest(self.SCAN, self.words[lo:hi], key=self.uni.__getitem__):
+                scores[word] += self.WEIGHTS[2] * self.uni[word] / self.total
+        return heapq.nlargest(k, ((w, v) for w, v in scores.items() if w in seen), key=lambda x: x[1])
+
+    def follower(self, word, share=0.6):
+        """The word that follows word in at least this share and EVIDENCE of its searches ("polka" -> "dot"), or None."""
+        table = self.bi.get(word)
+        if not table:
+            return None
+        nxt, n = table.most_common(1)[0]
+        return nxt if n >= self.EVIDENCE and n >= share * self.sums[word] else None

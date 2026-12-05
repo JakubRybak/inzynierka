@@ -165,7 +165,8 @@ class Suggest(unittest.TestCase):
 
 
 SHOPPER = [("black dress", 50), ("black dresses for women", 40), ("dress for wedding guest", 30), ("midi black dress", 20),
-           ("white t shirt", 25), ("dress pants", 10)]
+           ("white t shirt", 25), ("dress pants", 10), ("coat for winter", 40), ("hoodie for winter", 30),
+           ("polka dot skirt", 40)]
 
 
 def shopper_index():
@@ -202,6 +203,14 @@ class ShopperQueries(unittest.TestCase):
         self.assertIsNone(self.s.corrected("black dress "))  # nothing to correct
         self.assertEqual(suggest.osa("dress", "drses", 2), 1)
         self.assertEqual(suggest.osa("dress", "skirt", 2), 3)
+
+    def test_the_word_model_finishes_texts_no_query_starts_with(self):
+        model = self.s.model
+        self.assertEqual([w for w, _ in model.next_words(["dress", "for"], "wint", "Dresses", 3)], ["winter"])
+        self.assertEqual(model.follower("polka"), "dot")
+        self.assertIsNone(model.follower("white"))  # "t" follows it in too few searches
+        out = self.s("dress for wint")
+        self.assertEqual((out[0]["text"], out[0]["label"]), ("dress for winter", "completion"))
 
     def test_plural_endings(self):
         stems = [shopper_queries.stem(w) for w in ("dress", "dresses", "pants", "boxes", "shoes", "jeans", "status")]

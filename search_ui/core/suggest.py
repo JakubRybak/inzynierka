@@ -4,6 +4,9 @@ finishes it: real shopper queries first, then suggestions built from the catalog
 understands and the catalog can answer.
 - Shopper queries (shopper_queries.py, from AmazonQAC): the most searched clothing queries of Amazon US that start with
   the typed text; the first REAL_FIRST of them come first.
+- Texts no shopper query starts with: the word model of the shopper queries (shopper_queries.WordModel) finishes the
+  word being typed, or after a space adds the next word, from which words follow which in them ("jeans for wint" ->
+  "jeans for winter", "polo for go" -> "polo for golf"); GENERATED_FIRST of them come next.
 - Built from the catalog: a category, a brand, a value of a feature of the category (colour, length, sleeves,
   material...), counted by the filters of the search (conditions.py), an occasion, style or season (a concept scored
   in the category, when at least CONCEPT_MIN of the candidates score CONCEPT_SCORE or more on it) or a detail the
@@ -38,7 +41,8 @@ import shopper_queries
 
 ESCI = common.SEARCH_UI / "ranking_data/esci_clothing_queries.csv"
 LIMIT = 8
-REAL_FIRST = 5  # shopper queries shown before the suggestions built from the catalog
+REAL_FIRST = 5  # shopper queries shown before the others
+GENERATED_FIRST = 2  # texts finished by the word model shown next
 FEW = 3  # fewer suggestions than this: the typed words are corrected for typos and suggested again
 MAX_PER_KIND = 2
 MAX_BRANDS = 2
@@ -154,7 +158,7 @@ class Suggester:
         the order of the columns of concept_raw (products x concepts, the scores); scored: {category: concept ids
         usable in it}; queries: shopper queries, texts or (text, how often it was searched), for how often a phrase
         is asked for; shopper: shopper_queries.QueryIndex, the queries suggested as they are."""
-        self.shopper = shopper
+        self.shopper, self.model = shopper, None
         self.products, self.facets, self.details, self.concept_raw = products, facet_data, details, concept_raw
         self.scored = scored or {}
         members = defaultdict(list)
@@ -226,6 +230,9 @@ class Suggester:
             for j, name in enumerate(details.names):
                 self.soft.setdefault(key(name), dict(phrase=name, concept=None, detail=j))
         self.longest = max(len(k) for k in [*self.values, *self.brands, *self.soft, *self.category_of, ("",)])
+        if shopper is not None:
+            self.model = shopper_queries.WordModel(shopper.text, shopper.pop,
+                                                   lambda w: (self.find_category(w) or (None,))[0])
         # the words a typo is corrected to, by first letter, the most searched first
         known = Counter(w for k in [*self.values, *self.brands, *self.soft, *self.category_of] for w in k)
         if shopper is not None:
@@ -429,10 +436,11 @@ class Suggester:
         return out[:limit]
 
     def combined(self, text, limit):
-        """Up to REAL_FIRST shopper queries, then the suggestions built from the catalog, then more shopper queries;
-        each starts with the typed text, and one suggestion per query, plural and stop words aside."""
+        """Up to REAL_FIRST shopper queries, up to GENERATED_FIRST texts finished by the word model, the suggestions
+        built from the catalog, then more of the first two; each starts with the typed text, and one suggestion per
+        query, plural and stop words aside."""
         out, seen = [], set()
-        real = self.real(text, limit)
+        real, generated = self.real(text, limit), self.generated(text, limit)
         typed, ends = words(text), text[-1:].isspace()
 
         def add(items, until):
@@ -443,8 +451,35 @@ class Suggester:
                     out.append(x)
 
         add(real, REAL_FIRST)
+        add(generated, len(out) + GENERATED_FIRST)
         add(self.structured(text, limit), limit)
         add(real, limit)
+        add(generated, limit)
+        return out
+
+    def generated(self, text, limit):
+        """The typed text with the word being typed finished, or after a space with the next word, by the word model
+        of the shopper queries; each with its parse when every word is understood."""
+        typed = words(text)
+        if self.model is None or not typed:
+            return []
+        ends = text[-1].isspace()
+        context, begun = (typed, "") if ends else (typed[:-1], typed[-1])
+        if not context:
+            return []  # a first word alone is not a query: the shopper queries finish it
+        found = self.find_category(context)
+        out = []
+        for word, _ in self.model.next_words(context, begun, found[0] if found else None, limit):
+            if word == begun or word in STOPWORDS or found and (word,) in self.category_of:
+                continue  # nothing finished, a text ending in "for", or a second product word
+            # a word that nearly always comes with the next one takes it along ("polka" -> "polka dot")
+            follower = self.model.follower(word)
+            added = [word] + ([follower] if follower and follower not in STOPWORDS
+                              and (follower,) not in self.category_of else [])
+            reading = self.read(context + added)
+            understood = reading["category"] is not None and reading["unknown"] == 0
+            out.append(dict(text=" ".join(context + added), label="completion", count=None,
+                            parse=self.parse(reading["category"], reading) if understood else None))
         return out
 
     def real(self, text, limit):
@@ -575,9 +610,12 @@ class Suggester:
                                              (0, n), "brand", ("brand", b)))
         for c in self.candidates(category):
             # after a space, a phrase that reads well after the product word; while a word is typed, the word finished
-            text = self.after_product(c) if general else fitting(c["texts"])
+            text = self.after_product(c) if general else fitting(
+                c["texts"] + ([self.for_form(c)] if "concept" in c and self.for_form(c) else []))
             if text is None or c["unique"] in reading["asks"] or names_product(text, self.product_keys[category]):
                 continue
+            if general and key(text)[0] in {w for w, _ in done}:
+                continue  # a second "for" or "with" ("jeans for winter for women")
             if "feature" in c:
                 if c["feature"] in reading["filters"]:
                     continue
@@ -610,7 +648,15 @@ class Suggester:
         phrased = next((t for t in c["texts"] if key(t)[:1] in (("for",), ("with",))), None)
         if phrased or "concept" not in c:
             return phrased or f"with {c['texts'][0]}"
-        return f"for {c['texts'][0]}" if c["label"] == "occasion" else None
+        return self.for_form(c)
+
+    def for_form(self, c):
+        """An occasion or season after "for" ("for winter"), when shoppers write "for" before its first word."""
+        name = c["texts"][0]
+        if c["label"] in ("occasion", "season") and (self.model is None or self.model.bi.get("for", {}).get(
+                key(name)[0])):
+            return f"for {name}"
+        return None
 
     def suggest_category(self, tokens, done, reading, tail, general, exact, fitting, limit):
         """Before a category is read: the categories whose name the tail begins, the shortest names first, or after a

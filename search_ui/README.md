@@ -93,6 +93,8 @@ The rankings use the embeddings of the 1024 px front photos
   (`core/suggest.py`). Every suggestion starts with what was typed and finishes it:
   - first, real shopper queries: the most searched clothing queries of Amazon US (AmazonQAC,
     `ranking_data/shopper_queries.parquet`) that start with it ("wedding gu" → "wedding guest dresses for women");
+  - then texts no shopper query starts with, finished by a word model of those queries, which knows which words
+    follow which ("jeans for wint" → "jeans for winter", "polo for go" → "polo for golf");
   - then suggestions built from the catalog, only where the catalog has such products: the word being typed finished
     as a category, brand, feature value, occasion, style or detail ("lace dr" → "lace dress", "dress long sl" →
     "dress long sleeve"), or after a space a phrase that reads well after the product word ("dress " → "dress in
@@ -102,7 +104,7 @@ The rankings use the embeddings of the 1024 px front photos
 
   When every word of a chosen suggestion is understood, it is searched with its parse, without the parser. Arrows
   and Enter choose one; Enter alone searches what is typed. On the AmazonQAC test set the right search is among the
-  eight suggestions for about 32% of the clothing prefixes (15% with the catalog alone), see
+  eight suggestions for about 33% of the clothing prefixes (15% with the catalog alone), see
   `experiments/suggestions/`.
 - **Search bar, ranking and examples.** Type a query, in English or Polish, or pick a category and one of its example
   queries from the list. The ranking list names the three rankings (see [README_ranking.md](README_ranking.md)). With
@@ -152,7 +154,7 @@ The rankings use the embeddings of the 1024 px front photos
 | `sentences.py` | the names and description sentences of the products, for the `sentences` ranking |
 | `jev_reranker.py` | the Jev 1.14 second stage of the `*_jev` rankings |
 | `suggest.py` | the suggestions of the search bar: shopper queries, then suggestions from the index, the phrase bank, the concepts and the details |
-| `shopper_queries.py` | the shopper queries of the suggestions and their completion by prefix |
+| `shopper_queries.py` | the shopper queries of the suggestions, their completion by prefix and the word model that finishes other texts |
 | `colours.py` | product colours and the colour dictionary, for shade phrases |
 | `details.py` | product details and the detail dictionary, for detail phrases |
 | `feature_text.py` | a product's features as a short text for its embedding |
