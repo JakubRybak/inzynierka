@@ -1,22 +1,21 @@
 """
-Suggestions for the search bar, in English, with no API call: real shopper queries that finish what the shopper typed,
-then ways to finish it built from the catalog, so that the query is one the search understands and the catalog can
-answer.
+Suggestions for the search bar, in English, with no API call. Every suggestion starts with what the shopper typed and
+finishes it: real shopper queries first, then suggestions built from the catalog, so that the query is one the search
+understands and the catalog can answer.
 - Shopper queries (shopper_queries.py, from AmazonQAC): the most searched clothing queries of Amazon US that start with
-  the typed text, then those with its words in any order; the first REAL_FIRST of them come first.
-- Built from the catalog:
-  - a category, by its English names, and a brand;
-  - a filter the parser sets: a value of a feature of the category (colour, length, sleeves, material...), counted
-    by the filters of the search (conditions.py);
-  - an occasion, style or season: a concept scored in the category, by its name, when at least CONCEPT_MIN of the
-    candidates score CONCEPT_SCORE or more on it;
-  - a detail the products of the category have (product details), written as shoppers write it.
-  They are ranked by how often shoppers ask for them in queries of the category (the shopper queries, weighted by
-  how often each was searched, or else the Amazon ESCI clothing queries), then by the number of matching products.
-  After a space, a suggestion adds to the query: at most MAX_PER_KIND of one kind, a filter only when it narrows the
-  results, and what shoppers never ask for only to fill up the list; while a word is typed, a suggestion finishes it,
-  possibly with up to TAIL_WORDS words before it ("dress long sl" -> "long sleeve dress"). A word not understood stays
-  in the text ("dress for my sister " -> "black dress for my sister").
+  the typed text; the first REAL_FIRST of them come first.
+- Built from the catalog: a category, a brand, a value of a feature of the category (colour, length, sleeves,
+  material...), counted by the filters of the search (conditions.py), an occasion, style or season (a concept scored
+  in the category, when at least CONCEPT_MIN of the candidates score CONCEPT_SCORE or more on it) or a detail the
+  products of the category have, written as shoppers write it. While a word is typed, a suggestion finishes it where it
+  is, with up to TAIL_WORDS words before it ("dress long sl" -> "dress long sleeve"); after a space, it adds a phrase
+  that reads well after the product word: a colour or material with "in", who it is for with "for", sleeves, neckline
+  or hood with "with", an occasion or season with "for", a detail with "with" ("dress " -> "dress in black", "dress
+  for wedding guest", "dress with pockets"). They are ranked by how often shoppers ask for them in queries of the
+  category (the shopper queries, weighted by how often each was searched, or else the Amazon ESCI clothing queries),
+  then by the number of matching products; after a space, at most MAX_PER_KIND of one kind, a filter only when it
+  narrows the results, and what shoppers never ask for only to fill up the list. A word not understood stays in the
+  text ("dress for my sister " -> "dress for my sister in black").
 Typed words are read as categories, feature values, brands, English phrases of the bank, concept names and detail
 names; a category is suggested only where enough products have the details and concepts typed ("lace dr" -> "lace
 dress"). When fewer than FEW suggestions are found, a word not known is corrected to the most searched known word one
@@ -76,20 +75,26 @@ CATEGORY_WORDS = {
     "Bodysuits": ["bodysuit", "bodysuits"],
 }
 STOPWORDS = {"a", "an", "the", "for", "with", "and", "in", "of", "to", "on"}
-AFTER = ("for", "with", "without", "in", "on", "to")  # a phrase that starts so goes after the product word
 SKIP_FEATURES = {"price", "brand", "lining_composition", "cuff_style", "waistband_type"}
 SKIP_VALUES = {"Regular", "Standard", "Standard Sleeved", "Solid", "Clean", "Without Hood", "Uninsulated",
                "Press-Stud", "Other", "Not Applicable", "Unknown"}
 # how a value is written when shoppers do not write its name
-DISPLAY = {("gender", "Women"): "women's", ("gender", "Men"): "men's", ("hood", "With Hood"): "hooded",
+DISPLAY = {("gender", "Women"): "women", ("gender", "Men"): "men", ("hood", "With Hood"): "hooded",
            ("insulation", "Synthetic Padding"): "padded", ("strap_width", "Spaghetti"): "spaghetti strap",
            ("strap_width", "Wide"): "wide strap", ("fit", "Slim"): "slim fit", ("fit", "Relaxed"): "relaxed fit",
            ("leg_shape", "Straight"): "straight leg", ("shorts_type", "Sweatshorts"): "sweat shorts"}
 # other ways shoppers write a value: for reading a query, finishing a word and how often the value is asked for
-ALIASES = {("gender", "Women"): ["women", "womens", "woman", "ladies", "for women"],
-           ("gender", "Men"): ["men", "mens", "man", "for men"],
-           ("sleeve_length", "Long Sleeve"): ["long sleeved"], ("sleeve_length", "Short Sleeve"): ["short sleeved"],
-           ("sleeve_length", "Three-Quarter Sleeve"): ["3/4 sleeve"]}
+ALIASES = {("gender", "Women"): ["womens", "women's", "woman", "ladies", "for women"],
+           ("gender", "Men"): ["mens", "men's", "man", "for men"],
+           ("sleeve_length", "Long Sleeve"): ["long sleeved", "long sleeves"],
+           ("sleeve_length", "Short Sleeve"): ["short sleeved", "short sleeves"],
+           ("sleeve_length", "Three-Quarter Sleeve"): ["3/4 sleeve"], ("neckline", "Collared"): ["collar"],
+           ("hood", "With Hood"): ["hood"]}
+# a value added after the product word: "dress in black", "dress for women", "dress with long sleeves"
+AFTER_FORMS = {"colors": "in {}", "main_composition": "in {}", "neckline": "with {}"}
+AFTER_TEXTS = {("gender", "Women"): "for women", ("gender", "Men"): "for men",
+               ("sleeve_length", "Long Sleeve"): "with long sleeves", ("sleeve_length", "Short Sleeve"): "with short sleeves",
+               ("neckline", "Collared"): "with collar", ("hood", "With Hood"): "with hood"}
 LABELS = {"colors": "colour", "main_composition": "material", "sleeve_length": "sleeves", "gender": "for",
           "dress_type": "type", "skirt_type": "type", "shorts_type": "type", "jacket_style": "style",
           "coat_style": "style", "dress_silhouette": "silhouette", "skirt_silhouette": "silhouette"}
@@ -126,6 +131,14 @@ def osa(a, b, limit):
             return limit + 1
         before, row = row, current
     return row[-1]
+
+
+def extends(suggested, typed, ends):
+    """Whether the words of a suggestion start with the typed words, the last one maybe begun."""
+    if ends:
+        return len(suggested) > len(typed) and suggested[:len(typed)] == typed
+    return len(suggested) >= len(typed) and suggested[:len(typed) - 1] == typed[:-1] and \
+        suggested[len(typed) - 1].startswith(typed[-1])
 
 
 def names_product(text, product_keys):
@@ -274,12 +287,11 @@ class Suggester:
 
     def read(self, w):
         """Reads words: -> dict(category, noun: (start, end) of the product word, filters: {feature: value}, brand,
-        soft: [phrases], asks: {("concept", id) or ("detail", column)} the phrases ask for, purpose: where the
-        phrases of occasions, styles, seasons and details right before the product word start, known: [whether each
-        word belongs to something read], unknown: the number of words not understood)."""
+        soft: [phrases], asks: {("concept", id) or ("detail", column)} the phrases ask for, known: [whether each word
+        belongs to something read], unknown: the number of words not understood)."""
         found = self.find_category(w)
         category, noun = found if found else (None, None)
-        known, filters, brand, soft, spans, asks, unknown = [False] * len(w), {}, None, [], [], set(), 0
+        known, filters, brand, soft, asks, unknown = [False] * len(w), {}, None, [], set(), 0
         if noun:
             known[noun[0]:noun[1]] = [True] * (noun[1] - noun[0])
         features = self.feature_of.get(category)
@@ -316,7 +328,6 @@ class Suggester:
                 brand = value
             elif kind == "soft":
                 soft.append(value["phrase"])
-                spans.append((i, i + length))
                 if value["concept"] is not None:
                     asks.add(("concept", self.concept_ids[value["concept"]]))
                 if value["detail"] is not None:
@@ -324,12 +335,8 @@ class Suggester:
             if kind != "stop":
                 known[i:i + length] = [True] * length
             i += length
-        # the phrases right before the product word that only reorder the results ("summer lace dress")
-        start = noun[0] if noun else None
-        while start is not None and any(e == start for s, e in spans):
-            start = next(s for s, e in spans if e == start)
-        return dict(category=category, noun=noun, purpose=start, filters=filters, brand=brand, soft=soft,
-                    asks=asks, known=known, unknown=unknown)
+        return dict(category=category, noun=noun, filters=filters, brand=brand, soft=soft, asks=asks, known=known,
+                    unknown=unknown)
 
     def mask(self, category, feature, value):
         """Which products of the category one filter keeps, by the filters of the search."""
@@ -423,14 +430,15 @@ class Suggester:
 
     def combined(self, text, limit):
         """Up to REAL_FIRST shopper queries, then the suggestions built from the catalog, then more shopper queries;
-        one suggestion per query, plural and word order aside."""
+        each starts with the typed text, and one suggestion per query, plural and stop words aside."""
         out, seen = [], set()
         real = self.real(text, limit)
+        typed, ends = words(text), text[-1:].isspace()
 
         def add(items, until):
             for x in items:
                 k = shopper_queries.merge_key(words(x["text"]), STOPWORDS)
-                if len(out) < until and k not in seen:
+                if len(out) < until and k not in seen and extends(words(x["text"]), typed, ends):
                     seen.add(k)
                     out.append(x)
 
@@ -440,15 +448,12 @@ class Suggester:
         return out
 
     def real(self, text, limit):
-        """Shopper queries that finish the text: the most searched that start with it, then those with its words in
-        any order; each with its parse when every word is understood."""
+        """Shopper queries that finish the text, the most searched first; each with its parse when every word is
+        understood."""
         typed = words(text)
         if self.shopper is None or not typed:
             return []
-        ends = text[-1].isspace()
-        ids = self.shopper.prefix(" ".join(typed) + (" " if ends else ""), limit)
-        done, begun = (typed, "") if ends else (typed[:-1], typed[-1])
-        ids += [i for i in self.shopper.anywhere(done, begun, limit) if i not in ids]
+        ids = self.shopper.prefix(" ".join(typed) + (" " if text[-1].isspace() else ""), limit)
         out = []
         for i in ids:
             q = self.shopper.text[i]
@@ -554,25 +559,24 @@ class Suggester:
         category = reading["category"]
         if category is None:
             return self.suggest_category(tokens, done, reading, tail, general, exact, fitting, limit)
-        noun = (done[reading["noun"][0]][1], done[reading["noun"][1] - 1][1] + 1)
-        purpose = done[reading["purpose"]][1]
         m = self.kept(category, reading)
         if m is None:
             m, exact = np.ones(len(self.members[category]), bool), False
         total, ix, out = int(m.sum()), self.members[category], []
         if loose:
             return []  # with a category read, a suggestion would leave the word not understood hanging
-        if not general and not loose and len("".join(tail)) >= BRAND_CHARS and reading["brand"] is None:
+        if not general and len("".join(tail)) >= BRAND_CHARS and reading["brand"] is None:
             for b in self.brands.values():
                 shown = html.unescape(b)
                 if "\ufffd" not in shown and fitting([shown]):
                     n = int((m & self.mask(category, "brand", b)).sum())
                     if n:
-                        out.append(self.item([shown] + tokens, "brand", n, exact, self.parse(category, reading, brand=b),
+                        out.append(self.item(tokens + [shown], "brand", n, exact, self.parse(category, reading, brand=b),
                                              (0, n), "brand", ("brand", b)))
         for c in self.candidates(category):
-            text = c["texts"][0] if general else fitting(c["texts"])
-            if text is None or c["unique"] in reading["asks"] or loose and self.place(text, category) != "after":
+            # after a space, a phrase that reads well after the product word; while a word is typed, the word finished
+            text = self.after_product(c) if general else fitting(c["texts"])
+            if text is None or c["unique"] in reading["asks"] or names_product(text, self.product_keys[category]):
                 continue
             if "feature" in c:
                 if c["feature"] in reading["filters"]:
@@ -581,7 +585,6 @@ class Suggester:
                 if n < (GENERAL_MIN if general else 1) or n == total:
                     continue  # too few results, or a filter that keeps every result
                 parse = self.parse(category, reading, c["feature"], c["value"])
-                where = "start" if c["feature"] == "gender" and key(text)[0] != "for" else None
             else:
                 if text in reading["soft"]:
                     continue
@@ -590,21 +593,24 @@ class Suggester:
                 n = int((m & column).sum())
                 if n < ((CONCEPT_MIN if "concept" in c else DETAIL_MIN) if general else 1):
                     continue
-                parse, where = self.parse(category, reading, phrase=text), self.place(text, category)
-                if "concept" not in c and where == "before":
-                    where = "near"  # a detail goes right before the product word ("formal lace dress")
-            shown = self.compose(tokens, noun, purpose, text, where or self.place(text, category))
-            out.append(self.item(shown, c["label"], n, exact, parse, (c["asked"], n), c["group"], c["unique"]))
+                parse = self.parse(category, reading, phrase=text)
+            out.append(self.item(tokens + [text], c["label"], n, exact, parse, (c["asked"], n), c["group"],
+                                 c["unique"]))
         return self.pick(out, general, limit)
 
-    def place(self, text, category):
-        """Where a phrase goes: it replaces the product word when it names the product ("shirt dress"), goes after it
-        when it starts with a preposition ("with pockets"), otherwise before the occasions, styles and details before
-        it, so that a query reads: who it is for, filters, occasions and styles, details, the product word
-        ("women's black formal lace dress")."""
-        if names_product(text, self.product_keys[category]):
-            return "replace"
-        return "after" if key(text)[:1] and key(text)[0] in AFTER else "before"
+    def after_product(self, c):
+        """How a candidate is written after the product word, or None when it does not read well there: a colour or
+        material with "in", who it is for with "for", sleeves, neckline and hood with "with", an occasion or season
+        with "for" ("for wedding guest"), a detail with "with"; styles, lengths and the like only before it."""
+        if "feature" in c:
+            k = (c["feature"], c["value"])
+            if k in AFTER_TEXTS:
+                return AFTER_TEXTS[k]
+            return AFTER_FORMS[c["feature"]].format(c["texts"][0]) if c["feature"] in AFTER_FORMS else None
+        phrased = next((t for t in c["texts"] if key(t)[:1] in (("for",), ("with",))), None)
+        if phrased or "concept" not in c:
+            return phrased or f"with {c['texts'][0]}"
+        return f"for {c['texts'][0]}" if c["label"] == "occasion" else None
 
     def suggest_category(self, tokens, done, reading, tail, general, exact, fitting, limit):
         """Before a category is read: the categories whose name the tail begins, the shortest names first, or after a
@@ -635,7 +641,7 @@ class Suggester:
                     m = self.kept(category, reading)
                     n = int((m & self.mask(category, "brand", b)).sum()) if m is not None else 0
                     if n:
-                        brands.append(self.item([shown] + tokens + [CATEGORY_WORDS[category][0]], "brand", n, exact,
+                        brands.append(self.item(tokens + [shown, CATEGORY_WORDS[category][0]], "brand", n, exact,
                                                 self.parse(category, reading, brand=b), (-9, 0, 0, n), "brand",
                                                 ("brand", b, category)))
         out.sort(key=lambda x: tuple(-v for v in x["_order"]))
@@ -654,19 +660,6 @@ class Suggester:
             elif self.details is None or int((m & (self.details.W[ix, ref] > 0)).sum()) < DETAIL_MIN:
                 return False
         return True
-
-    @staticmethod
-    def compose(tokens, noun, purpose, phrase, where):
-        s, e = noun
-        if where == "start":
-            return [phrase] + tokens
-        if where == "replace":
-            return tokens[:s] + [phrase] + tokens[e:]
-        if where == "near":
-            return tokens[:s] + [phrase] + tokens[s:]
-        if where == "before":
-            return tokens[:purpose] + [phrase] + tokens[purpose:]
-        return tokens + [phrase]
 
     @staticmethod
     def item(tokens, label, count, exact, parse, order, group, unique):

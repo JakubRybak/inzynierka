@@ -90,18 +90,19 @@ The rankings use the embeddings of the 1024 px front photos
   category, the filters and the residual phrases the parser found. Dev is the page described below. All three show the same search, with the
   ranking chosen in Dev, and the page opens in Clean.
 - **Suggestions**, under the search bar of Clean and Parsed while a query is typed, in English, with no API call
-  (`core/suggest.py`):
-  - first, real shopper queries that finish the text: the most searched clothing queries of Amazon US (AmazonQAC,
-    `ranking_data/shopper_queries.parquet`) that start with it, then those with its words in any order ("wedding gu"
-    → "wedding guest dresses for women");
-  - then ways to finish it built from the catalog: a category, a brand, a feature value, an occasion, style or season
-    of the concepts, or a detail ("lace dr" → "lace dress"), only where the catalog has such products;
-  - a typo is corrected when little is found ("sweter" → "sweaters for women"), and a word not understood stays in the
-    text ("dress for my sister " → "black dress for my sister").
+  (`core/suggest.py`). Every suggestion starts with what was typed and finishes it:
+  - first, real shopper queries: the most searched clothing queries of Amazon US (AmazonQAC,
+    `ranking_data/shopper_queries.parquet`) that start with it ("wedding gu" → "wedding guest dresses for women");
+  - then suggestions built from the catalog, only where the catalog has such products: the word being typed finished
+    as a category, brand, feature value, occasion, style or detail ("lace dr" → "lace dress", "dress long sl" →
+    "dress long sleeve"), or after a space a phrase that reads well after the product word ("dress " → "dress in
+    black", "dress for wedding guest", "dress with pockets");
+  - a typo is corrected when little is found ("sweter" → "sweaters for women"), and a word not understood stays in
+    the text ("dress for my sister " → "dress for my sister in black").
 
   When every word of a chosen suggestion is understood, it is searched with its parse, without the parser. Arrows
   and Enter choose one; Enter alone searches what is typed. On the AmazonQAC test set the right search is among the
-  eight suggestions for about 31% of the clothing prefixes (13% with the catalog alone), see
+  eight suggestions for about 32% of the clothing prefixes (15% with the catalog alone), see
   `experiments/suggestions/`.
 - **Search bar, ranking and examples.** Type a query, in English or Polish, or pick a category and one of its example
   queries from the list. The ranking list names the three rankings (see [README_ranking.md](README_ranking.md)). With
@@ -151,7 +152,7 @@ The rankings use the embeddings of the 1024 px front photos
 | `sentences.py` | the names and description sentences of the products, for the `sentences` ranking |
 | `jev_reranker.py` | the Jev 1.14 second stage of the `*_jev` rankings |
 | `suggest.py` | the suggestions of the search bar: shopper queries, then suggestions from the index, the phrase bank, the concepts and the details |
-| `shopper_queries.py` | the shopper queries of the suggestions and their completion by prefix and by words in any order |
+| `shopper_queries.py` | the shopper queries of the suggestions and their completion by prefix |
 | `colours.py` | product colours and the colour dictionary, for shade phrases |
 | `details.py` | product details and the detail dictionary, for detail phrases |
 | `feature_text.py` | a product's features as a short text for its embedding |

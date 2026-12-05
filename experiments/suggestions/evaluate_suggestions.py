@@ -9,8 +9,8 @@ The rows kept are those whose search names one of the 22 categories and passes t
 (sizes cut; no fit groups, children or other products); among them, the answerable ones use only words the search
 knows. They are split in halves by query id: dev for choosing settings, test to report. Ways to suggest:
 - catalog: the suggestions built from the catalog, as before the shopper queries (suggest.Suggester without them);
-- shopper queries: the most searched shopper queries that start with the prefix, then those with its words in any
-  order (shopper_queries.py), with no typo correction;
+- shopper queries: the most searched shopper queries that start with the prefix (shopper_queries.py), with no typo
+  correction;
 - both: the search bar as it runs: shopper queries first, then the catalog, typos corrected when little is found.
 A suggestion is right when it is the shopper's search, plural endings, stop words and word order aside (merge_key).
 Metrics over the first LIMIT suggestions: success (the right one among them), MRR, and the share of prefixes with any

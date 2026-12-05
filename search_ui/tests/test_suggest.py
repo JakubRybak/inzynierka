@@ -80,11 +80,17 @@ class Suggest(unittest.TestCase):
 
     def test_after_a_space_only_what_narrows_the_results_with_enough_of_them(self):
         out = self.s("dress ")
-        self.assertIn("black dress", texts(out))
-        self.assertNotIn("women's dress", texts(out))  # every dress is for women
-        self.assertNotIn("white dress", texts(out))  # one result, fewer than GENERAL_MIN
+        self.assertIn("dress in black", texts(out))
+        self.assertNotIn("dress for women", texts(out))  # every dress is for women
+        self.assertNotIn("dress in white", texts(out))  # one result, fewer than GENERAL_MIN
         self.assertTrue(all(x["count"] is None or x["count"] >= suggest.GENERAL_MIN for x in out))
-        self.assertIn("men's t-shirt", texts(self.s("t-shirt ")))
+        self.assertIn("t-shirt for men", texts(self.s("t-shirt ")))
+
+    def test_every_suggestion_starts_with_the_typed_text(self):
+        for typed in ("dr", "black dr", "dress ", "black dress ", "dress m", "t-shirt ", "acn", "lace dress "):
+            for x in self.s(typed):
+                self.assertTrue(suggest.extends(suggest.words(x["text"]), suggest.words(typed), typed.endswith(" ")),
+                                (typed, x["text"]))
 
     def test_a_feature_already_asked_for_is_not_suggested_again(self):
         self.assertFalse([x for x in self.s("black dress ") if x["label"] == "colour"])
@@ -104,19 +110,19 @@ class Suggest(unittest.TestCase):
         self.assertEqual(out[0]["text"], "dress for wedding")
         self.assertEqual((out[0]["label"], out[0]["count"]), ("occasion", None))
         self.assertEqual(out[0]["parse"]["residual"], ["for wedding"])
-        self.assertIn("midi dress", texts(self.s("dress m")))
+        self.assertIn("dress midi", texts(self.s("dress m")))  # finished where it is typed
 
-    def test_a_filter_goes_before_the_occasion_before_the_product_word(self):
+    def test_after_a_space_the_addition_reads_well_after_the_product_word(self):
         with mock.patch.object(suggest, "CONCEPT_MIN", 1):
             out = self.s("wedding guest dress ")
-        self.assertIn("black wedding guest dress", texts(out))
-        self.assertEqual(next(x for x in out if x["text"] == "black wedding guest dress")["parse"]["residual"],
+        self.assertIn("wedding guest dress in black", texts(out))
+        self.assertEqual(next(x for x in out if x["text"] == "wedding guest dress in black")["parse"]["residual"],
                          ["wedding guest"])
 
     def test_an_occasion_needs_enough_products_scoring_high(self):
-        self.assertNotIn("wedding guest dress", texts(self.s("dress ")))  # 2 products, fewer than CONCEPT_MIN
+        self.assertNotIn("dress for wedding", texts(self.s("dress ")))  # 2 products, fewer than CONCEPT_MIN
         with mock.patch.object(suggest, "CONCEPT_MIN", 2):
-            self.assertIn("wedding guest dress", texts(self.s("dress ")))
+            self.assertIn("dress for wedding", texts(self.s("dress ")))
 
     def test_brands_after_three_letters(self):
         self.assertFalse([x for x in self.s("ac") if x["label"] == "brand"])
@@ -125,10 +131,10 @@ class Suggest(unittest.TestCase):
 
     def test_words_not_understood_stay_but_leave_no_parse(self):
         out = self.s("cute xyz dress bl")
-        self.assertEqual(texts(out), ["cute xyz black dress", "cute xyz blue dress"])
+        self.assertEqual(texts(out), ["cute xyz dress black", "cute xyz dress blue"])
         self.assertTrue(all(x["parse"] is None and x["count"] is None for x in out))
         after = self.s("dress xyz ")  # the word stays, the suggestions add to the text around it
-        self.assertIn("black dress xyz", texts(after))
+        self.assertIn("dress xyz in black", texts(after))
         self.assertTrue(all("xyz" in x["text"] and x["parse"] is None for x in after))
         self.assertEqual(self.s("dress xyz"), [])  # a begun word nothing begins with
 
@@ -147,13 +153,13 @@ class Suggest(unittest.TestCase):
 
     def test_filters_before_details_and_no_word_left_hanging(self):
         s, _ = suggester(with_details=True)
-        self.assertIn("black lace dress", texts(s("lace dress ")))
+        self.assertIn("lace dress in black", texts(s("lace dress ")))
         with mock.patch.object(suggest, "CONCEPT_MIN", 1):
             self.assertTrue(all(t.startswith("dress for ") and "for with" not in t for t in texts(s("dress for w"))))
 
     def test_details_as_shoppers_write_them(self):
         s, _ = suggester(with_details=True)
-        self.assertIn("lace dress", texts(s("dress ")))
+        self.assertIn("dress with lace", texts(s("dress ")))
         self.assertEqual(texts(s("dress with l")), ["dress with lace"])
         self.assertEqual(s("dress with l")[0]["parse"]["residual"], ["with lace"])
 
@@ -180,13 +186,6 @@ class ShopperQueries(unittest.TestCase):
     def test_most_searched_completions_of_a_prefix(self):
         self.assertEqual(self.text(self.index.prefix("black d", 5)), ["black dress", "black dresses for women"])
         self.assertEqual(self.text(self.index.prefix("dress ", 5)), ["dress for wedding guest", "dress pants"])
-
-    def test_words_in_any_order_and_plurals(self):
-        self.assertEqual(self.text(self.index.anywhere(["dress"], "bl", 5)),
-                         ["black dress", "black dresses for women", "midi black dress"])
-        self.assertEqual(self.text(self.index.anywhere(["dresses", "black"], "", 5)),
-                         ["black dress", "black dresses for women", "midi black dress"])
-        self.assertEqual(self.text(self.index.anywhere([], "mid", 5)), ["midi black dress"])
 
     def test_shopper_queries_first_with_their_parse(self):
         out = self.s("black dr")

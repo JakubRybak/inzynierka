@@ -35,7 +35,8 @@ REPO_ID = "datasets/amazon/AmazonQAC"
 FOLDER = common.DATA / "amazonqac"
 OUT = common.SEARCH_UI / "ranking_data/shopper_queries.parquet"
 COLUMNS = ["final_search_term", "popularity"]
-SIZES = re.compile(r"\b(size\s+\w+|sizes?|\d*x+l|xxs|xs|\d+x|(extra|ex)[\s-]+(small|large)|small|medium|large)\b")
+SIZES = re.compile(r"\b(size\s+\w+|sizes?|\d*x+l|xxs|xs|\d+x|\d+t|(extra|ex)[\s-]+(small|large)|small|medium|large)\b"
+                   r"|(?<![\w/])\d{1,2}(?![\w/])")
 MIN_POPULARITY = 10  # the queries searched at least so often: about a sixth of them, four fifths of the searches
 # product types outside the 22 categories, which a category name inside a query would otherwise let in
 OTHER_PRODUCTS = re.compile(
@@ -46,7 +47,9 @@ OTHER_PRODUCTS = re.compile(
     r"uniform|scrubs|mask|wig|doll|toys?|dog|cat|pet|baby|onesie|bib|apron|hanger|organizer|rack|stand|machine|"
     r"iron|steamer|patch|patches|decal|sticker|fabric|pattern|sewing|vinyl|printer|press|transfer|svg|mug|cup|"
     r"pillow|blanket|towel|curtain|book|poster|frame|keychain|case|cover|charger|jumpsuits?|rompers?|overalls?|"
-    r"tracksuits?|onesies?|pjs?|suits?|shapewear|outfits?|sets?)\b")
+    r"tracksuits?|onesies?|pjs?|suits?|shapewear|outfits?|sets?|hooks?|tree|folder|form|wall|bed|queen|king|"
+    r"dress up|(top|base|clear|throat|lab|chef) coats?|scrubs?|weighted|weight|safety|reflective|construction|"
+    r"tactical|life|dupes?|pack|bulk|pcs|piece|tips|paint|repair|ceremony|arms|tissue|flats|north)\b")
 
 
 def category_pattern():
