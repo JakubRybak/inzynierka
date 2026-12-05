@@ -52,3 +52,19 @@ On the original workspace, the previous project layout is preserved in the
 ignored `archive/extraction_clean_previous/` backup. Historical annotated products
 are in `feature_extraction/artifacts/runs/pilot_900_original/`. Transfer required
 local data separately, or rebuild it using the documented commands.
+
+
+## Color extraction
+
+Product colors are assigned exclusively by the LLM from catalog text and all product
+images. Keyword extraction leaves colors unresolved in every category, even when
+the product name contains a color. Small localized logos, lettering and graphics
+are ignored on a single-color base; large/repeated prints and contrasting panels
+contribute to the color set. The exact instruction is in
+`feature_extraction/llm/prompts/common.json`.
+
+Existing extraction outputs and reference annotations may contain historical
+keyword color assignments. They retain their original provenance. Run extraction
+under a new run name to regenerate product colors with the current rules; the
+pipeline rejects resuming an old run after code/configuration changes.
+Manually annotated reference products remain examples and retain their labels.

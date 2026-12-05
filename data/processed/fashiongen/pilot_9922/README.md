@@ -2,6 +2,13 @@
 
 Opublikowany zbiór wyekstrahowanych cech oraz embeddingów multimodalnych (Gemini Embedding 2) dla próby **9 922 produktów** z FashionGen (obejmującej wszystkie 22 kategorie).
 
+## Historyczna ekstrakcja kolorów
+
+Ten zapisany pilotaż powstał przed przejściem na ekstrakcję kolorów wyłącznie przez LLM.
+Część wartości `colors` pochodzi z dawnych keywordów, co wskazuje `feature_metadata`.
+Zmiana reguł i promptu nie przelicza tego zbioru. Nowe kolory wymagają osobnego
+przebiegu ekstrakcji z aktualnym kodem i nową nazwą uruchomienia.
+
 ## Zawartość katalogu
 
 - **`selection.csv`** – lista 9 922 produktów i kryteria wyboru opisane w [dokumentacji próbki](../../../../docs/catalog/pilot_selections.md).

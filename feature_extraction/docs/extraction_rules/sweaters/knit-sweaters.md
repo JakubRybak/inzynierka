@@ -15,14 +15,9 @@ Reguły i keywordy: [common/gender.md](../common/gender.md).
 
 ## `colors`
 
-Reguły i keywordy: [common/colors.md](../common/colors.md).
+Ekstrakcja wyłącznie przez LLM: [zasady kolorów](../common/colors.md).
 
-<!-- results:colors -->
-| Wynik | Produkty | % |
-| --- | ---: | ---: |
-| Przypisane | 4 921 | 98,62% |
-| `undefined` | 69 | 1,38% |
-<!-- /results -->
+Kolor pozostaje `undefined` po etapie reguł i jest przypisywany przez LLM na podstawie tekstu oraz wszystkich zdjęć produktu.
 
 ## `main_composition`
 
