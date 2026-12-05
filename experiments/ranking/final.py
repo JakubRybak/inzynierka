@@ -43,6 +43,7 @@ import numpy as np  # noqa: E402
 import evaluate as ev  # noqa: E402
 from evaluate import HERE, benchmark_parser, common, concepts, parser_adapter, server  # noqa: E402
 from cache import CachedEmbedder  # noqa: E402
+import jev_reranker  # noqa: E402
 
 DATA = ev.DATA
 PARSES = DATA / "final_parses.jsonl"
@@ -58,6 +59,7 @@ REPARSED = ("hybrid", "hybrid_jev_vision")
 SETS = ("benchmark", "benchmark_parser", "catalogue")
 PARSE_COST = 0.002  # per query, the parser's step costs on earlier runs
 JEV_COST = 0.001  # per call with 30 products and their photos
+FIRST_BLEND = 0.25  # the first-stage weight of the Jev runs made before the runs recorded it
 LATENCY_QUERIES = 50
 lock = threading.Lock()
 
@@ -193,7 +195,10 @@ def search(engine, q, ranking):
     if out.get("error"):
         row["error"] = f"{out['error']['stage']}: {out['error']['message']}"
     if "rerank" in out:
-        row["rerank"] = {k: out["rerank"].get(k) for k in ("status", "count", "images", "cost_usd")}
+        row["rerank"] = {k: out["rerank"].get(k) for k in ("status", "count", "images", "cost_usd", "blend")}
+        # Jev's grade and the blended score of each regraded product: other weights without new calls
+        row["jev"] = {r["id"]: [r["rerank"]["grade"], r["rerank"]["score"]] for r in out.get("results", [])
+                      if r.get("rerank")}
         if row["rerank"]["status"] == "fallback":
             row["rerank"]["error"] = engine.reranker.errors.pop(q["query"], None)
     if ranking == "hybrid" and len(ids) <= ev.COMPLETE:
@@ -215,10 +220,15 @@ def is_jev(ranking):
 
 
 def kept(row):
-    """A run that does not have to be repeated: no error and, for a Jev ranking, the reranking applied (or skipped
-    for fewer than two candidates)."""
-    return "error" not in row and (not is_jev(row["ranking"]) or row.get("rerank", {}).get("status") in
-                                   ("applied", "skipped") or row["n"] < 2)
+    """A run that does not have to be repeated: no error and, for a Jev ranking, the reranking applied with the
+    current first-stage weight (or skipped for fewer than two candidates)."""
+    if "error" in row:
+        return False
+    if not is_jev(row["ranking"]) or row["n"] < 2:
+        return True
+    rerank = row.get("rerank") or {}
+    return rerank.get("status") == "skipped" or (rerank.get("status") == "applied" and
+                                                rerank.get("blend", FIRST_BLEND) == jev_reranker.BLEND)
 
 
 def run(split, execute, workers, limit=None, only=None):
@@ -366,6 +376,10 @@ def report():
             hybrid = {i: r for i, r in hybrid.items() if runs["benchmark", "test"]["hybrid"].get(i, {}).get("n", 0) >= 2}
         ids = list(hybrid)
         lines += [f"## {key[0]}, {key[1]}", ""]
+        blends = sorted({(r.get("rerank") or {}).get("blend", FIRST_BLEND) for n in PAGE if is_jev(n)
+                         for r in by.get(n, {}).values() if (r.get("rerank") or {}).get("status") == "applied"})
+        if blends:
+            lines += [f"First-stage weight of the Jev rankings: {', '.join(map(str, blends))}.", ""]
         good = [i for i in ids if any(g >= ev.RELEVANT for g in grades.get(i, {}).values())]
         groups = [("all", ids), ("with a good product in the catalogue", good),
                   ("without one", [i for i in ids if i not in set(good)])]

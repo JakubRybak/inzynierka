@@ -10,6 +10,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evaluate as ev  # noqa: E402
 import final  # noqa: E402
+import jev_reranker  # noqa: E402
 
 LOG3 = math.log2(3)
 
@@ -87,6 +88,23 @@ class Table(unittest.TestCase):
     def test_a_ranking_without_runs_is_left_out(self):
         lines = final.table(self.RUNS, self.GRADES, ["q1"], ["base", "missing"], "base")
         self.assertEqual(len(lines), 3)
+
+
+class Reruns(unittest.TestCase):
+    def jev(self, **rerank):
+        return dict(ranking="hybrid_jev_vision", n=30, top=[], rerank=rerank)
+
+    def test_a_jev_run_with_another_first_stage_weight_is_run_again(self):
+        self.assertTrue(final.kept(self.jev(status="applied", blend=jev_reranker.BLEND)))
+        self.assertFalse(final.kept(self.jev(status="applied", blend=jev_reranker.BLEND + 0.5)))
+        # made before the runs recorded the weight
+        self.assertEqual(final.kept(self.jev(status="applied")), final.FIRST_BLEND == jev_reranker.BLEND)
+
+    def test_failures_are_run_again(self):
+        self.assertFalse(final.kept(self.jev(status="fallback")))
+        self.assertTrue(final.kept(self.jev(status="skipped")))
+        self.assertTrue(final.kept(dict(ranking="hybrid", n=30, top=[])))
+        self.assertFalse(final.kept(dict(ranking="random", n=0, top=[], error="parse: HTTP 402")))
 
 
 if __name__ == "__main__":
