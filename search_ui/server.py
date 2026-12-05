@@ -9,7 +9,8 @@ Rankings (README_ranking.md): hybrid, the similarity of the whole query to the d
 the candidates, corrected by the residual phrases with the phrase bank (bank.py); hybrid_jev_vision, the default, in
 which Jev 1.14 regrades the first 30 of hybrid from their text and main photo (jev_reranker.py); and
 sentences_jev_vision, the same second stage on the sentence ranking (sentences.py). No caching: every query, including
-a repeated one, goes through the parser and the embedding API.
+a repeated one, goes through the parser and the embedding API. While a query is typed, /api/suggest gives ways to
+finish it (suggest.py); a chosen suggestion is searched with its parse, without the parser.
 """
 import argparse
 import html
@@ -36,6 +37,7 @@ import conditions  # noqa: E402
 import facets  # noqa: E402
 import jev_reranker  # noqa: E402
 import parser_adapter  # noqa: E402
+import suggest  # noqa: E402
 from image_processing.background_color import render_webp  # noqa: E402
 
 # the rankings of the page; sentences is computed only as the first stage of sentences_jev_vision. The rankings the
@@ -438,6 +440,10 @@ def build_server(engine, image_dir, port=8000, ranking=DEFAULT_RANKING, examples
                     if (not q and manual is None) or r not in engine.rankings:
                         return self.send(400, {"error": dict(stage="request", message="empty query or unknown ranking")})
                     return self.send(200, engine.search(q, r, manual))
+                if u.path == "/api/suggest":
+                    q = params.get("q", [""])[0][:200]
+                    suggester = getattr(engine, "suggester", None)
+                    return self.send(200, dict(suggestions=suggester(q) if suggester else []))
                 if u.path == "/api/product":
                     p = engine.product(params.get("id", [""])[0])
                     return self.send(200, p) if p else self.send(404, {"error": dict(stage="product", message="no such product")})
@@ -579,6 +585,10 @@ def main():
     engine = SearchEngine(products, T, I, parser, embedder, concept_data, bank_ranker, F,
                           attributes=product_attributes(), sentences=sentence_data,
                           sentence_weights=load_sentence_weights(), image_dir=meta["dataset"])
+    t = time.perf_counter()
+    engine.suggester = suggest.Suggester.from_engine(engine)
+    print(f"Suggestions: {len(engine.suggester.members)} categories, {sum(engine.suggester.category_asked.values())} "
+          f"shopper queries for how often a phrase is asked for · {ms(t):.0f} ms")
     args.ranking = args.ranking or DEFAULT_RANKING
     if args.ranking not in engine.rankings:
         sys.exit(f"--ranking {args.ranking} is not available; available: {', '.join(engine.rankings)}")

@@ -1,0 +1,550 @@
+"""
+Suggestions for the search bar, in English: ways to finish what the shopper typed into a query the search understands
+and the catalog can answer. They come from data the search already has, with no API call:
+- a category, by its English names, and a brand;
+- a filter the parser sets: a value of a feature of the category (colour, length, sleeves, material...), with the
+  number of products the search returns, counted by the filters of the search (conditions.py);
+- an occasion, style or season: a concept scored in the category, by its name, when at least CONCEPT_MIN of the
+  candidates score CONCEPT_SCORE or more on it;
+- a detail the products of the category have (product details), written as shoppers write it.
+Suggestions are ranked by how often shoppers ask for them in queries of the category (Amazon ESCI clothing queries,
+without the benchmark test queries), then by the number of matching products. After a space, a suggestion adds to
+the query: at most MAX_PER_KIND of one kind, a filter only when it narrows the results, and what shoppers never ask
+for only to fill up the list; while a word is typed, a suggestion finishes it, possibly with up to TAIL_WORDS words
+before it ("dress long sl" -> "long sleeve dress"). Typed words are read as categories, feature values, brands,
+English phrases of the bank, concept names and detail names; a category is suggested only where enough products have
+the details and concepts typed ("lace dr" -> "lace dress"). When every typed word is understood, a suggestion carries
+its parse (category, filters, residual), so the page searches it without the parser. Occasions, styles and details
+only reorder the results, so a suggestion shows a count, the number of products that match, only when its query has
+none of them.
+"""
+import csv
+import html
+import re
+from collections import Counter, defaultdict
+
+import numpy as np
+
+import common
+import conditions
+
+ESCI = common.SEARCH_UI / "ranking_data/esci_clothing_queries.csv"
+LIMIT = 8
+MAX_PER_KIND = 2
+MAX_BRANDS = 2
+BRAND_CHARS = 3  # letters typed before brands are suggested
+TAIL_WORDS = 3
+CONCEPT_SCORE = 7
+CONCEPT_MIN = 10
+DETAIL_MIN = 3
+GENERAL_MIN = 3  # results of a filter suggested after a space
+DETAIL_MATCH = 0.80  # similarity of an English detail phrase of the bank to a detail name, as details.MATCH
+# English names of the categories, the shown one first; the longest name in a query wins ("dress shirt" is a shirt)
+CATEGORY_WORDS = {
+    "Dresses": ["dress", "dresses"],
+    "T-shirts": ["t-shirt", "t-shirts", "tee", "tees", "tshirt", "tshirts"],
+    "Polos": ["polo", "polos", "polo shirt", "polo shirts"],
+    "Knit Sweaters": ["sweater", "sweaters", "knit sweater", "knit sweaters", "jumper", "jumpers"],
+    "Hoodies & Zipups": ["hoodie", "hoodies", "zip-up", "zip-ups"],
+    "Sweatshirts": ["sweatshirt", "sweatshirts"],
+    "Bombers": ["bomber jacket", "bomber jackets", "bomber", "bombers"],
+    "Sweatpants & Lounge Pants": ["sweatpants", "joggers", "lounge pants", "track pants"],
+    "Jeans": ["jeans"],
+    "Shirts": ["shirt", "shirts", "dress shirt", "dress shirts", "button down shirt", "button up shirt"],
+    "Shorts": ["shorts"],
+    "Skirts": ["skirt", "skirts"],
+    "Jackets": ["jacket", "jackets"],
+    "Classic Coats": ["coat", "coats", "overcoat", "overcoats", "peacoat", "pea coat"],
+    "Trousers": ["trousers", "pants", "slacks", "dress pants"],
+    "Tank tops & Camisoles": ["tank top", "tank tops", "camisole", "camisoles", "cami", "camis"],
+    "Cardigans": ["cardigan", "cardigans"],
+    "Blouses": ["blouse", "blouses"],
+    "Vests": ["vest", "vests", "gilet", "gilets"],
+    "Cargo Pants": ["cargo pants", "cargos"],
+    "Trench Coats": ["trench coat", "trench coats", "trench", "trenches"],
+    "Bodysuits": ["bodysuit", "bodysuits"],
+}
+STOPWORDS = {"a", "an", "the", "for", "with", "and", "in", "of", "to", "on"}
+AFTER = ("for", "with", "without", "in", "on", "to")  # a phrase that starts so goes after the product word
+SKIP_FEATURES = {"price", "brand", "lining_composition", "cuff_style", "waistband_type"}
+SKIP_VALUES = {"Regular", "Standard", "Standard Sleeved", "Solid", "Clean", "Without Hood", "Uninsulated",
+               "Press-Stud", "Other", "Not Applicable", "Unknown"}
+# how a value is written when shoppers do not write its name
+DISPLAY = {("gender", "Women"): "women's", ("gender", "Men"): "men's", ("hood", "With Hood"): "hooded",
+           ("insulation", "Synthetic Padding"): "padded", ("strap_width", "Spaghetti"): "spaghetti strap",
+           ("strap_width", "Wide"): "wide strap", ("fit", "Slim"): "slim fit", ("fit", "Relaxed"): "relaxed fit",
+           ("leg_shape", "Straight"): "straight leg", ("shorts_type", "Sweatshorts"): "sweat shorts"}
+# other ways shoppers write a value: for reading a query, finishing a word and how often the value is asked for
+ALIASES = {("gender", "Women"): ["women", "womens", "woman", "ladies", "for women"],
+           ("gender", "Men"): ["men", "mens", "man", "for men"],
+           ("sleeve_length", "Long Sleeve"): ["long sleeved"], ("sleeve_length", "Short Sleeve"): ["short sleeved"],
+           ("sleeve_length", "Three-Quarter Sleeve"): ["3/4 sleeve"]}
+LABELS = {"colors": "colour", "main_composition": "material", "sleeve_length": "sleeves", "gender": "for",
+          "dress_type": "type", "skirt_type": "type", "shorts_type": "type", "jacket_style": "style",
+          "coat_style": "style", "dress_silhouette": "silhouette", "skirt_silhouette": "silhouette"}
+ARTICLES = {"a", "an", "the"}
+
+
+def words(text):
+    """Lower-case words: a hyphen splits words, apostrophes are dropped ("women's" -> "womens")."""
+    return re.findall(r"[a-z0-9/]+", str(text).lower().replace("’", "'").replace("'", "").replace("-", " "))
+
+
+def key(text):
+    return tuple(words(text))
+
+
+def operator(feature, kind):
+    """The operator the parser sets for one value of a feature (as in the reviewed parses of the benchmark)."""
+    return "equals_set" if feature == "colors" else "in" if kind == "single" else "contains_any"
+
+
+def names_product(text, product_keys):
+    w = list(key(text))
+    return any(len(k) <= len(w) and w[-len(k):] == list(k) for k in product_keys)
+
+
+class Suggester:
+    def __init__(self, products, facet_data, rows=(), vectors=None, details=None, concept_data=(), concept_raw=None,
+                 scored=None, queries=()):
+        """products: prepared products (conditions.prepare_product); facet_data: facets.load(products); rows and
+        vectors: the phrase bank and its embeddings; details: details.Details; concept_data: [{id, name, type}] in
+        the order of the columns of concept_raw (products x concepts, the scores); scored: {category: concept ids
+        usable in it}; queries: shopper queries, for how often a phrase is asked for."""
+        self.products, self.facets, self.details, self.concept_raw = products, facet_data, details, concept_raw
+        self.scored = scored or {}
+        members = defaultdict(list)
+        for i, p in enumerate(products):
+            members[p["category"]].append(i)
+        self.members = {c: np.array(ix) for c, ix in members.items() if c in facet_data}
+        self.product_keys = {c: [key(w) for w in CATEGORY_WORDS.get(c, [])] for c in self.members}
+        self.category_of = {key(w): c for c, ws in CATEGORY_WORDS.items() if c in self.members for w in ws}
+        self.feature_of = {c: {f["feature"]: f for f in fs} for c, fs in facet_data.items()}
+        # how often each phrase is asked for in queries of each category (a query counts once per phrase)
+        self.asked, self.category_asked = defaultdict(Counter), Counter()
+        for q in queries:
+            w = words(q)
+            found = self.find_category(w)
+            self.asked[found[0] if found else None].update(
+                {tuple(w[i:i + n]) for n in range(1, 5) for i in range(len(w) - n + 1)})
+            if found:
+                self.category_asked[found[0]] += 1
+        # what reading a query knows besides the categories: feature values, brands, phrases of the bank
+        self.values = defaultdict(list)  # key -> [(feature, value)]
+        self.brands = {}                 # key -> brand as the catalog writes it
+        # key -> dict(phrase, concept: the column of its concept, detail: the column of its detail name): an English
+        # phrase of the bank, a concept name or a detail name
+        for features in facet_data.values():
+            for f in features:
+                if f["feature"] == "brand":
+                    self.brands.update({key(html.unescape(b)): b for b, n in f["values"] if n and key(b)})
+                if f["feature"] in SKIP_FEATURES or f["kind"] not in ("single", "multi"):
+                    continue
+                for v, n in f["values"]:
+                    if n and v not in SKIP_VALUES:
+                        for text in [DISPLAY.get((f["feature"], v), v)] + ALIASES.get((f["feature"], v), []):
+                            if (f["feature"], v) not in self.values[key(text)]:
+                                self.values[key(text)].append((f["feature"], v))
+        english = [r for r in rows if r["phrase"] == r.get("english") and not r.get("negated")]
+        # an English detail phrase of the bank asks for the detail name closest to it
+        self.detail_phrases = []
+        if details is not None and vectors is not None and len(details.names):
+            stored = {r["phrase"]: i for i, r in enumerate(rows)}
+            phrases = [r["phrase"] for r in english if r["kind"] == "detail" and r["phrase"] in stored]
+            if phrases:
+                sims = details.E @ np.asarray(vectors, np.float32)[[stored[p] for p in phrases]].T
+                self.detail_phrases = [(p, int(np.argmax(sims[:, j]))) for j, p in enumerate(phrases)
+                                       if sims[:, j].max() >= DETAIL_MATCH]
+        self.concept_ids = [c["id"] for c in concept_data]
+        column, detail_of = {c: j for j, c in enumerate(self.concept_ids)}, dict(self.detail_phrases)
+        self.soft = {key(r["phrase"]): dict(phrase=r["phrase"], detail=detail_of.get(r["phrase"]),
+                                            concept=column.get(r["concepts"][0]) if len(r["concepts"]) == 1 else None)
+                     for r in english if r["kind"] != "size_or_audience"}
+        # a concept: its column, the kind shown, its name and the short phrases with "for" that ask for it
+        self.concepts = {}
+        for j, c in enumerate(concept_data):
+            name = c["name"].lower()
+            own = {key(r["phrase"]): r for r in english if r["concepts"] == [c["id"]]
+                   and r["kind"] in ("occasion", "style", "season")}
+            self.soft.setdefault(key(name), dict(phrase=name, concept=j, detail=None))
+
+            def plain(k):
+                rest = list(k[1:])
+                return tuple(rest[1:] if rest[:1] and rest[0] in ARTICLES else rest)
+
+            phrased = sorted((r for k, r in own.items() if k[:1] == ("for",) and len(k) <= 3 and r["queries"] >= 2
+                              and (plain(k) == key(name) or plain(k) in own)), key=lambda r: -r["queries"])
+            self.concepts[c["id"]] = dict(column=j, label=c.get("type") or "occasion", texts=[name] + [
+                r["phrase"] for r in phrased[:2]], own=[r["phrase"] for r in own.values()])
+        if details is not None:
+            for j, name in enumerate(details.names):
+                self.soft.setdefault(key(name), dict(phrase=name, concept=None, detail=j))
+        self.longest = max(len(k) for k in [*self.values, *self.brands, *self.soft, *self.category_of, ("",)])
+        self._masks, self._candidates = {}, {}
+
+    @classmethod
+    def from_engine(cls, engine, esci=ESCI):
+        """A suggester over the index, phrase bank and concepts of a search engine (server.SearchEngine)."""
+        queries = []
+        if esci.exists():
+            import benchmark_parser
+            from parser_adapter import normalize_text
+            with esci.open(encoding="utf-8") as f:
+                queries = [r["Query_Text"] for r in csv.DictReader(f)]
+            test = {normalize_text(r["query"]) for r in benchmark_parser.ROWS if r["split"] == "test"}
+            queries = [q for q in queries if normalize_text(q) not in test]
+        bank, concept_data, listed = engine.bank, engine.concepts, []
+        if concept_data is not None:
+            import concepts
+            types = {c["id"]: c["type"] for c in concepts.load_list()}
+            listed = [dict(id=c, name=n, type=types.get(c)) for c, n in zip(concept_data.ids, concept_data.names)]
+        return cls(engine.products, engine.facets, bank.rows if bank else (), bank.matrix if bank else None,
+                   bank.details if bank else None, listed, concept_data.raw if concept_data else None,
+                   bank.scored if bank else None, queries)
+
+    def find_category(self, w):
+        """-> (category, (start, end) of its name in the words) for the longest category name, the first one."""
+        for length in range(min(max(map(len, self.category_of), default=0), len(w)), 0, -1):
+            for s in range(len(w) - length + 1):
+                category = self.category_of.get(tuple(w[s:s + length]))
+                if category:
+                    return category, (s, s + length)
+        return None
+
+    def popularity(self, category, texts):
+        table = self.asked.get(category, Counter())
+        return sum(table.get(key(t), 0) for t in dict.fromkeys(texts))
+
+    def read(self, w):
+        """Reads words: -> dict(category, noun: (start, end) of the product word, filters: {feature: value}, brand,
+        soft: [phrases], asks: {("concept", id) or ("detail", column)} the phrases ask for, purpose: where the
+        phrases of occasions, styles, seasons and details right before the product word start, known: [whether each
+        word belongs to something read], unknown: the number of words not understood)."""
+        found = self.find_category(w)
+        category, noun = found if found else (None, None)
+        known, filters, brand, soft, spans, asks, unknown = [False] * len(w), {}, None, [], [], set(), 0
+        if noun:
+            known[noun[0]:noun[1]] = [True] * (noun[1] - noun[0])
+        features = self.feature_of.get(category)
+        i = 0
+        while i < len(w):
+            if known[i]:
+                i += 1
+                continue
+            hit, length = None, 1
+            for length in range(min(self.longest, len(w) - i), 0, -1):
+                if any(known[i:i + length]):
+                    continue
+                k = tuple(w[i:i + length])
+                values = [(f, v) for f, v in self.values.get(k, []) if f not in filters and (
+                    features is None or f in features and any(x == v and n for x, n in features[f]["values"]))]
+                if values:
+                    hit = ("filter", values[0])
+                elif k in self.brands and brand is None:
+                    hit = ("brand", self.brands[k])
+                elif k in self.soft:
+                    hit = ("soft", self.soft[k])
+                elif length == 1 and k[0] in STOPWORDS:
+                    hit = ("stop", None)
+                if hit:
+                    break
+            if hit is None:
+                unknown += 1
+                i += 1
+                continue
+            kind, value = hit
+            if kind == "filter":
+                filters[value[0]] = value[1]
+            elif kind == "brand":
+                brand = value
+            elif kind == "soft":
+                soft.append(value["phrase"])
+                spans.append((i, i + length))
+                if value["concept"] is not None:
+                    asks.add(("concept", self.concept_ids[value["concept"]]))
+                if value["detail"] is not None:
+                    asks.add(("detail", value["detail"]))
+            if kind != "stop":
+                known[i:i + length] = [True] * length
+            i += length
+        # the phrases right before the product word that only reorder the results ("summer lace dress")
+        start = noun[0] if noun else None
+        while start is not None and any(e == start for s, e in spans):
+            start = next(s for s, e in spans if e == start)
+        return dict(category=category, noun=noun, purpose=start, filters=filters, brand=brand, soft=soft,
+                    asks=asks, known=known, unknown=unknown)
+
+    def mask(self, category, feature, value):
+        """Which products of the category one filter keeps, by the filters of the search."""
+        k = (category, feature, value)
+        if k not in self._masks:
+            kind = self.feature_of[category].get(feature, {}).get("kind", "single")
+            leaf = {"feature": feature, "values": [value]} | (
+                {"match": "exact"} if operator(feature, kind) == "equals_set" else {})
+            f = conditions.compile_condition(leaf)
+            ix = self.members[category]
+            self._masks[k] = np.fromiter((f(self.products[i]) for i in ix), bool, len(ix))
+        return self._masks[k]
+
+    def kept(self, category, reading):
+        """Products of the category the filters and brand of a reading keep, or None when a filter does not belong to
+        the category."""
+        m = np.ones(len(self.members[category]), bool)
+        for f, v in reading["filters"].items():
+            if f not in self.feature_of[category]:
+                return None
+            m &= self.mask(category, f, v)
+        if reading["brand"]:
+            m &= self.mask(category, "brand", reading["brand"])
+        return m
+
+    def parse(self, category, reading, feature=None, value=None, phrase=None, brand=None):
+        """The parse of a suggestion in the parser format, for searching it without the parser."""
+        filters = dict(reading["filters"]) | ({feature: value} if feature else {})
+        out = [dict(feature=f, operator=operator(f, self.feature_of[category][f]["kind"]), values=[v])
+               for f, v in filters.items()]
+        if brand or reading["brand"]:
+            out.append(dict(feature="brand", operator="in", values=[brand or reading["brand"]]))
+        return dict(category=category, filters=out, residual=reading["soft"] + ([phrase] if phrase else []))
+
+    def candidates(self, category):
+        """What may be added to a query of the category, built once: feature values, concepts and details, each with
+        the texts it may be written as, the shown one first."""
+        if category in self._candidates:
+            return self._candidates[category]
+        keys, out = self.product_keys[category], []
+        for f in self.facets.get(category, []):
+            if f["feature"] in SKIP_FEATURES or f["kind"] not in ("single", "multi"):
+                continue
+            for v, n in f["values"]:
+                if n and v not in SKIP_VALUES:
+                    texts = [DISPLAY.get((f["feature"], v), v.lower())] + ALIASES.get((f["feature"], v), [])
+                    out.append(dict(label=LABELS.get(f["feature"], f["feature"].replace("_", " ")),
+                                    group=f["feature"], texts=texts, asked=self.popularity(category, texts),
+                                    feature=f["feature"], value=v, unique=(f["feature"], v)))
+        if self.concept_raw is not None:
+            for c in sorted(self.scored.get(category, ())):
+                if c in self.concepts:
+                    d = self.concepts[c]
+                    out.append(dict(label=d["label"], group="concept", texts=d["texts"], concept=d["column"],
+                                    asked=self.popularity(category, d["own"] + d["texts"]), unique=("concept", c)))
+        if self.details is not None:
+            has = self.details.W[self.members[category]] > 0
+            seen = {t for c in out for t in c["texts"]} | {" ".join(k) for ks in self.product_keys.values() for k in ks}
+            for j in np.flatnonzero(has.any(axis=0)):
+                name = self.details.names[j]
+                plural = name if name.endswith("s") else name + "s"
+                # a plural only as shoppers write it; the name and "with" the name otherwise
+                forms = list(dict.fromkeys([name, plural, f"with {plural}", f"with {name}"]))
+                asked = [self.popularity(category, [x]) for x in forms]
+                texts = [x for a, x in sorted(zip(asked, forms), key=lambda t: -t[0]) if a] or [name, f"with {name}"]
+                asked = max(asked)
+                if not seen & set(texts) and not names_product(name, keys):
+                    seen.update(texts)
+                    out.append(dict(label="detail", group="detail", texts=texts, asked=asked, column=int(j),
+                                    unique=("detail", int(j))))
+            for phrase, j in self.detail_phrases:
+                if has[:, j].any() and phrase not in seen and not names_product(phrase, keys):
+                    seen.add(phrase)
+                    out.append(dict(label="detail", group="detail", texts=[phrase], column=j,
+                                    asked=self.popularity(category, [phrase]), unique=("detail", j)))
+        self._candidates[category] = out
+        return out
+
+    def __call__(self, text, limit=LIMIT):
+        """Suggestions for the text typed so far: [{text, label, count, parse}]; count and parse are None when not
+        known."""
+        text = str(text)
+        tokens = text.split()
+        typed = [(w, t) for t, token in enumerate(tokens) for w in words(token)]
+        if not typed:
+            return []
+        ends = text[-1].isspace()
+        done, partial = (typed, "") if ends else (typed[:-1], typed[-1][0])
+        known = self.read([w for w, _ in done])["known"]
+        free = 0
+        while free < min(TAIL_WORDS, len(done)) and not known[len(done) - 1 - free]:
+            free += 1
+        # the end of the text a suggestion finishes. After a space: the longest end of words not understood that a
+        # suggestion finishes ("dress for "), or the whole text when there is none. While a word is typed: every end
+        # of up to TAIL_WORDS words before it, their suggestions together; when a word not understood stays right
+        # before the end, only suggestions that go at the end ("glittery dre" -> "glittery dress").
+        ks = range(free, -1, -1) if ends else range(min(TAIL_WORDS, len(done)), -1, -1)
+        out, seen = [], set()
+        for k in ks:
+            if ends and not k and free:
+                break
+            start = len(done) - k
+            first = done[start][1] if k else len(tokens) if ends else typed[-1][1]
+            if start and done[start - 1][1] == first:
+                continue  # the end would start inside a token ("t-sh")
+            before = [(w, t) for w, t in done[:start]]
+            loose = bool(before) and not self.read([w for w, _ in before])["known"][-1]
+            got = self.suggest(tokens[:first], before, [w for w, _ in done[start:]] + [partial], limit, loose)
+            if ends and got:
+                return got
+            out += [x for x in got if x["text"] not in seen and not seen.add(x["text"])]
+        return out[:limit]
+
+    def suggest(self, tokens, done, tail, limit, loose=False):
+        """Suggestions that add to the tokens typed before the tail and finish the tail (its last word maybe begun);
+        a tail of one empty word only adds. loose: the tokens end with a word not understood, so a suggestion may only
+        go at the end, where it does not leave that word hanging ("dress for" + "white" -> "white dress for")."""
+        reading = self.read([w for w, _ in done])
+        exact = reading["unknown"] == 0
+        general = tail == [""]
+
+        def fitting(texts):
+            for text in texts:
+                w = list(key(text))
+                if len(w) >= len(tail) and w[:len(tail) - 1] == tail[:-1] and w[len(tail) - 1].startswith(tail[-1]):
+                    return text
+            return None
+
+        category = reading["category"]
+        if category is None:
+            return self.suggest_category(tokens, done, reading, tail, general, exact, fitting, limit)
+        noun = (done[reading["noun"][0]][1], done[reading["noun"][1] - 1][1] + 1)
+        purpose = done[reading["purpose"]][1]
+        m = self.kept(category, reading)
+        if m is None:
+            m, exact = np.ones(len(self.members[category]), bool), False
+        total, ix, out = int(m.sum()), self.members[category], []
+        if loose:
+            return []  # with a category read, a suggestion would leave the word not understood hanging
+        if not general and not loose and len("".join(tail)) >= BRAND_CHARS and reading["brand"] is None:
+            for b in self.brands.values():
+                shown = html.unescape(b)
+                if "\ufffd" not in shown and fitting([shown]):
+                    n = int((m & self.mask(category, "brand", b)).sum())
+                    if n:
+                        out.append(self.item([shown] + tokens, "brand", n, exact, self.parse(category, reading, brand=b),
+                                             (0, n), "brand", ("brand", b)))
+        for c in self.candidates(category):
+            text = c["texts"][0] if general else fitting(c["texts"])
+            if text is None or c["unique"] in reading["asks"] or loose and self.place(text, category) != "after":
+                continue
+            if "feature" in c:
+                if c["feature"] in reading["filters"]:
+                    continue
+                n = int((m & self.mask(category, c["feature"], c["value"])).sum())
+                if n < (GENERAL_MIN if general else 1) or n == total:
+                    continue  # too few results, or a filter that keeps every result
+                parse = self.parse(category, reading, c["feature"], c["value"])
+                where = "start" if c["feature"] == "gender" and key(text)[0] != "for" else None
+            else:
+                if text in reading["soft"]:
+                    continue
+                column = self.concept_raw[ix, c["concept"]] >= CONCEPT_SCORE if "concept" in c else \
+                    self.details.W[ix, c["column"]] > 0
+                n = int((m & column).sum())
+                if n < (CONCEPT_MIN if "concept" in c else DETAIL_MIN):
+                    continue
+                parse, where = self.parse(category, reading, phrase=text), self.place(text, category)
+                if "concept" not in c and where == "before":
+                    where = "near"  # a detail goes right before the product word ("formal lace dress")
+            shown = self.compose(tokens, noun, purpose, text, where or self.place(text, category))
+            out.append(self.item(shown, c["label"], n, exact, parse, (c["asked"], n), c["group"], c["unique"]))
+        return self.pick(out, general, limit)
+
+    def place(self, text, category):
+        """Where a phrase goes: it replaces the product word when it names the product ("shirt dress"), goes after it
+        when it starts with a preposition ("with pockets"), otherwise before the occasions, styles and details before
+        it, so that a query reads: who it is for, filters, occasions and styles, details, the product word
+        ("women's black formal lace dress")."""
+        if names_product(text, self.product_keys[category]):
+            return "replace"
+        return "after" if key(text)[:1] and key(text)[0] in AFTER else "before"
+
+    def suggest_category(self, tokens, done, reading, tail, general, exact, fitting, limit):
+        """Before a category is read: the categories whose name the tail begins, the shortest names first, or after a
+        space those that fit the words typed so far, by how often shoppers ask for those words in the category; and
+        brands."""
+        if general and not (reading["filters"] or reading["soft"] or reading["brand"]):
+            return []
+        asked = " ".join(w for (w, _), known in zip(done, reading["known"]) if known)
+        out = []
+        for category in self.members:
+            name = CATEGORY_WORDS[category][0] if general else fitting(
+                sorted(CATEGORY_WORDS[category], key=lambda x: len(key(x))))
+            m = self.kept(category, reading) if name else None
+            if m is None or m.sum() < (GENERAL_MIN if general else 1) or not self.answers(category, reading, m):
+                continue
+            n = int(m.sum())
+            order = (-len(key(name)), self.popularity(category, [asked]) if asked else 0, n) if general else \
+                (-len(key(name)), self.popularity(category, [asked]) if asked else 0, self.category_asked[category], n)
+            out.append(self.item(tokens + [name], "category", n, exact, self.parse(category, reading), order,
+                                 "category", category))
+        brands = []
+        if not general and len("".join(tail)) >= BRAND_CHARS and reading["brand"] is None:
+            for b in self.brands.values():
+                shown = html.unescape(b)
+                if "\ufffd" in shown or not fitting([shown]):
+                    continue
+                for category in self.members:
+                    m = self.kept(category, reading)
+                    n = int((m & self.mask(category, "brand", b)).sum()) if m is not None else 0
+                    if n:
+                        brands.append(self.item([shown] + tokens + [CATEGORY_WORDS[category][0]], "brand", n, exact,
+                                                self.parse(category, reading, brand=b), (-9, 0, 0, n), "brand",
+                                                ("brand", b, category)))
+        out.sort(key=lambda x: tuple(-v for v in x["_order"]))
+        brands.sort(key=lambda x: -x["_order"][-1])
+        return [self.clean(x) for x in (out + brands[:MAX_BRANDS])[:limit]]
+
+    def answers(self, category, reading, m):
+        """Whether enough of the products kept in the category have what the phrases read ask for: CONCEPT_MIN that
+        score high on each concept, DETAIL_MIN with each detail."""
+        ix = self.members[category]
+        for kind, ref in reading["asks"]:
+            if kind == "concept":
+                if self.concept_raw is None or ref not in self.scored.get(category, ()) or int(
+                        (m & (self.concept_raw[ix, self.concept_ids.index(ref)] >= CONCEPT_SCORE)).sum()) < CONCEPT_MIN:
+                    return False
+            elif self.details is None or int((m & (self.details.W[ix, ref] > 0)).sum()) < DETAIL_MIN:
+                return False
+        return True
+
+    @staticmethod
+    def compose(tokens, noun, purpose, phrase, where):
+        s, e = noun
+        if where == "start":
+            return [phrase] + tokens
+        if where == "replace":
+            return tokens[:s] + [phrase] + tokens[e:]
+        if where == "near":
+            return tokens[:s] + [phrase] + tokens[s:]
+        if where == "before":
+            return tokens[:purpose] + [phrase] + tokens[purpose:]
+        return tokens + [phrase]
+
+    @staticmethod
+    def item(tokens, label, count, exact, parse, order, group, unique):
+        """A suggestion; its count only when every word is understood and the query has no phrase that only reorders
+        the results, so that the count is the number of products that match."""
+        return dict(text=" ".join(tokens), label=label, count=count if exact and not parse["residual"] else None,
+                    parse=parse if exact else None, _order=order, _group=group, _unique=unique)
+
+    @staticmethod
+    def clean(x):
+        return {k: v for k, v in x.items() if not k.startswith("_")}
+
+    def pick(self, out, general, limit):
+        """The most asked for first, then the most products; one suggestion per value, concept or detail, at most
+        MAX_BRANDS brands. After a space at most MAX_PER_KIND of one kind, and what shoppers never ask for only while
+        fewer than half of the limit are chosen."""
+        out.sort(key=lambda x: tuple(-v for v in x["_order"]))
+        seen, chosen, kinds = set(), [], Counter()
+        for x in out:
+            if x["text"] in seen or x["_unique"] in seen:
+                continue
+            if x["_group"] == "brand" and kinds["brand"] >= MAX_BRANDS:
+                continue
+            if general and (kinds[x["_group"]] >= MAX_PER_KIND or not x["_order"][0] and len(chosen) >= limit // 2):
+                continue
+            seen.update({x["text"], x["_unique"]})
+            kinds[x["_group"]] += 1
+            chosen.append(x)
+            if len(chosen) == limit:
+                break
+        return [self.clean(x) for x in chosen]

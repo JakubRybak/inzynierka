@@ -142,9 +142,17 @@ body.view-dev .side { padding-top:0; }
 body.view-dev .side::before { content:""; position:sticky; top:0; z-index:3; flex:0 0 48px; margin:0 -16px; background:var(--bg); }
 .clean { padding:12px 12px 40px; }
 /* the search bar stays at the top while the results scroll, like the switch */
-.cbar { position:sticky; top:12px; z-index:4; display:flex; justify-content:center; margin:0 0 14px; pointer-events:none; }
+.cbar { position:sticky; top:12px; z-index:5; display:flex; justify-content:center; margin:0 0 14px; pointer-events:none; }
 #cq { pointer-events:auto; width:min(640px, 100%); font:inherit; font-size:16px; padding:11px 22px; border:1px solid var(--line); border-radius:999px; background:var(--card); color:var(--fg); box-shadow:0 2px 10px rgba(0,0,0,.10); outline:none; }
 #cq:focus { border-color:var(--acc); }
+/* suggestions under the search bar: the words they add in bold, their kind and number of results on the right */
+.sugg { position:absolute; top:calc(100% + 6px); left:50%; transform:translateX(-50%); width:min(640px, 100%); pointer-events:auto;
+  padding:6px 0; background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:0 6px 24px rgba(0,0,0,.12); }
+.sugg[hidden] { display:none; }
+.sg { display:flex; justify-content:space-between; align-items:baseline; gap:14px; padding:7px 22px; cursor:pointer; font-size:15px; }
+.sg:hover, .sg.on { background:var(--soft); }
+.sg b { font-weight:600; }
+.sg .sm { color:var(--mut); font-size:12px; white-space:nowrap; }
 .cgrid { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:8px; }
 .cp { cursor:pointer; min-width:0; background:var(--card); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
 .cp:hover { border-color:#a8a29e; }
@@ -166,7 +174,7 @@ body.view-dev .side::before { content:""; position:sticky; top:0; z-index:3; fle
 <div id="panel"><div class="box" id="box"></div></div>
 <div class="viewswitch" id="viewswitch"><button type="button" data-view="clean">Clean</button><button type="button" data-view="parsed">Parsed</button><button type="button" data-view="dev">Dev</button></div>
 <div class="clean">
-  <form class="cbar" id="cf"><input id="cq" type="search" placeholder="Search" autocomplete="off" enterkeyhint="search"></form>
+  <form class="cbar" id="cf"><input id="cq" type="search" placeholder="Search" autocomplete="off" enterkeyhint="search"><div class="sugg" id="sugg" hidden></div></form>
   <div class="cread" id="cread"></div>
   <div class="cgrid" id="cgrid"></div>
 </div>
@@ -234,7 +242,48 @@ function showGroup(g) {
 }
 $("examples").onchange = e => { $("q").value = e.target.value; search(); };
 $("f").onsubmit = e => { e.preventDefault(); search(); };
-$("cf").onsubmit = e => { e.preventDefault(); $("q").value = $("cq").value; search(); };
+$("cf").onsubmit = e => { e.preventDefault(); hideSuggestions(); $("q").value = $("cq").value; search(); };
+
+// suggestions while a query is typed in the search bar: ways to finish it that the search understands (suggest.py);
+// a chosen one is searched with its parse, without the parser
+let SUG = [], sugAt = -1, sugSeq = 0, sugTimer = null;
+$("cq").addEventListener("input", () => { clearTimeout(sugTimer); sugTimer = setTimeout(suggestNow, 60); });
+$("cq").addEventListener("focus", () => { if ($("cq").value.trim()) suggestNow(); });
+$("cq").addEventListener("blur", hideSuggestions);
+$("cq").addEventListener("keydown", e => {
+  if ($("sugg").hidden) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    sugAt = e.key === "ArrowDown" ? (sugAt + 1) % SUG.length : (sugAt <= 0 ? SUG.length : sugAt) - 1;
+    drawSuggestions();
+  } else if (e.key === "Enter" && sugAt >= 0) { e.preventDefault(); choose(sugAt); }
+  else if (e.key === "Escape") hideSuggestions();
+});
+async function suggestNow() {
+  const q = $("cq").value, mine = ++sugSeq;
+  if (!q.trim()) return hideSuggestions();
+  let d;
+  try { d = await (await fetch(`/api/suggest?q=${encodeURIComponent(q)}`, noCache)).json(); } catch (e) { return; }
+  if (mine !== sugSeq || q !== $("cq").value || document.activeElement !== $("cq")) return;
+  SUG = d.suggestions || []; sugAt = -1; drawSuggestions();
+}
+function drawSuggestions() {
+  const box = $("sugg");
+  if (!SUG.length) { box.hidden = true; return; }
+  const typed = new Set($("cq").value.toLowerCase().split(/\s+/));
+  box.innerHTML = SUG.map((s, i) => `<div class="sg${i === sugAt ? " on" : ""}" data-i="${i}"><span>` +
+    s.text.split(" ").map(w => typed.has(w.toLowerCase()) ? esc(w) : `<b>${esc(w)}</b>`).join(" ") +
+    `</span><span class="sm">${esc(s.label)}${s.count === null || s.count === undefined ? "" : ` · ${num(s.count)}`}</span></div>`).join("");
+  box.querySelectorAll(".sg").forEach(el => el.onmousedown = e => { e.preventDefault(); choose(+el.dataset.i); });
+  box.hidden = false;
+}
+function hideSuggestions() { sugSeq++; SUG = []; sugAt = -1; $("sugg").hidden = true; }
+function choose(i) {
+  const s = SUG[i]; if (!s) return;
+  $("cq").value = $("q").value = s.text;
+  hideSuggestions();
+  search(s.parse, true);
+}
 $("viewswitch").querySelectorAll("button").forEach(b => b.onclick = () => setView(b.dataset.view));
 setView(VIEW);
 
@@ -365,7 +414,7 @@ function drawPanel() {
   if ($("reset")) $("reset").onclick = () => { panelFromParsed(PARSED); drawPanel(); applySoon(); };
 }
 
-async function search(manual = null) {
+async function search(manual = null, chosen = false) {
   const q = $("q").value.trim(); if (!q && !manual) return;
   const mine = ++seq;
   const opts = `ranking=${encodeURIComponent($("ranking").value)}`;
@@ -384,7 +433,7 @@ async function search(manual = null) {
   }
   if (mine !== seq) return;
   D = d;
-  if (d.parsed && d.parsed.source === "parser") { PARSED = d.parsed; panelFromParsed(d.parsed); }
+  if (d.parsed && (d.parsed.source === "parser" || chosen)) { PARSED = d.parsed; panelFromParsed(d.parsed); }
   $("timings").classList.remove("busy");
   drawTimings(); drawPanel(); drawReading(); drawNotes(); drawResults(); drawClean();
 }
