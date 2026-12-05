@@ -3,6 +3,8 @@ A check of the relevance judge by a person: SAMPLE dev pairs graded blind by han
 
     python experiments/ranking/human_check.py make     # data/human_check.html, the pairs to grade in a browser
     python experiments/ranking/human_check.py report   # agreement, from the grades the page saves
+    python experiments/ranking/human_check.py pdf      # data/human_check.pdf, the same pairs for a chat model
+    python experiments/ranking/human_check.py report --grades <grades.csv from the chat model>
 
 The pairs are drawn with a fixed seed from the graded pairs of the dev queries, PER_GRADE for each grade of the judge,
 so that every grade is checked. The page shows them in a shuffled order with what the judge saw (the query, the
@@ -10,7 +12,9 @@ category, the main photo, name, brand, description and composition) and the judg
 judge's grade nor the ranking. The grades stay in the browser until its button saves them to a JSON file. The report
 gives the exact agreement, the agreement within one grade and on relevance (grade >= 2, as the metrics count it),
 Cohen's kappa, unweighted and quadratic, and the confusion matrix; the exact agreement also reweighted to the share of
-each judge grade among all dev pairs, since the sample is balanced by grade.
+each judge grade among all dev pairs, since the sample is balanced by grade. The PDF holds the same pairs, one a page,
+after the judge's instructions word for word, for grading by a chat model; it answers with a CSV of pair,grade that
+report reads as well.
 """
 import argparse
 import html
@@ -68,6 +72,54 @@ def make():
     print(f"{len(items)} pairs, {PER_GRADE} for each judge grade -> {PAGE}\nopen it in a browser: {PAGE.resolve().as_uri()}")
 
 
+PDF_ASK = """Grade every pair in this file as the instructions above say. Each page after this one is one pair: the
+shopper's query, the category of the results and one product (photo, name, brand, description, composition). Use the
+photo and the text together. Return a CSV file named grades.csv with the columns pair,grade: one row for each of the
+{n} pairs, the pair number as written on its page and the grade 0, 1, 2 or 3. Grade every pair on its own."""
+
+
+def pdf():
+    """data/human_check.pdf: the instructions and the pairs of make(), one a page, printed by headless Chrome."""
+    import base64
+    import subprocess
+    import tempfile
+    pairs = json.loads(PAIRS.read_text(encoding="utf-8"))["pairs"]
+    queries = {r["id"]: r for r in map(json.loads, POOL.open(encoding="utf-8"))}
+    products = {p["product_id"]: p for p in common.load_index()[0]}
+    pages = [f"<section><h1>Instructions</h1><pre>{html.escape(judge.SYSTEM.read_text(encoding='utf-8'))}</pre>"
+             f"<p>{html.escape(PDF_ASK.format(n=len(pairs)))}</p></section>"]
+    for x in pairs:
+        p, q = products[x["product_id"]], queries[x["query_id"]]
+        image = base64.b64encode((common.DATASET / judge.main_image(p)).read_bytes()).decode() if p["images"] else ""
+        pages.append(f"<section><h2>Pair {x['n']}</h2><p class=q>Query: {html.escape(q['query'])}</p>"
+                     f"<p>Category of the results: {html.escape(q['category'])}</p>"
+                     + (f'<img src="data:image/png;base64,{image}">' if image else "") +
+                     f"<p><b>{html.escape(html.unescape(str(p['name'])))}</b> | {html.escape(html.unescape(str(p['brand'])))}</p>"
+                     f"<p>{html.escape(html.unescape(str(p['description'])))}</p>"
+                     f"<p>Composition: {html.escape(str(p['composition']))}</p></section>")
+    style = ("<style>body{font:14px/1.4 sans-serif} section{page-break-after:always} pre{white-space:pre-wrap;"
+             "font-size:12px} .q{font-size:18px;font-weight:bold} img{width:384px;height:384px;object-fit:contain}</style>")
+    out = ev.DATA / "human_check.pdf"
+    with tempfile.TemporaryDirectory() as t:
+        page = Path(t) / "pairs.html"
+        page.write_text(f"<!doctype html><html><head><meta charset=utf-8>{style}</head><body>{''.join(pages)}</body></html>",
+                        encoding="utf-8")
+        subprocess.run(["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "--headless=new", "--disable-gpu",
+                        f"--user-data-dir={t}/chrome", "--no-pdf-header-footer", f"--print-to-pdf={out}",
+                        page.as_uri()], check=True, capture_output=True)
+    print(f"{len(pairs)} pairs and the instructions -> {out} ({out.stat().st_size / 1e6:.1f} MB)")
+
+
+def load_grades(path):
+    """Grades saved by the page (JSON, by pair number) or a CSV of pair,grade from a chat model."""
+    path = Path(path)
+    if path.suffix == ".csv":
+        import csv
+        with path.open(encoding="utf-8-sig") as f:
+            return {str(int(r["pair"])): int(r["grade"]) for r in csv.DictReader(f)}
+    return json.loads(path.read_text(encoding="utf-8"))["grades"]
+
+
 def kappa(a, b, weights=None, k=4):
     """Cohen's kappa of two raters' grades 0..k-1; weights "quadratic" for the weighted one."""
     observed = np.zeros((k, k))
@@ -81,7 +133,7 @@ def kappa(a, b, weights=None, k=4):
 
 
 def report(path):
-    saved = json.loads(Path(path).read_text(encoding="utf-8"))["grades"]
+    saved = load_grades(path)
     meta = json.loads(PAIRS.read_text(encoding="utf-8"))
     pairs = [p for p in meta["pairs"] if str(p["n"]) in saved]
     judge_g = np.array([p["judge"] for p in pairs])
@@ -172,7 +224,7 @@ draw();
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
-    ap.add_argument("command", choices=["make", "report"])
+    ap.add_argument("command", choices=["make", "report", "pdf"])
     ap.add_argument("--grades", default=str(Path.home() / "Downloads" / GRADES), help="report: the saved grades")
     a = ap.parse_args()
-    make() if a.command == "make" else report(a.grades)
+    make() if a.command == "make" else pdf() if a.command == "pdf" else report(a.grades)
