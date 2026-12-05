@@ -240,8 +240,10 @@ def run(split, execute, workers, limit=None, only=None):
         hybrid, ids = search(engine, q, "hybrid")
         if q["set"] == "benchmark" and len(ids) < 2:
             return 0  # as in evaluate.py: fewer than 2 candidates cannot tell the rankings apart
-        rows = {r: hybrid if r == "hybrid" else baseline(engine, q, r, ids) if r in BASELINES
-                else search(engine, q, r)[0] for r in names}
+        # without the candidates of hybrid the baselines fail with it, so they are run again with it
+        rows = {r: hybrid if r == "hybrid" else dict(n=0, top=[], error=hybrid["error"]) if "error" in hybrid and
+                r in BASELINES else baseline(engine, q, r, ids) if r in BASELINES else search(engine, q, r)[0]
+                for r in names}
         for r, row in rows.items():
             append(RUNS, dict(set=q["set"], id=q["id"], split=q["split"], ranking=r, **row))
         return len(rows)
