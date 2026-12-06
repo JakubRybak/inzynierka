@@ -6,6 +6,7 @@ two test sets, graded by the judge of judge.py.
     python experiments/ranking/final.py run --split dev|test [--execute]   # top 10 -> data/final_runs.jsonl, final_pool.jsonl
     python experiments/ranking/final.py judge [--execute]                  # grades -> data/judgments.jsonl
     python experiments/ranking/final.py latency [--execute]                # stage times -> data/final_latency.jsonl
+    python experiments/ranking/final.py terms                              # what each query asks for -> data/final_terms.jsonl
     python experiments/ranking/final.py report                             # data/final_report.md
 
 Sets:
@@ -50,6 +51,10 @@ PARSES = DATA / "final_parses.jsonl"
 RUNS = DATA / "final_runs.jsonl"
 POOL = DATA / "final_pool.jsonl"
 LATENCY = DATA / "final_latency.jsonl"
+TERMS = DATA / "final_terms.jsonl"
+# what the residual of a query asks for, by the term of hybrid its phrases go to (bank.adjustments)
+TERM_GROUPS = (("concept", "an occasion, style or season"), ("detail", "a detail"), ("colour", "a colour shade"),
+               ("negation", "a negation"))
 REPORT = DATA / "final_report.md"
 EMBEDDINGS = DATA / "embeddings.sqlite"
 CATALOGUE = HERE / "catalogue_queries" / "queries.csv"
@@ -299,6 +304,20 @@ def judge(execute, budget):
     j.main()
 
 
+def terms():
+    """Which terms of hybrid the phrases of each query go to (concept, colour, detail, negation), from the search of
+    the page with the parse of its runs -> TERMS; no paid call, the query and phrase embeddings come from the cache."""
+    engine = build_engine()
+    with TERMS.open("w", encoding="utf-8") as f:
+        for split in ("dev", "test"):
+            for q in queries(split):
+                if "parse" in q:
+                    out = engine.search(q["query"], "hybrid", manual=q["parse"])
+                    used = sorted({r["term"] for r in out.get("bank") or [] if r.get("term")})
+                    f.write(json.dumps(dict(set=q["set"], id=q["id"], split=split, terms=used)) + "\n")
+    print(f"-> {TERMS}; embedding calls {engine.embedder.calls}, cache hits {engine.embedder.hits}")
+
+
 def latency(execute):
     """The page as a user meets it: real parser, uncached embeddings, hybrid_jev_vision, one query at a time."""
     rng = random.Random(0)
@@ -361,6 +380,7 @@ def report():
     catalogue = {r["id"]: r for r in catalogue_rows()}
     parses = {r["id"]: r for r in read(PARSES)}
     gold = {r["id"]: r for r in benchmark_parser.ROWS}
+    used = {(r["set"], r["id"]): r["terms"] for r in read(TERMS)}  # what each query asks for (final.py terms)
     lines = ["# Evaluation of the frozen ranking", "",
              f"nDCG@10, MRR and P@1 as in evaluate.py (grade >= {ev.RELEVANT} relevant; a query whose judged "
              "products are all 0 has no nDCG, one without a relevant product no MRR or P@1); P@10: share of the "
@@ -390,6 +410,10 @@ def report():
         if key[0] == "catalogue":
             groups += [(f"language {g}", [i for i in ids if catalogue[i]["language"] == g]) for g in ("en", "pl")]
             groups += [("no results", [i for i in ids if size[i] == 0])]
+        if used:
+            asks = {i: used.get((key[0], i), ()) for i in ids}
+            groups += [(f"asks for {label}", [i for i in ids if t in asks[i]]) for t, label in TERM_GROUPS]
+            groups += [("nothing hybrid adds to the whole query", [i for i in ids if not asks[i]])]
         for label, sel in groups:
             lines += [f"### {label} ({len(sel)} queries)", ""]
             if sel:
@@ -432,7 +456,7 @@ def report():
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
-    ap.add_argument("command", choices=["parse", "run", "judge", "latency", "report"])
+    ap.add_argument("command", choices=["parse", "run", "judge", "latency", "terms", "report"])
     ap.add_argument("--split", choices=["dev", "test"], default="dev", help="run: benchmark split")
     ap.add_argument("--execute", action="store_true", help="make the paid calls")
     ap.add_argument("--workers", type=int, default=4)
@@ -448,5 +472,7 @@ if __name__ == "__main__":
         judge(a.execute, a.budget_usd)
     elif a.command == "latency":
         latency(a.execute)
+    elif a.command == "terms":
+        terms()
     else:
         report()
