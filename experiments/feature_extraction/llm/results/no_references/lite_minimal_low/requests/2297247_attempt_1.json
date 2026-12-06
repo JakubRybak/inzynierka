@@ -1,0 +1,331 @@
+{
+  "call_id": "lite_minimal_low/2297247/1",
+  "product_id": "2297247",
+  "attempt": 1,
+  "status": "completed",
+  "started_at_utc": "2026-12-06T17:48:31.894633+00:00",
+  "request_sha256": "ab5d6035257ba5abd559e6d255f21dd2881c8b2f01a86afc06aed10ccd68116a",
+  "images": [
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/2297247/2297247_id_gridfs_1.png",
+      "sha256": "10d449a5d4fd85f2102b8ff55878b2240ebfe6d5f6ec2506d04b72db9f303ade"
+    },
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/2297247/2297247_id_gridfs_2.png",
+      "sha256": "5f6da319ea68142bd8e2e137cda6ae28dcf4ce9a90003b8b4bcaedd8cbff397e"
+    },
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/2297247/2297247_id_gridfs_3.png",
+      "sha256": "7260619047f2b8f2048dc0d1d8958d719824d1ac8f8a1fac0120b1aae904141b"
+    },
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/2297247/2297247_id_gridfs_4.png",
+      "sha256": "5878bd27856bb16e6aa33a6b3a55bdcde39929522961a10c895d3a7b420aea7c"
+    },
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/2297247/2297247_id_gridfs_5.png",
+      "sha256": "b939fdbe0f87598fff8bce49323a48c5869b3cc2562e1c2d7acefc2812039ead"
+    }
+  ],
+  "neighbors": [],
+  "references_enabled": false,
+  "model": "gemini-3.5-flash-lite",
+  "generation_config": {
+    "responseMimeType": "application/json",
+    "responseSchema": {
+      "type": "OBJECT",
+      "properties": {
+        "product_status": {
+          "type": "STRING",
+          "enum": [
+            "ok",
+            "out_of_category",
+            "unusable_product"
+          ]
+        },
+        "product_reason": {
+          "type": "STRING",
+          "description": "Empty when ok; otherwise one short factual sentence."
+        },
+        "features": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "anyOf": [
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Black",
+                      "White",
+                      "Grey",
+                      "Blue",
+                      "Red",
+                      "Green",
+                      "Pink",
+                      "Beige",
+                      "Brown",
+                      "Yellow",
+                      "Orange",
+                      "Purple"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 2
+                },
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Multicolor"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                {
+                  "type": "STRING",
+                  "enum": [
+                    "outside_schema"
+                  ]
+                }
+              ]
+            },
+            "pattern": {
+              "type": "STRING",
+              "enum": [
+                "Solid",
+                "Striped",
+                "Plaid",
+                "Floral",
+                "Camo",
+                "Animal Print",
+                "Polka Dot",
+                "Other"
+              ]
+            },
+            "hood": {
+              "type": "STRING",
+              "enum": [
+                "With Hood",
+                "Without Hood",
+                "outside_schema"
+              ]
+            },
+            "jacket_style": {
+              "type": "STRING",
+              "enum": [
+                "Biker",
+                "Denim",
+                "Windbreaker",
+                "Other"
+              ]
+            },
+            "closure_type": {
+              "anyOf": [
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Zip",
+                      "Button",
+                      "Press-Stud",
+                      "Double-Breasted",
+                      "Belted"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 5
+                },
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Open Front",
+                      "Other"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                }
+              ]
+            },
+            "insulation": {
+              "type": "STRING",
+              "enum": [
+                "Down",
+                "Synthetic Padding",
+                "Shearling Lined",
+                "Fleece Lined",
+                "Uninsulated",
+                "Other"
+              ]
+            },
+            "length": {
+              "type": "STRING",
+              "enum": [
+                "Cropped",
+                "Regular",
+                "Longline",
+                "outside_schema"
+              ]
+            }
+          },
+          "required": [
+            "colors",
+            "pattern",
+            "hood",
+            "jacket_style",
+            "closure_type",
+            "insulation",
+            "length"
+          ],
+          "propertyOrdering": [
+            "colors",
+            "pattern",
+            "hood",
+            "jacket_style",
+            "closure_type",
+            "insulation",
+            "length"
+          ],
+          "nullable": true,
+          "description": "Complete requested values when ok; null only for a product-level problem."
+        },
+        "outside_schema_reasons": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            },
+            "hood": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            },
+            "length": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            }
+          },
+          "required": [],
+          "propertyOrdering": [
+            "colors",
+            "hood",
+            "length"
+          ]
+        }
+      },
+      "required": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ],
+      "propertyOrdering": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ]
+    },
+    "thinkingConfig": {
+      "thinkingLevel": "MINIMAL"
+    },
+    "mediaResolution": "MEDIA_RESOLUTION_LOW",
+    "temperature": 0,
+    "maxOutputTokens": 32768
+  },
+  "accounted_usd": 0.0017198,
+  "reservation_usd": 0.08451230000000001,
+  "seconds": 1.294069208088331,
+  "http_status": 200,
+  "response": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "{\n  \"product_status\": \"ok\",\n  \"product_reason\": \"\",\n  \"features\": {\n    \"colors\": [\n      \"Black\",\n      \"Brown\"\n    ],\n    \"pattern\": \"Solid\",\n    \"hood\": \"Without Hood\",\n    \"jacket_style\": \"Biker\",\n    \"closure_type\": [\n      \"Zip\",\n      \"Belted\"\n    ],\n    \"insulation\": \"Uninsulated\",\n    \"length\": \"Regular\"\n  },\n  \"outside_schema_reasons\": {}\n}",
+              "thoughtSignature": "AY89a1+bVEGo7D1hFA1F/BOT7xbMl4TB3lPWbLgjdvOQvhQnXrwYxVqLVSA8E+QWMPPYYtbATwFfR1wStdLO/Op1YLjlo2BDH4WRDHpFzs8f6DwNYn+Vs+sQ199royDRmSaXBmlKf7tgBy3AUWoCq2uofj4We1Cc7YXGT8+j8pH6QJ1yQGkbRaS8Awo="
+            }
+          ]
+        },
+        "finishReason": "STOP"
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 4666,
+      "candidatesTokenCount": 128,
+      "totalTokenCount": 4794,
+      "trafficType": "ON_DEMAND",
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 3386
+        },
+        {
+          "modality": "IMAGE",
+          "tokenCount": 1280
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 128
+        }
+      ]
+    },
+    "modelVersion": "gemini-3.5-flash-lite",
+    "createTime": "2026-12-06T17:48:31.958208Z",
+    "responseId": "758Va4C-Otqwg7QPr7mn6AE"
+  },
+  "usage": {
+    "promptTokenCount": 4666,
+    "candidatesTokenCount": 128,
+    "totalTokenCount": 4794,
+    "trafficType": "ON_DEMAND",
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 3386
+      },
+      {
+        "modality": "IMAGE",
+        "tokenCount": 1280
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 128
+      }
+    ]
+  },
+  "estimated_usd": 0.0017198,
+  "parsed_output": {
+    "product_status": "ok",
+    "product_reason": "",
+    "features": {
+      "colors": [
+        "Black",
+        "Brown"
+      ],
+      "pattern": "Solid",
+      "hood": "Without Hood",
+      "jacket_style": "Biker",
+      "closure_type": [
+        "Zip",
+        "Belted"
+      ],
+      "insulation": "Uninsulated",
+      "length": "Regular"
+    },
+    "outside_schema_reasons": {}
+  }
+}

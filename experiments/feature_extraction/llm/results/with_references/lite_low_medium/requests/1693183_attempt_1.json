@@ -1,0 +1,296 @@
+{
+  "call_id": "lite_low_medium/1693183/1",
+  "product_id": "1693183",
+  "attempt": 1,
+  "status": "completed",
+  "started_at_utc": "2026-12-06T22:29:10.771231+00:00",
+  "request_sha256": "00f789dfa3e5007a18c2330fa347201c1537c2ee2e073f743b15a9581a955397",
+  "images": [
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/1461603/1461603_id_gridfs_1.png",
+      "sha256": "81064e1116c17b5dbb98ca6d67720c41413f94dcf600efab2b8700fa88a874ed"
+    },
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/1461603/1461603_id_gridfs_3.png",
+      "sha256": "2fc72a098fb8ed9ed497c89b452413fbaa5a0342f26a0701e0e748cd62344306"
+    },
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/2273337/2273337_id_gridfs_1.png",
+      "sha256": "57bc3db8eeec5fb75620406742013f24b2ebd4f161f73e0fce57289278e69f6c"
+    },
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/2273337/2273337_id_gridfs_3.png",
+      "sha256": "9b27f903d2387c9cc8540d9b5b8a90448ddac9615105948d096980f0b525e04c"
+    },
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/1693183/1693183_id_gridfs_1.png",
+      "sha256": "28380adff02d85e529982a3cc0eccfb371361242fb3dd4730b109e894458a72c"
+    },
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/1693183/1693183_id_gridfs_2.png",
+      "sha256": "9a661f89b883ec635504f65185b2f7c6bb61138229cfb11508237f2127a41a87"
+    },
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/1693183/1693183_id_gridfs_3.png",
+      "sha256": "3ded5150ed154e2692972ecc5ceea183dcc4d3da177d71c2c300ef18b6da271c"
+    },
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/1693183/1693183_id_gridfs_4.png",
+      "sha256": "e4b1a55fa1762c630cd16a5f8889426b09f7a94d160bce7d073c98cf195152cf"
+    }
+  ],
+  "neighbors": [
+    {
+      "product_id": "1461603",
+      "modality": "image",
+      "cosine_similarity": 0.8376249074935913,
+      "image_ids": [
+        "1461603_id_gridfs_1",
+        "1461603_id_gridfs_3"
+      ]
+    },
+    {
+      "product_id": "2273337",
+      "modality": "text",
+      "cosine_similarity": 0.8335695266723633,
+      "image_ids": [
+        "2273337_id_gridfs_1",
+        "2273337_id_gridfs_3"
+      ]
+    }
+  ],
+  "references_enabled": true,
+  "model": "gemini-3.5-flash-lite",
+  "generation_config": {
+    "responseMimeType": "application/json",
+    "responseSchema": {
+      "type": "OBJECT",
+      "properties": {
+        "product_status": {
+          "type": "STRING",
+          "enum": [
+            "ok",
+            "out_of_category",
+            "unusable_product"
+          ]
+        },
+        "product_reason": {
+          "type": "STRING",
+          "description": "Empty when ok; otherwise one short factual sentence."
+        },
+        "features": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "anyOf": [
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Black",
+                      "White",
+                      "Grey",
+                      "Blue",
+                      "Red",
+                      "Green",
+                      "Pink",
+                      "Beige",
+                      "Brown",
+                      "Yellow",
+                      "Orange",
+                      "Purple"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 2
+                },
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Multicolor"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                {
+                  "type": "STRING",
+                  "enum": [
+                    "outside_schema"
+                  ]
+                }
+              ]
+            },
+            "pattern": {
+              "type": "STRING",
+              "enum": [
+                "Solid",
+                "Striped",
+                "Plaid",
+                "Floral",
+                "Camo",
+                "Animal Print",
+                "Polka Dot",
+                "Other"
+              ]
+            },
+            "fit": {
+              "type": "STRING",
+              "enum": [
+                "Slim",
+                "Regular",
+                "Oversized",
+                "outside_schema"
+              ]
+            },
+            "closure_type": {
+              "type": "STRING",
+              "enum": [
+                "Pullover",
+                "Zip",
+                "Half-Zip",
+                "Other"
+              ]
+            }
+          },
+          "required": [
+            "colors",
+            "pattern",
+            "fit",
+            "closure_type"
+          ],
+          "propertyOrdering": [
+            "colors",
+            "pattern",
+            "fit",
+            "closure_type"
+          ],
+          "nullable": true,
+          "description": "Complete requested values when ok; null only for a product-level problem."
+        },
+        "outside_schema_reasons": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            },
+            "fit": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            }
+          },
+          "required": [],
+          "propertyOrdering": [
+            "colors",
+            "fit"
+          ]
+        }
+      },
+      "required": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ],
+      "propertyOrdering": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ]
+    },
+    "thinkingConfig": {
+      "thinkingLevel": "LOW"
+    },
+    "mediaResolution": "MEDIA_RESOLUTION_MEDIUM",
+    "temperature": 0,
+    "maxOutputTokens": 32768
+  },
+  "accounted_usd": 0.0022741999999999997,
+  "reservation_usd": 0.0849884,
+  "seconds": 1.3377549999859184,
+  "http_status": 200,
+  "response": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "{\n  \"product_status\": \"ok\",\n  \"product_reason\": \"\",\n  \"features\": {\n    \"colors\": [\n      \"Black\"\n    ],\n    \"pattern\": \"Solid\",\n    \"fit\": \"outside_schema\",\n    \"closure_type\": \"Pullover\"\n  },\n  \"outside_schema_reasons\": {\n    \"fit\": \"The garment has a cropped fit which is not directly covered by Slim, Regular, or Oversized.\"\n  }\n}",
+              "thoughtSignature": "AY89a1/89igCFcdtSGg3oB5ZbV/EY6pLLzDrg0i/nV3u7drjR545KBruqKs1jb3ab6DVh0hUsfic/IY67rugM0rQ7Pq4ZMQ7cnSDulbKRwiFofknb3DAg0Y3SPJioRafFBW4g1LkaD07mSbGFlUXs30KJlEoUxy/pison5exqSEMWInabCeTd8JsycwC"
+            }
+          ]
+        },
+        "finishReason": "STOP"
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 6639,
+      "candidatesTokenCount": 113,
+      "totalTokenCount": 6752,
+      "trafficType": "ON_DEMAND",
+      "promptTokensDetails": [
+        {
+          "modality": "IMAGE",
+          "tokenCount": 4232
+        },
+        {
+          "modality": "TEXT",
+          "tokenCount": 2407
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 113
+        }
+      ]
+    },
+    "modelVersion": "gemini-3.5-flash-lite",
+    "createTime": "2026-12-06T22:29:10.954864Z",
+    "responseId": "tuEVa_CjOv6lstMPjbeewQk"
+  },
+  "usage": {
+    "promptTokenCount": 6639,
+    "candidatesTokenCount": 113,
+    "totalTokenCount": 6752,
+    "trafficType": "ON_DEMAND",
+    "promptTokensDetails": [
+      {
+        "modality": "IMAGE",
+        "tokenCount": 4232
+      },
+      {
+        "modality": "TEXT",
+        "tokenCount": 2407
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 113
+      }
+    ]
+  },
+  "estimated_usd": 0.0022741999999999997,
+  "parsed_output": {
+    "product_status": "ok",
+    "product_reason": "",
+    "features": {
+      "colors": [
+        "Black"
+      ],
+      "pattern": "Solid",
+      "fit": "outside_schema",
+      "closure_type": "Pullover"
+    },
+    "outside_schema_reasons": {
+      "fit": "The garment has a cropped fit which is not directly covered by Slim, Regular, or Oversized."
+    }
+  }
+}
