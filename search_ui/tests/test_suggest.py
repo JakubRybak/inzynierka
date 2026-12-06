@@ -166,7 +166,9 @@ class Suggest(unittest.TestCase):
 
 SHOPPER = [("black dress", 50), ("black dresses for women", 40), ("dress for wedding guest", 30), ("midi black dress", 20),
            ("white t shirt", 25), ("dress pants", 10), ("coat for winter", 40), ("hoodie for winter", 30),
-           ("polka dot skirt", 40)]
+           ("polka dot skirt", 40), ("dresses for men", 60), ("t shirt white women", 35)]
+# searches with each word over every clothing search: "blakc" is a typo of "black", "swift" a word of its own
+WORD_COUNTS = {"black": 100000, "blakc": 5, "dress": 80000, "swift": 900, "shift": 1000}
 
 
 def shopper_index():
@@ -179,7 +181,8 @@ class ShopperQueries(unittest.TestCase):
         ps = products()
         self.s = suggest.Suggester(ps, facets.load(ps, SCHEMAS), ROWS, None, None,
                                    [dict(id="wedding_guest", name="wedding guest", type="occasion")],
-                                   np.full((len(ps), 1), 3.0), {"Dresses": {"wedding_guest"}}, SHOPPER, self.index)
+                                   np.full((len(ps), 1), 3.0), {"Dresses": {"wedding_guest"}}, SHOPPER, self.index,
+                                   WORD_COUNTS)
 
     def text(self, ids):
         return [self.index.text[i] for i in ids]
@@ -197,12 +200,34 @@ class ShopperQueries(unittest.TestCase):
         keys = [shopper_queries.merge_key(suggest.words(x["text"]), suggest.STOPWORDS) for x in out]
         self.assertEqual(len(keys), len(set(keys)))  # the catalog's "black dress" is not shown twice
 
-    def test_typos_are_corrected_when_little_is_found(self):
-        self.assertEqual(self.s.corrected("blakc dres"), "black dres")
-        self.assertIn("black dress", [x["text"] for x in self.s("blakc dres")])
+    def test_the_corrected_text_comes_first(self):
+        self.assertEqual(self.s.corrected("blakc dres")[0], "black dres")
+        self.assertEqual(self.s("blakc dres")[0]["text"], "black dress")
         self.assertIsNone(self.s.corrected("black dress "))  # nothing to correct
         self.assertEqual(suggest.osa("dress", "drses", 2), 1)
         self.assertEqual(suggest.osa("dress", "skirt", 2), 3)
+
+    def test_a_word_searched_often_is_not_a_typo(self):
+        self.assertEqual(self.s.closest("blakc", begun=False), ("black", 5 / 100000))
+        self.assertIsNone(self.s.closest("swift", begun=False))  # nearly as searched as "shift"
+
+    def test_nothing_the_catalog_has_nothing_for(self):
+        self.assertTrue(self.s.empty(["dresses", "for", "men"]))  # no dress for men
+        self.assertTrue(self.s.empty("t shirt white women".split()))  # the white T-shirt is for men
+        self.assertFalse(self.s.empty(["black", "dress"]))
+        self.assertNotIn("dresses for men", [x["text"] for x in self.s("dresses f")])
+        self.assertNotIn("t shirt white women", [x["text"] for x in self.s("t shirt wh")])
+
+    def test_one_suggestion_per_query_however_written(self):
+        same = {suggest.same_query(suggest.words(t)) for t in
+                ("leather jacket for woman", "womens leather jacket", "leather jackets women", "ladies leather jacket")}
+        self.assertEqual(len(same), 1)
+        self.assertNotEqual(suggest.same_query(["dress", "for", "men"]), suggest.same_query(["dress", "for", "women"]))
+
+    def test_abbreviations_lose_their_dots(self):
+        self.assertEqual(suggest.words("A.P.C. dress"), ["apc", "dress"])
+        self.assertEqual(suggest.words("u.s. polo"), ["us", "polo"])
+        self.assertEqual(suggest.words("dr. martens t-shirt"), ["dr", "martens", "t", "shirt"])
 
     def test_the_word_model_finishes_texts_no_query_starts_with(self):
         model = self.s.model
@@ -211,6 +236,7 @@ class ShopperQueries(unittest.TestCase):
         self.assertIsNone(model.follower("white"))  # "t" follows it in too few searches
         out = self.s("dress for wint")
         self.assertEqual((out[0]["text"], out[0]["label"]), ("dress for winter", "completion"))
+        self.assertNotIn("black for winter", [x["text"] for x in self.s("black for wint")])  # names no product
 
     def test_plural_endings(self):
         stems = [shopper_queries.stem(w) for w in ("dress", "dresses", "pants", "boxes", "shoes", "jeans", "status")]

@@ -11,8 +11,9 @@ knows. They are split in halves by query id: dev for choosing settings, test to 
 - catalog: the suggestions built from the catalog, as before the shopper queries (suggest.Suggester without them);
 - shopper queries: the most searched shopper queries that start with the prefix (shopper_queries.py), with no typo
   correction;
-- both: the search bar as it runs: shopper queries first, then the catalog, typos corrected when little is found.
-A suggestion is right when it is the shopper's search, plural endings, stop words and word order aside (merge_key).
+- both: the search bar as it runs: shopper queries first, then the catalog, the suggestions of a typo corrected first.
+A suggestion is right when it is the shopper's search, plural endings and stop words aside (merge_key; the order
+of the words counts).
 Metrics over the first LIMIT suggestions: success (the right one among them), MRR, and the share of prefixes with any
 suggestion; by whether the search is one of the shopper queries (seen), and whether the prefix is not the start of the
 search (a typo or a change of mind).
@@ -90,7 +91,7 @@ def main():
              f"{len(rows)} of {total} test searches name one of the 22 categories and pass the filters "
              f"({rows['answerable'].sum()} use only words the search knows); halves by query id: dev "
              f"{(rows['split'] == 'dev').sum()}, test {(rows['split'] == 'test').sum()}. A suggestion is right when it "
-             f"is the shopper's search, plural endings, stop words and word order aside; first {LIMIT} suggestions.", ""]
+             f"is the shopper's search, plural endings and stop words aside; first {LIMIT} suggestions.", ""]
     groups = [("all", lambda r: r), ("answerable", lambda r: r[r["answerable"]]),
               ("search among the shopper queries", lambda r: r[r["seen"]]),
               ("search not among them", lambda r: r[~r["seen"]]),

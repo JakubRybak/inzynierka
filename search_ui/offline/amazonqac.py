@@ -4,15 +4,17 @@ Industry Track; huggingface.co/datasets/amazon/AmazonQAC, CDLA-Permissive-2.0): 
 2023, each with its popularity, the number of times the search term was searched.
 
     python search_ui/offline/amazonqac.py extract --files 3   # two columns of the first training files, over HTTP
-    python search_ui/offline/amazonqac.py build               # ranking_data/shopper_queries.parquet
+    python search_ui/offline/amazonqac.py build               # ranking_data/shopper_queries.parquet, shopper_words.parquet
 
 extract reads only the search term and its popularity, keeps the terms that name one of the 22 categories (by the
 category names of suggest.py) and writes them with their popularity to data/amazonqac/clothing_<n>.parquet; a search
 term popular enough repeats in every file, so a few files hold nearly all of them. build keeps the terms the catalog can
-answer: sizes are cut from the text, then no fit groups, children, costumes or products outside the 22 categories
+answer: no prices or ages, sizes are cut from the text, then no fit groups, children, costumes or products outside the 22 categories
 (shoes, socks, bags...), and only words the search knows (catalog text, feature values, phrase bank, brands), which
 drops brands and characters the catalog does not have; singular and plural forms of one query are merged under the
-most searched one, and only the queries searched at least MIN_POPULARITY times are kept.
+most searched one, and only the queries searched at least MIN_POPULARITY times are kept. build also counts, over
+every extracted term before any filter, how many searches have each word (WORDS): a word searched often is a word the
+catalog lacks, one searched rarely next to a common word close to it is a typo (suggest.Suggester.closest).
 """
 import argparse
 from collections import defaultdict
@@ -34,9 +36,16 @@ import suggest  # noqa: E402
 REPO_ID = "datasets/amazon/AmazonQAC"
 FOLDER = common.DATA / "amazonqac"
 OUT = common.SEARCH_UI / "ranking_data/shopper_queries.parquet"
+WORDS = common.SEARCH_UI / "ranking_data/shopper_words.parquet"
+WORD_MIN = 10  # searches with a word for it to be listed in WORDS
 COLUMNS = ["final_search_term", "popularity"]
 SIZES = re.compile(r"\b(size\s+\w+|sizes?|\d*x+l|xxs|xs|\d+x|\d+t|(extra|ex)[\s-]+(small|large)|small|medium|large)\b"
                    r"|(?<![\w/])\d{1,2}(?![\w/])")
+# prices in Amazon dollars ("dresses under 50 dollars") and ages ("dress for 10 year old", "sweaters for women over
+# 50"), which cutting the numbers would leave broken ("dresses under dollars")
+PRICES_OR_AGES = re.compile(
+    r"\$\s*\d|\b\d+\s*(dollars?|bucks|usd)\b|\b(under|below|less than|cheaper than|around)\s+\$?\d|"
+    r"\b\d+\s*-?\s*(years?|yrs?|months?)\b|\byears?\s+olds?\b|\bover\s+\d|\bages?\s+\d")
 MIN_POPULARITY = 10  # the queries searched at least so often: about a sixth of them, four fifths of the searches
 # product types outside the 22 categories, which a category name inside a query would otherwise let in
 OTHER_PRODUCTS = re.compile(
@@ -105,8 +114,10 @@ def known_words():
 
 
 def clean(term, known=None):
-    """-> (the query as the suggestions write it, None) or (None, why it is left out): sizes cut, then no category,
-    fit groups or children, other products, or (with known) a word the search does not know."""
+    """-> (the query as the suggestions write it, None) or (None, why it is left out): no prices or ages, sizes cut,
+    then no category, fit groups or children, other products, or (with known) a word the search does not know."""
+    if PRICES_OR_AGES.search(str(term).lower()):
+        return None, "prices or ages"
     term = " ".join(SIZES.sub(" ", str(term).lower()).split())
     w = suggest.words(term)
     if not w or not suggest.Suggester.find_category_of(w):
@@ -120,11 +131,24 @@ def clean(term, known=None):
     return " ".join(w), None
 
 
+def word_counts(d):
+    """How many searches have each word, over every extracted search term; the words of at least WORD_MIN -> WORDS."""
+    counts = defaultdict(int)
+    for term, n in zip(d["term"], d["popularity"]):
+        for w in set(suggest.words(term)):
+            counts[w] += int(n)
+    out = pd.DataFrame(sorted(((w, n) for w, n in counts.items() if n >= WORD_MIN), key=lambda x: -x[1]),
+                       columns=["word", "popularity"])
+    out.to_parquet(WORDS, index=False)
+    print(f"{len(counts)} words, {len(out)} of them in at least {WORD_MIN} searches -> {WORDS}")
+
+
 def build():
     parts = sorted(FOLDER.glob("clothing_*.parquet"))
     if not parts:
         raise SystemExit("no extracted files: run extract first")
     d = pd.concat([pd.read_parquet(p) for p in parts]).groupby("term", as_index=False)["popularity"].max()
+    word_counts(d)
     total = len(d)
     known = known_words()
     rows, dropped, unknown = [], defaultdict(int), defaultdict(int)
@@ -137,9 +161,9 @@ def build():
         else:
             rows.append((query, int(popularity), shopper_queries.merge_key(query.split(), suggest.STOPWORDS)))
     q = pd.DataFrame(rows, columns=["query", "popularity", "key"])
-    q = q.sort_values("popularity", ascending=False)
+    q = q.sort_values(["popularity", "query"], ascending=[False, True], kind="stable")  # ties the same every build
     merged = q.groupby("key", sort=False).agg(query=("query", "first"), popularity=("popularity", "sum"))
-    out = merged.reset_index(drop=True).sort_values("popularity", ascending=False)
+    out = merged.reset_index(drop=True).sort_values(["popularity", "query"], ascending=[False, True], kind="stable")
     out = out[out["popularity"] >= MIN_POPULARITY]
     out.to_parquet(OUT, index=False)
     print(f"{total} terms from {len(parts)} files; dropped {dict(dropped)}; {len(q)} kept, {len(merged)} after merging "

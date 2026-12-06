@@ -13,6 +13,7 @@ import pandas as pd
 import common
 
 FILE = common.SEARCH_UI / "ranking_data/shopper_queries.parquet"
+WORDS = common.SEARCH_UI / "ranking_data/shopper_words.parquet"
 
 
 def stem(word):
@@ -28,6 +29,14 @@ def merge_key(words, stopwords):
     """The words of a query without stop words and plural endings, in their order: one key for "dresses for women"
     and "dress women"."""
     return tuple(stem(w) for w in words if w not in stopwords)
+
+
+def load_words(path=WORDS):
+    """{word: how many shopper searches have it} over every AmazonQAC clothing search, or None."""
+    if not path.exists():
+        return None
+    d = pd.read_parquet(path)
+    return dict(zip(d["word"], d["popularity"].astype(int)))
 
 
 class QueryIndex:

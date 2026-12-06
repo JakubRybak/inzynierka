@@ -3,10 +3,12 @@ Suggestions for the search bar, in English, with no API call. Every suggestion s
 finishes it: real shopper queries first, then suggestions built from the catalog, so that the query is one the search
 understands and the catalog can answer.
 - Shopper queries (shopper_queries.py, from AmazonQAC): the most searched clothing queries of Amazon US that start with
-  the typed text; the first REAL_FIRST of them come first.
-- Texts no shopper query starts with: the word model of the shopper queries (shopper_queries.WordModel) finishes the
+  the typed text, without those the catalog has nothing for (a feature value none of the products of the category
+  has, as "cargo pants women" when every cargo pant is for men); the first REAL_FIRST of them come first.
+- Texts few shopper queries start with: the word model of the shopper queries (shopper_queries.WordModel) finishes the
   word being typed, or after a space adds the next word, from which words follow which in them ("jeans for wint" ->
-  "jeans for winter", "polo for go" -> "polo for golf"); GENERATED_FIRST of them come next.
+  "jeans for winter", "polo for go" -> "polo for golf"); when fewer than REAL_FIRST shopper queries are found,
+  GENERATED_FIRST of them come next, and only those that name a product and that the catalog has something for.
 - Built from the catalog: a category, a brand, a value of a feature of the category (colour, length, sleeves,
   material...), counted by the filters of the search (conditions.py), an occasion, style or season (a concept scored
   in the category, when at least CONCEPT_MIN of the candidates score CONCEPT_SCORE or more on it) or a detail the
@@ -21,11 +23,12 @@ understands and the catalog can answer.
   text ("dress for my sister " -> "dress for my sister in black").
 Typed words are read as categories, feature values, brands, English phrases of the bank, concept names and detail
 names; a category is suggested only where enough products have the details and concepts typed ("lace dr" -> "lace
-dress"). When fewer than FEW suggestions are found, a word not known is corrected to the most searched known word one
-edit from it, two from 7 letters ("drses" -> "dresses"), and the suggestions of the corrected text are added. When
-every word of a suggestion is understood, it carries its parse (category, filters, residual), so the page searches it
-without the parser. Its count, the number of products that match, is given only when its query has no occasion, style
-or detail, which only reorder the results.
+dress"). A word not known is corrected to the most searched known word one edit from it, two from 7 letters ("drses"
+-> "dresses"), when it is a typo by how often shoppers search it (TYPO_SHARE, MAYBE_SHARE: "blakc" is a typo of
+"black", "swift" is not one of "shift"); the suggestions of the corrected text then come first. One suggestion per
+query however it is written (same_query). When every word of a suggestion is understood, it carries its parse
+(category, filters, residual), so the page searches it without the parser. Its count, the number of products that
+match, is given only when its query has no occasion, style or detail, which only reorder the results.
 """
 from bisect import bisect_left
 import csv
@@ -43,7 +46,10 @@ ESCI = common.SEARCH_UI / "ranking_data/esci_clothing_queries.csv"
 LIMIT = 8
 REAL_FIRST = 5  # shopper queries shown before the others
 GENERATED_FIRST = 2  # texts finished by the word model shown next
-FEW = 3  # fewer suggestions than this: the typed words are corrected for typos and suggested again
+# a word not known is a typo when shoppers search it less than this share as often as the known word close to it;
+# under MAYBE_SHARE when they searched the corrected text; a word searched more often is a word of its own
+TYPO_SHARE = 0.001
+MAYBE_SHARE = 0.05
 MAX_PER_KIND = 2
 MAX_BRANDS = 2
 BRAND_CHARS = 3  # letters typed before brands are suggested
@@ -79,6 +85,7 @@ CATEGORY_WORDS = {
     "Bodysuits": ["bodysuit", "bodysuits"],
 }
 STOPWORDS = {"a", "an", "the", "for", "with", "and", "in", "of", "to", "on"}
+SAME = {"woman": "women", "ladie": "women", "lady": "women", "man": "men"}  # after shopper_queries.stem
 SKIP_FEATURES = {"price", "brand", "lining_composition", "cuff_style", "waistband_type"}
 SKIP_VALUES = {"Regular", "Standard", "Standard Sleeved", "Solid", "Clean", "Without Hood", "Uninsulated",
                "Press-Stud", "Other", "Not Applicable", "Unknown"}
@@ -106,8 +113,17 @@ ARTICLES = {"a", "an", "the"}
 
 
 def words(text):
-    """Lower-case words: a hyphen splits words, apostrophes are dropped ("women's" -> "womens")."""
-    return re.findall(r"[a-z0-9/]+", str(text).lower().replace("’", "'").replace("'", "").replace("-", " "))
+    """Lower-case words: a hyphen splits words, apostrophes are dropped ("women's" -> "womens"), and so are the dots
+    of an abbreviation ("A.P.C." -> "apc")."""
+    text = str(text).lower().replace("’", "'").replace("'", "").replace("-", " ")
+    text = re.sub(r"\b(?:[a-z]\.){2,}[a-z]?(?![a-z])", lambda m: m.group(0).replace(".", ""), text)
+    return re.findall(r"[a-z0-9/]+", text)
+
+
+def same_query(w):
+    """One key for suggestions that ask for the same: no stop words, plural endings, word order or ways of writing
+    who it is for ("leather jacket women", "leather jacket for woman", "womens leather jacket")."""
+    return tuple(sorted(SAME.get(x, x) for x in shopper_queries.merge_key(w, STOPWORDS)))
 
 
 def key(text):
@@ -152,13 +168,14 @@ def names_product(text, product_keys):
 
 class Suggester:
     def __init__(self, products, facet_data, rows=(), vectors=None, details=None, concept_data=(), concept_raw=None,
-                 scored=None, queries=(), shopper=None):
+                 scored=None, queries=(), shopper=None, word_counts=None):
         """products: prepared products (conditions.prepare_product); facet_data: facets.load(products); rows and
         vectors: the phrase bank and its embeddings; details: details.Details; concept_data: [{id, name, type}] in
         the order of the columns of concept_raw (products x concepts, the scores); scored: {category: concept ids
         usable in it}; queries: shopper queries, texts or (text, how often it was searched), for how often a phrase
-        is asked for; shopper: shopper_queries.QueryIndex, the queries suggested as they are."""
-        self.shopper, self.model = shopper, None
+        is asked for; shopper: shopper_queries.QueryIndex, the queries suggested as they are; word_counts: {word: how
+        many shopper searches have it}, over every clothing search, to tell a typo from a word the catalog lacks."""
+        self.shopper, self.model, self.word_counts = shopper, None, word_counts
         self.products, self.facets, self.details, self.concept_raw = products, facet_data, details, concept_raw
         self.scored = scored or {}
         members = defaultdict(list)
@@ -242,7 +259,7 @@ class Suggester:
         for w, n in sorted(known.items(), key=lambda x: -x[1]):
             if w.isalpha() and len(w) >= 3:
                 self.by_letter[w[0]].append(w)
-        self._masks, self._candidates, self._fixes = {}, {}, {}
+        self._masks, self._candidates, self._fixes, self._empty = {}, {}, {}, {}
 
     @classmethod
     def from_engine(cls, engine, esci=ESCI, with_shopper=True):
@@ -267,7 +284,7 @@ class Suggester:
             listed = [dict(id=c, name=n, type=types.get(c)) for c, n in zip(concept_data.ids, concept_data.names)]
         return cls(engine.products, engine.facets, bank.rows if bank else (), bank.matrix if bank else None,
                    bank.details if bank else None, listed, concept_data.raw if concept_data else None,
-                   bank.scored if bank else None, queries, shopper)
+                   bank.scored if bank else None, queries, shopper, shopper_queries.load_words() if with_shopper else None)
 
     @staticmethod
     def find_category_of(w):
@@ -344,6 +361,33 @@ class Suggester:
             i += length
         return dict(category=category, noun=noun, filters=filters, brand=brand, soft=soft, asks=asks, known=known,
                     unknown=unknown)
+
+    def empty(self, w):
+        """Whether the search would find nothing for the words: they ask for a value of a feature of their category
+        that none of its products has ("cargo pants women": every cargo pant of the catalog is for men), or for
+        filters no product meets together ("orange shirt")."""
+        k = tuple(w)
+        if k not in self._empty:
+            self._empty[k] = self._finds_nothing(list(w))
+        return self._empty[k]
+
+    def _finds_nothing(self, w):
+        reading = self.read(w)
+        category = reading["category"]
+        if category is None:
+            return False
+        m = self.kept(category, reading)
+        if m is not None and not m.any():
+            return True
+        features, known = self.feature_of[category], reading["known"]
+        for i in range(len(w)):
+            for length in range(1, min(self.longest, len(w) - i) + 1):
+                if any(known[i:i + length]):
+                    break
+                for f, v in self.values.get(tuple(w[i:i + length]), []):
+                    if f in features and dict(features[f]["values"]).get(v) == 0:
+                        return True
+        return False
 
     def mask(self, category, feature, value):
         """Which products of the category one filter keeps, by the filters of the search."""
@@ -424,15 +468,18 @@ class Suggester:
 
     def __call__(self, text, limit=LIMIT):
         """Suggestions for the text typed so far: [{text, label, count, parse}]; count and parse are None when not
-        known. Shopper queries first, then the suggestions built from the catalog; when there are fewer than FEW,
-        those of the text with its typos corrected as well."""
+        known. Shopper queries first, then the suggestions built from the catalog. When a word is a typo, the
+        suggestions of the corrected text come first: a word shoppers search under TYPO_SHARE as often as the known
+        word close to it ("blakc" -> "black"), or under MAYBE_SHARE when shoppers searched the corrected text
+        ("womans elastic waist" -> "womens elastic waist pants")."""
         text = str(text)
         out = self.combined(text, limit)
-        if len(out) < FEW:
-            fixed = self.corrected(text)
-            if fixed:
-                seen = {x["text"] for x in out}
-                out += [x for x in self.combined(fixed, limit) if x["text"] not in seen]
+        fixed = self.corrected(text)
+        if fixed:
+            first = self.combined(fixed[0], limit)
+            if fixed[1] < TYPO_SHARE or any(x["label"] == "popular" for x in first):
+                seen = {same_query(words(x["text"])) for x in first}
+                out = first + [x for x in out if same_query(words(x["text"])) not in seen]
         return out[:limit]
 
     def combined(self, text, limit):
@@ -445,13 +492,14 @@ class Suggester:
 
         def add(items, until):
             for x in items:
-                k = shopper_queries.merge_key(words(x["text"]), STOPWORDS)
+                k = same_query(words(x["text"]))
                 if len(out) < until and k not in seen and extends(words(x["text"]), typed, ends):
                     seen.add(k)
                     out.append(x)
 
         add(real, REAL_FIRST)
-        add(generated, len(out) + GENERATED_FIRST)
+        if len(out) < REAL_FIRST:  # the word model where few shopper queries start with the text
+            add(generated, len(out) + GENERATED_FIRST)
         add(self.structured(text, limit), limit)
         add(real, limit)
         add(generated, limit)
@@ -476,6 +524,8 @@ class Suggester:
             follower = self.model.follower(word)
             added = [word] + ([follower] if follower and follower not in STOPWORDS
                               and (follower,) not in self.category_of else [])
+            if not self.find_category(context + added) or self.empty(context + added):
+                continue  # no product named ("black dri fit"), or nothing in the catalog ("dress for men")
             reading = self.read(context + added)
             understood = reading["category"] is not None and reading["unknown"] == 0
             out.append(dict(text=" ".join(context + added), label="completion", count=None,
@@ -488,32 +538,37 @@ class Suggester:
         typed = words(text)
         if self.shopper is None or not typed:
             return []
-        ids = self.shopper.prefix(" ".join(typed) + (" " if text[-1].isspace() else ""), limit)
+        # more than needed: those the catalog has nothing for are left out
+        ids = self.shopper.prefix(" ".join(typed) + (" " if text[-1].isspace() else ""), 3 * limit)
         out = []
         for i in ids:
             q = self.shopper.text[i]
+            if self.empty(q.split()):
+                continue
             reading = self.read(q.split())
             understood = reading["category"] is not None and reading["unknown"] == 0
             out.append(dict(text=q, label="popular", count=None,
                             parse=self.parse(reading["category"], reading) if understood else None))
+            if len(out) == limit:
+                break
         return out
 
     def corrected(self, text):
-        """The text with its typos corrected, or None: a finished word not known becomes the most searched known word
-        at most TYPOS edits from it, and the word being typed the most searched beginning of a known word at most
-        TYPOS edits from it (one edit from 4 letters, two from 7; the first letter as typed)."""
+        """(the text with its typos corrected, the largest share of a corrected word), or None: a finished word not
+        known becomes the most searched known word one edit from it (two from 7 letters), the word being typed the most
+        searched beginning of a known word as close; the first letter as typed. The share is how often shoppers search
+        the word against the known word; a word of MAYBE_SHARE or more is a word of its own and stays."""
         tokens = text.split()
         if not tokens:
             return None
-        ends, out, changed = text[-1].isspace(), [], False
+        ends, out, share = text[-1].isspace(), [], None
         for n, token in enumerate(tokens):
             w = words(token)
-            fix = None
-            if len(w) == 1:
-                fix = self.fix(w[0], begun=n == len(tokens) - 1 and not ends)
-            out.append(fix or token)
-            changed |= bool(fix)
-        return " ".join(out) + (" " if ends else "") if changed else None
+            fix = self.fix(w[0], begun=n == len(tokens) - 1 and not ends) if len(w) == 1 else None
+            out.append(fix[0] if fix else token)
+            if fix:
+                share = max(share or 0.0, fix[1])
+        return (" ".join(out) + (" " if ends else ""), share) if share is not None else None
 
     def fix(self, word, begun):
         k = (word, begun)
@@ -536,8 +591,13 @@ class Suggester:
                     continue
                 d = osa(word, w[:length], allowed)
                 if d <= allowed and (best is None or (d, rank) < best[:2]):
-                    best = (d, rank, w[:length])
-        return best[2] if best else None
+                    best = (d, rank, w[:length], w)
+        if best is None:
+            return None
+        searched = (self.word_counts or {}).get(best[3])
+        share = self.word_counts.get(word, 0) / searched if searched else 0.0
+        # searched too often for a typo: a word the catalog does not know ("swift" is not "shift")
+        return (best[2], share) if share < MAYBE_SHARE else None
 
     def structured(self, text, limit):
         """The suggestions built from the catalog."""
