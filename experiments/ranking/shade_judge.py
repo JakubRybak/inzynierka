@@ -5,6 +5,7 @@ turned into compatibility@10 (Clarke, Vtyurina and Smucker 2021), which sees the
     python experiments/ranking/shade_judge.py --split dev --limit 8 --pairs 15   # plan and cost estimate, no API calls
     python experiments/ranking/shade_judge.py --split dev --limit 8 --pairs 15 --execute  # paid calls (OpenRouter)
     python experiments/ranking/shade_judge.py report                           # data/shade_report.md
+    python experiments/ranking/shade_judge.py check                            # data/shade_check.html for a person
 
 Queries: those whose phrases go to the colour term of hybrid (final.py terms), in the benchmark and catalogue sets.
 Pool of a query: the products with a grade of at least 2 (judge.py) in the top 10 of combined, hybrid or
@@ -31,6 +32,7 @@ from datetime import datetime, timezone
 import hashlib
 from itertools import combinations
 import json
+from pathlib import Path
 import random
 import threading
 
@@ -60,6 +62,9 @@ SCHEMA = {"type": "object", "properties": {"colour_a": {"type": "string"}, "colo
 OUTPUT_TOKENS = 40  # the two colour names and the verdict (36 on the dev pilot)
 OUT = ev.DATA / "shade_judgments.jsonl"
 REPORT = ev.DATA / "shade_report.md"
+CHECK_PAGE, CHECK_PAIRS = ev.DATA / "shade_check.html", ev.DATA / "shade_check_pairs.json"
+CHECK_GRADES = "shade_check_grades.json"
+CHECK_DECIDED, CHECK_TIED, CHECK_PER_QUERY = 60, 40, 4  # pairs the judge decided, pairs it left tied, cap a query
 lock = threading.Lock()
 
 
@@ -235,7 +240,69 @@ def concordance(top, verdicts):
     return share, len(decided)
 
 
-def report():
+def check():
+    """A page for a person to answer the judge's question blind on test pairs: CHECK_DECIDED pairs the judge decided
+    and CHECK_TIED it left tied, at most CHECK_PER_QUERY of each from a query, sides drawn at random."""
+    grades, answers = ev.load_grades(), asked()
+    rng = random.Random(0)
+    decided, tied = [], []
+    for q in shade_queries("test"):
+        for (a, b), (v, _, _) in wins(q, grades, answers)[1].items():
+            (tied if v == 0.5 else decided).append((q, a if v == 1 else b if v == 0 else None, a, b))
+    chosen = []
+    for group, size in ((decided, CHECK_DECIDED), (tied, CHECK_TIED)):
+        rng.shuffle(group)
+        taken = Counter()
+        for q, winner, a, b in group:
+            if len(chosen) < size + (CHECK_DECIDED if group is tied else 0) and taken[q["id"]] < CHECK_PER_QUERY:
+                taken[q["id"]] += 1
+                chosen.append((q, winner) + ((a, b) if rng.random() < 0.5 else (b, a)))
+    rng.shuffle(chosen)
+    CHECK_PAIRS.write_text(json.dumps([dict(n=n, query_id=q["id"], query=q["query"], left=left, right=right,
+                                            judge=winner) for n, (q, winner, left, right) in enumerate(chosen)],
+                                      indent=1, ensure_ascii=False), encoding="utf-8")
+    items = [dict(n=n, query=q["query"], left=(jev_reranker.PHOTO_CACHE / f"{left}.jpg").resolve().as_uri(),
+                  right=(jev_reranker.PHOTO_CACHE / f"{right}.jpg").resolve().as_uri())
+             for n, (q, _, left, right) in enumerate(chosen)]
+    question = PROMPT.split("\n\n", 1)[1].split(" First name")[0] + " Which product's colour is closer to the " \
+        "colour the shopper asked for?"
+    CHECK_PAGE.write_text(CHECK_TEMPLATE.replace("__ITEMS__", json.dumps(items, ensure_ascii=False)).replace(
+        "__QUESTION__", question.replace("Photo A and photo B show", "The two photos show")).replace(
+        "__FILE__", CHECK_GRADES), encoding="utf-8")
+    print(f"{len(chosen)} pairs ({sum(w is not None for _, w, _, _ in chosen)} decided by the judge) -> {CHECK_PAGE}\n"
+          f"open it in a browser: {CHECK_PAGE.resolve().as_uri()}")
+
+
+def person(path):
+    """Report lines: the person's answers of the check page against the judge's verdicts."""
+    from human_check import kappa
+    pairs_ = json.loads(CHECK_PAIRS.read_text(encoding="utf-8"))
+    answers = json.loads(Path(path).read_text(encoding="utf-8"))["answers"]
+    side = {"left": 0, "right": 1, "same": 2}
+    rows = [(x, side[answers[str(x["n"])]]) for x in pairs_ if str(x["n"]) in answers]
+    judge = [0 if x["judge"] == x["left"] else 1 if x["judge"] == x["right"] else 2 for x, _ in rows]
+    human = [h for _, h in rows]
+    table = Counter((j == 2, "same" if h == 2 else "same product" if h == j else "other product")
+                    for j, h in zip(judge, human))
+    both = [(j, h) for j, h in zip(judge, human) if j != 2 and h != 2]
+    agree = np.mean([j == h for j, h in zip(judge, human)])
+    lines = ["## The judge against a person", "",
+             f"{len(rows)} of {len(pairs_)} test pairs answered blind by a person on the page of "
+             "`shade_judge.py check` (two photos, the query, the judge's question; sides drawn at random).", "",
+             "| judge | pairs | person chose the judge's product | person chose a product the judge did not "
+             "| person: same |", "| --- | ---: | ---: | ---: | ---: |"]
+    for tie, label in ((False, "chose a product in both orders"), (True, "tie")):
+        n = sum(v for (t, _), v in table.items() if t == tie)
+        lines.append(f"| {label} | {n} | {'' if tie else table[tie, 'same product']} | "
+                     f"{table[tie, 'other product']} | {table[tie, 'same']} |")
+    lines += ["", f"- where both chose a product: the same one in {sum(j == h for j, h in both)} of {len(both)}"
+              + (f" ({np.mean([j == h for j, h in both]):.0%})" if both else ""),
+              f"- agreement over the three answers (left, right, same): {agree:.0%}, "
+              f"Cohen's kappa {kappa(judge, human, k=3):.2f}", ""]
+    return lines
+
+
+def report(person_grades=None):
     grades, answers = ev.load_grades(), asked()
     qs = [q for q in shade_queries("test") if pairs(q, grades)]
     judged = [q for q in qs if all((q["id"], a, b) in answers and (q["id"], b, a) in answers
@@ -317,18 +384,84 @@ def report():
             lines.append(f"| {name} | {mean:.3f} [{lo:.3f}, {hi:.3f}] | {by_grade:.3f} | {cells[0]} | {cells[1]} | "
                          f"{sign} | {'' if name == 'combined' else '{:+.3f}'.format(np.mean(low))} |")
         lines.append("")
+    if person_grades and Path(person_grades).exists() and CHECK_PAIRS.exists():
+        lines += person(person_grades)
     REPORT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"-> {REPORT}")
 
 
+CHECK_TEMPLATE = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Shade check</title>
+<style>
+body { margin:0; font:15px/1.45 -apple-system, system-ui, sans-serif; background:#fafaf9; color:#1c1917; }
+main { max-width:980px; margin:0 auto; padding:18px; }
+header { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
+.q { font-size:24px; font-weight:600; margin:6px 0 4px; } .ask { color:#57534e; margin-bottom:12px; }
+.photos { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.photos figure { margin:0; background:#fff; border:1px solid #e7e5e4; border-radius:10px; padding:10px; text-align:center; }
+.photos img { width:100%; max-width:440px; aspect-ratio:1; object-fit:contain; background:#f5f5f4; border-radius:6px; }
+.answers { display:flex; gap:10px; justify-content:center; margin-top:16px; }
+.answers button { font:inherit; font-size:17px; padding:10px 22px; border:1px solid #d6d3d1; border-radius:8px; background:#fff; cursor:pointer; }
+.answers button.on { border-color:#1d4ed8; background:#1d4ed8; color:#fff; }
+button.nav { font:inherit; padding:6px 12px; border:1px solid #d6d3d1; border-radius:6px; background:#fff; cursor:pointer; }
+.meta { color:#78716c; font-size:13px; }
+</style></head><body><main>
+<header><div><b>Shade check</b> <span class="meta" id="progress"></span></div>
+<div><button class="nav" id="prev">back</button> <button class="nav" id="next">next</button>
+<button class="nav" id="save">Save answers</button></div></header>
+<p class="meta">Keys: left arrow = left photo, right arrow = right photo, down arrow = same; Backspace goes back.</p>
+<div id="card"></div>
+<p class="meta">Answers are kept in this browser. When done, press <b>Save answers</b>: it downloads __FILE__.</p>
+</main><script>
+const ITEMS = __ITEMS__, KEY = "shade-check-v1", QUESTION = "__QUESTION__";
+const CHOICES = [["left", "Left"], ["same", "Same / cannot tell"], ["right", "Right"]];
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let answers = JSON.parse(localStorage.getItem(KEY) || "{}"), at = ITEMS.findIndex(x => !(x.n in answers));
+if (at < 0) at = 0;
+function draw() {
+  const x = ITEMS[at];
+  document.getElementById("progress").textContent = `pair ${at + 1} of ${ITEMS.length} · answered ${Object.keys(answers).length}`;
+  document.getElementById("card").innerHTML = `<p class="q">${esc(x.query)}</p><p class="ask">${esc(QUESTION)}</p>
+    <div class="photos"><figure><img src="${esc(x.left)}" alt=""><figcaption>Left</figcaption></figure>
+    <figure><img src="${esc(x.right)}" alt=""><figcaption>Right</figcaption></figure></div>
+    <div class="answers">${CHOICES.map(([k, l]) => `<button data-k="${k}" class="${answers[x.n] === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
+  document.querySelectorAll(".answers button").forEach(b => b.onclick = () => answer(b.dataset.k));
+}
+function answer(k) {
+  answers[ITEMS[at].n] = k; localStorage.setItem(KEY, JSON.stringify(answers));
+  if (at < ITEMS.length - 1) at++;
+  draw();
+}
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft") answer("left");
+  else if (e.key === "ArrowRight") answer("right");
+  else if (e.key === "ArrowDown") { e.preventDefault(); answer("same"); }
+  else if (e.key === "Backspace") { at = Math.max(at - 1, 0); draw(); }
+});
+document.getElementById("prev").onclick = () => { at = Math.max(at - 1, 0); draw(); };
+document.getElementById("next").onclick = () => { at = Math.min(at + 1, ITEMS.length - 1); draw(); };
+document.getElementById("save").onclick = () => {
+  const blob = new Blob([JSON.stringify({saved: new Date().toISOString(), answers}, null, 1)], {type: "application/json"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "__FILE__"; a.click();
+};
+draw();
+</script></body></html>
+"""
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
-    ap.add_argument("command", nargs="?", default="run", choices=["run", "report"])
+    ap.add_argument("command", nargs="?", default="run", choices=["run", "report", "check"])
     ap.add_argument("--split", default="dev", choices=["dev", "test", "all"])
     ap.add_argument("--limit", type=int, help="at most this many queries, drawn with a fixed seed")
     ap.add_argument("--pairs", type=int, help="at most this many pairs a query, drawn with a fixed seed (a pilot)")
     ap.add_argument("--execute", action="store_true", help="make the paid calls")
     ap.add_argument("--budget-usd", type=float, default=1.0, help="total for the log, earlier runs included")
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--grades", default=str(Path.home() / "Downloads" / CHECK_GRADES),
+                    help="report: the answers saved by the check page")
     a = ap.parse_args()
-    run(a.split, a.limit, a.pairs, a.execute, a.budget_usd, a.workers) if a.command == "run" else report()
+    if a.command == "run":
+        run(a.split, a.limit, a.pairs, a.execute, a.budget_usd, a.workers)
+    else:
+        check() if a.command == "check" else report(a.grades)
