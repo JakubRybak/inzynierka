@@ -1,0 +1,308 @@
+{
+  "call_id": "lite_medium_medium/1219313/1",
+  "product_id": "1219313",
+  "attempt": 1,
+  "status": "completed",
+  "started_at_utc": "2026-12-06T17:54:09.647020+00:00",
+  "request_sha256": "5a8b4beabd9c4ecdec3b6a96d76dbc4fb6906374c9a3c8e1cf8c288fd676c725",
+  "images": [
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/1219313/1219313_id_gridfs_1.png",
+      "sha256": "125da8139bf4d5413795a3ae474e3216467ff010563fdae755d7a3d7d007b8af"
+    },
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/1219313/1219313_id_gridfs_2.png",
+      "sha256": "ff46df8bd064df03673be87024a4c925953489ffc5ac567ae38c40d9d71fede9"
+    },
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/1219313/1219313_id_gridfs_3.png",
+      "sha256": "4b151dcf362e2ee238e4208c543130818b9a03e6f2b3543970978fe92f70800b"
+    },
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/1219313/1219313_id_gridfs_4.png",
+      "sha256": "53b3f3117c9b6d3bb406e00359cbea0b977e2ee0df3891b987650db2b5979560"
+    }
+  ],
+  "neighbors": [],
+  "references_enabled": false,
+  "model": "gemini-3.5-flash-lite",
+  "generation_config": {
+    "responseMimeType": "application/json",
+    "responseSchema": {
+      "type": "OBJECT",
+      "properties": {
+        "product_status": {
+          "type": "STRING",
+          "enum": [
+            "ok",
+            "out_of_category",
+            "unusable_product"
+          ]
+        },
+        "product_reason": {
+          "type": "STRING",
+          "description": "Empty when ok; otherwise one short factual sentence."
+        },
+        "features": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "anyOf": [
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Black",
+                      "White",
+                      "Grey",
+                      "Blue",
+                      "Red",
+                      "Green",
+                      "Pink",
+                      "Beige",
+                      "Brown",
+                      "Yellow",
+                      "Orange",
+                      "Purple"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 2
+                },
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Multicolor"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                {
+                  "type": "STRING",
+                  "enum": [
+                    "outside_schema"
+                  ]
+                }
+              ]
+            },
+            "pattern": {
+              "type": "STRING",
+              "enum": [
+                "Solid",
+                "Striped",
+                "Plaid",
+                "Floral",
+                "Camo",
+                "Animal Print",
+                "Polka Dot",
+                "Other"
+              ]
+            },
+            "dress_silhouette": {
+              "type": "STRING",
+              "enum": [
+                "Fitted",
+                "Straight",
+                "A-Line",
+                "Other"
+              ]
+            },
+            "dress_type": {
+              "anyOf": [
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Slip",
+                      "Shirt Dress",
+                      "Wrap",
+                      "Sweater Dress",
+                      "Sweatshirt Dress",
+                      "T-Shirt Dress"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 6
+                },
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Other"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                }
+              ]
+            },
+            "strap_style": {
+              "type": "STRING",
+              "enum": [
+                "Standard",
+                "Standard Sleeved",
+                "Racerback",
+                "Halter",
+                "One-Shoulder",
+                "Strapless",
+                "Off-Shoulder",
+                "Other"
+              ]
+            },
+            "strap_width": {
+              "type": "STRING",
+              "enum": [
+                "Spaghetti",
+                "Wide",
+                "Other",
+                "Not Applicable"
+              ]
+            }
+          },
+          "required": [
+            "colors",
+            "pattern",
+            "dress_silhouette",
+            "dress_type",
+            "strap_style",
+            "strap_width"
+          ],
+          "propertyOrdering": [
+            "colors",
+            "pattern",
+            "dress_silhouette",
+            "dress_type",
+            "strap_style",
+            "strap_width"
+          ],
+          "nullable": true,
+          "description": "Complete requested values when ok; null only for a product-level problem."
+        },
+        "outside_schema_reasons": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            }
+          },
+          "required": [],
+          "propertyOrdering": [
+            "colors"
+          ]
+        }
+      },
+      "required": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ],
+      "propertyOrdering": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ]
+    },
+    "thinkingConfig": {
+      "thinkingLevel": "MEDIUM"
+    },
+    "mediaResolution": "MEDIA_RESOLUTION_MEDIUM",
+    "temperature": 0,
+    "maxOutputTokens": 32768
+  },
+  "accounted_usd": 0.0024601,
+  "reservation_usd": 0.0845555,
+  "seconds": 1.6620572920655832,
+  "http_status": 200,
+  "response": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "{\n  \"product_status\": \"ok\",\n  \"product_reason\": \"\",\n  \"features\": {\n    \"colors\": [\n      \"Black\"\n    ],\n    \"pattern\": \"Solid\",\n    \"dress_silhouette\": \"A-Line\",\n    \"dress_type\": [\n      \"Sweater Dress\"\n    ],\n    \"strap_style\": \"Standard\",\n    \"strap_width\": \"Wide\"\n  },\n  \"outside_schema_reasons\": {}\n}",
+              "thoughtSignature": "AY89a19DmgzPH7TXaZp9/oE1d6v8lJxfe5QbYogclS2MoEVOuLlWERSteCf2HJIsXSC9ExFIPd1uK9nICkLMHZ882Dw3bI3j3WtLqQnpy7az2AGe7PE8q9loooPhpY6ntkKNLXdkdguDZl2ROIE9qy20p+8VqpXsw9FDn8cHd2i2yxwurPVVcpUQGyQAgWUQb96oil7Pb8vl5n4Zp87hJ1OWCDecoFKgPRORWwIOV6UJ4thEFfCEx7/T7DMA4ypkSQIURO9if0LXmOqnfQLRzbbvX9XbMMZJ27lh+nT0uYOln9Wm5nHiP4mWSXRyLG1oDK9wJ1XU3wkgT04IZvee573gpsYJcZ+HL9c9Rjz3ZTuHb1b9a2d7yq8lTNlulQfDrxtskp0tLeE4mnTs0+pYj5K/CG/gR//WxiiKCH+EYrLkAphadnuWWNjtTAwQDfGiXN8gNqY80cHA1eehyiBcFUkZ5Jsz2qQqdsN8MQvbiwuDZ8RWcrd9ECQLLpAim6tILQ2jQsWgUhroLvz4+o+vt291P2sr8KcbF/CxoBAO1l129AH8acxF/N6oAY2iNx/MBQOGxwoFx0iRtLcB3002Gi6FV4v8oEsnVZUWPs65JHuuP6qp0B8BFf77g5yj+te4/B8++siwoJHb4TYlZ0HmLAvL4MmeKeOvbNbkzZ0whxMQO3j2NIAjUYJBbie2K48KqvQL/BAzG2iMUeMyIllEkvtm934pqfM5eU6afQwr6osFTzskrYp8bwbWfm5vTV0MjLaTiccNSCA5935qOhmamc03IPwX5nMsx4LjO5ILocWkJoB4In0B5fATGCt4P6+lSEnlhEqkap8io4NfyzAc50e0UQsfNVw5W1GM1rUJAtaSl3WFIcF34UElOSMsba+GQtOebzjKCYXIYPbh4x9/0ZcFCAAqQ88hcpGbEQd6f8p0pATtA+LAGosMzwLAg9RsOdrldXSWjrqMdth133NCHX6QO6u1LNKArtr1JeBhZDMp6owojvnOi62RYymrC8l0JCDHcxJMlUIFUTo1k04jtlzaTUQydQuN0BGaD3heSwLjjP8w/ONVu/MHGkXvumFZxQKubMI4ZDPSNukDvfqmza3FVMTCdxvEmH4ri4l+i6Caf4boahJdLt1XhOGNUyaqcUUKHoqv5HppHt23NFlLE8YMTcH7sQa7K17l8vhoIi/TCzi4W54Jl4jC41ZofNjxQNmdYwQijgdGT02FET2STktAtyA2BwL1EZoVgWNz1bXHHzR4+BNepygXvmFAQ2xEq5beUG0XSezTnYlZdrqfmZQCYY2/NYT4vaU2bkRnJTb6Rqc5czxKiNUpj+Zs73+/FPLfv2D8zd7jptH0vxIDt9GEtiIX/2L1wwsrgqRSsz8qhQkvydZw/g75296A2GkJIrDABtRX4eTwYdYa7h4kUgz8rVx1O2/S0ljRKPrIzGvUQk4caI1855QxF/px7bXxB/GS0HFMY5ufZ5aPR8n4wbPibcQ="
+            }
+          ]
+        },
+        "finishReason": "STOP"
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 5042,
+      "candidatesTokenCount": 113,
+      "totalTokenCount": 5421,
+      "trafficType": "ON_DEMAND",
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 2926
+        },
+        {
+          "modality": "IMAGE",
+          "tokenCount": 2116
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 113
+        }
+      ],
+      "thoughtsTokenCount": 266
+    },
+    "modelVersion": "gemini-3.5-flash-lite",
+    "createTime": "2026-12-06T17:54:09.701544Z",
+    "responseId": "QaEVa-joKtK2stMPseLq-Ak"
+  },
+  "usage": {
+    "promptTokenCount": 5042,
+    "candidatesTokenCount": 113,
+    "totalTokenCount": 5421,
+    "trafficType": "ON_DEMAND",
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 2926
+      },
+      {
+        "modality": "IMAGE",
+        "tokenCount": 2116
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 113
+      }
+    ],
+    "thoughtsTokenCount": 266
+  },
+  "estimated_usd": 0.0024601,
+  "parsed_output": {
+    "product_status": "ok",
+    "product_reason": "",
+    "features": {
+      "colors": [
+        "Black"
+      ],
+      "pattern": "Solid",
+      "dress_silhouette": "A-Line",
+      "dress_type": [
+        "Sweater Dress"
+      ],
+      "strap_style": "Standard",
+      "strap_width": "Wide"
+    },
+    "outside_schema_reasons": {}
+  }
+}
