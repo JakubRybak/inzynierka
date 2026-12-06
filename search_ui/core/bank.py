@@ -227,8 +227,10 @@ class BankRanker:
             # the negation is read from the phrase: the rest is routed as a phrase of its own and counts with a minus
             # ("bez koronki" -> "koronki" -> lace)
             bare = bare_phrase(text)
-            r = self.route(bare, category, self.matrix[self.stored[bare]] if bare in self.stored else
-                           (vectors or {}).get(common.query_text(bare)), query, vectors, lean)
+            vector = self.matrix[self.stored[bare]] if bare in self.stored else (vectors or {}).get(common.query_text(bare))
+            if vector is None:  # a detail name: its embedding is stored, so it was not fetched ("without padding")
+                vector = self.stored_vector(bare)
+            r = self.route(bare, category, vector, query, vectors, lean)
             return r | dict(phrase=phrase, negated=True, bare=bare)
         row, match, similarity, matched, colour = self.exact.get(text), "exact", None, [], None
         if row is None:
