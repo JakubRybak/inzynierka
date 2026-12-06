@@ -92,20 +92,22 @@ The rankings use the embeddings of the 1024 px front photos
 - **Suggestions**, under the search bar of Clean and Parsed while a query is typed, in English, with no API call
   (`core/suggest.py`). Every suggestion starts with what was typed and finishes it:
   - first, real shopper queries: the most searched clothing queries of Amazon US (AmazonQAC,
-    `ranking_data/shopper_queries.parquet`) that start with it ("wedding gu" → "wedding guest dresses for women");
-  - then texts no shopper query starts with, finished by a word model of those queries, which knows which words
-    follow which ("jeans for wint" → "jeans for winter", "polo for go" → "polo for golf");
+    `ranking_data/shopper_queries.parquet`) that start with it ("wedding gu" → "wedding guest dresses for women"),
+    without those the catalog has nothing for ("cargo pants women": every cargo pant of the catalog is for men);
+  - then, where few shopper queries start with it, texts finished by a word model of those queries, which knows
+    which words follow which ("jeans for wint" → "jeans for winter", "polo for go" → "polo for golf");
   - then suggestions built from the catalog, only where the catalog has such products: the word being typed finished
     as a category, brand, feature value, occasion, style or detail ("lace dr" → "lace dress", "dress long sl" →
     "dress long sleeve"), or after a space a phrase that reads well after the product word ("dress " → "dress in
     black", "dress for wedding guest", "dress with pockets");
-  - a typo is corrected when little is found ("sweter" → "sweaters for women"), and a word not understood stays in
-    the text ("dress for my sister " → "dress for my sister in black").
+  - a typo is corrected and its suggestions come first ("blakc dres" → "black dress", "sweter" → "sweaters for
+    women"); a word shoppers search often is not taken for a typo ("taylor swift" stays), and a word not understood
+    stays in the text ("dress for my sister " → "dress for my sister in black").
 
   When every word of a chosen suggestion is understood, it is searched with its parse, without the parser. Arrows
   and Enter choose one; Enter alone searches what is typed. On the AmazonQAC test set the right search is among the
-  eight suggestions for about 33% of the clothing prefixes (15% with the catalog alone), see
-  `experiments/suggestions/`.
+  eight suggestions for about 32% of the clothing prefixes (15% with the catalog alone). How it all works, step by
+  step, and its evaluation: [README_suggestions.md](README_suggestions.md).
 - **Search bar, ranking and examples.** Type a query, in English or Polish, or pick a category and one of its example
   queries from the list. The ranking list names the three rankings (see [README_ranking.md](README_ranking.md)). With
   `--parser benchmark_parser:parse`, the examples are dev queries of the benchmark that find products.

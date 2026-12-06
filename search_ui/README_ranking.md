@@ -161,6 +161,7 @@ what is missing.
 | `sentence_weights.json` | the weights of `sentences`, fitted on the judge's grades of the dev queries | |
 | `esci_clothing_queries.csv` | 10,454 Amazon ESCI queries from the earlier proof of concept | |
 | `shopper_queries.parquet` | `amazonqac.py`: clothing searches of Amazon US from AmazonQAC (EMNLP 2024), each with how often it was searched, for the suggestions of the search bar; licence and changes in `shopper_queries.LICENSE.txt` | |
+| `shopper_words.parquet` | `amazonqac.py`: the words of all AmazonQAC clothing searches, each with how many searches have it, so that the suggestions tell a typo from a word the catalog lacks; same licence | |
 
 To change the concepts:
 1. Edit `concepts.yaml`.
