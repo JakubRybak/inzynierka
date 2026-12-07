@@ -1,0 +1,288 @@
+{
+  "call_id": "llm/1312233/1",
+  "product_id": "1312233",
+  "attempt": 1,
+  "status": "completed",
+  "started_at_utc": "2026-12-07T13:37:04.389214+00:00",
+  "request_sha256": "d267c1130f2bb714881dcc2f864971e2f0a507000727f40c82974650943c09ec",
+  "images": [
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/1312233/1312233_id_gridfs_1.png",
+      "sha256": "9efe3cc89642b497259adb6f9541a8809be644db82cabd90bcc775a0c24aa119"
+    },
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/1312233/1312233_id_gridfs_2.png",
+      "sha256": "632e2291752906b48182947540e480acec35b6e2d80e4278d451c90e9e6de25f"
+    },
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/1312233/1312233_id_gridfs_3.png",
+      "sha256": "54be8868648d47faf21c35b96e3983fb51eee443ea964a393cd494215c2c7156"
+    },
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/1312233/1312233_id_gridfs_4.png",
+      "sha256": "6c27ee57aaed31f14da56c7020eb8961c664d5a7ed2eb2a773f0b07ee650a8c0"
+    }
+  ],
+  "neighbors": [],
+  "references_enabled": false,
+  "model": "gemini-3.5-flash-lite",
+  "generation_config": {
+    "responseMimeType": "application/json",
+    "responseSchema": {
+      "type": "OBJECT",
+      "properties": {
+        "product_status": {
+          "type": "STRING",
+          "enum": [
+            "ok",
+            "out_of_category",
+            "unusable_product"
+          ]
+        },
+        "product_reason": {
+          "type": "STRING",
+          "description": "Empty when ok; otherwise one short factual sentence."
+        },
+        "features": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "anyOf": [
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Black",
+                      "White",
+                      "Grey",
+                      "Blue",
+                      "Red",
+                      "Green",
+                      "Pink",
+                      "Beige",
+                      "Brown",
+                      "Yellow",
+                      "Orange",
+                      "Purple"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 2
+                },
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Multicolor"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                {
+                  "type": "STRING",
+                  "enum": [
+                    "outside_schema"
+                  ]
+                }
+              ]
+            },
+            "pattern": {
+              "type": "STRING",
+              "enum": [
+                "Solid",
+                "Striped",
+                "Plaid",
+                "Floral",
+                "Camo",
+                "Animal Print",
+                "Polka Dot",
+                "Other"
+              ]
+            },
+            "fit": {
+              "type": "STRING",
+              "enum": [
+                "Skinny",
+                "Slim",
+                "Regular",
+                "Relaxed",
+                "outside_schema"
+              ]
+            },
+            "leg_shape": {
+              "type": "STRING",
+              "enum": [
+                "Straight",
+                "Tapered",
+                "Wide-Leg",
+                "Flared",
+                "Other"
+              ]
+            },
+            "length": {
+              "type": "STRING",
+              "enum": [
+                "Cropped",
+                "Full-Length",
+                "outside_schema"
+              ]
+            },
+            "waistband_type": {
+              "type": "STRING",
+              "enum": [
+                "Structured",
+                "Elasticized",
+                "Other"
+              ]
+            }
+          },
+          "required": [
+            "colors",
+            "pattern",
+            "fit",
+            "leg_shape",
+            "length",
+            "waistband_type"
+          ],
+          "propertyOrdering": [
+            "colors",
+            "pattern",
+            "fit",
+            "leg_shape",
+            "length",
+            "waistband_type"
+          ],
+          "nullable": true,
+          "description": "Complete requested values when ok; null only for a product-level problem."
+        },
+        "outside_schema_reasons": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            },
+            "fit": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            },
+            "length": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            }
+          },
+          "required": [],
+          "propertyOrdering": [
+            "colors",
+            "fit",
+            "length"
+          ]
+        }
+      },
+      "required": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ],
+      "propertyOrdering": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ]
+    },
+    "temperature": 0,
+    "thinkingConfig": {
+      "thinkingLevel": "LOW"
+    },
+    "mediaResolution": "MEDIA_RESOLUTION_MEDIUM",
+    "maxOutputTokens": 32768
+  },
+  "accounted_usd": 0.0017533,
+  "reservation_usd": 0.0845357,
+  "seconds": 1.138269582996145,
+  "http_status": 200,
+  "response": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "{\n  \"product_status\": \"ok\",\n  \"product_reason\": \"\",\n  \"features\": {\n    \"colors\": [\n      \"Black\"\n    ],\n    \"pattern\": \"Solid\",\n    \"fit\": \"Skinny\",\n    \"leg_shape\": \"Tapered\",\n    \"length\": \"Full-Length\",\n    \"waistband_type\": \"Structured\"\n  },\n  \"outside_schema_reasons\": {}\n}",
+              "thoughtSignature": "AY89a18r2VlBzKdnp3pDXz7OSX5FdldjIh6fIBAhtyWA2DbKzCHDZ4dC0mdyCiLatQd9TpZxurwRFYtxS+6pm/+5usiD1hZE/9RAS2w189RSrWa4CjCG1HXVw3biRCBw4ywRIfOkd7QygzAWXDxkjRxFE2KNLUkoVDbgjH0Pwfh9fgDdnNwimcWTexST"
+            }
+          ]
+        },
+        "finishReason": "STOP"
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 4961,
+      "candidatesTokenCount": 106,
+      "totalTokenCount": 5067,
+      "trafficType": "ON_DEMAND",
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 2845
+        },
+        {
+          "modality": "IMAGE",
+          "tokenCount": 2116
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 106
+        }
+      ]
+    },
+    "modelVersion": "gemini-3.5-flash-lite",
+    "createTime": "2026-12-07T13:37:04.465087Z",
+    "responseId": "gLYWa7-xHJGAg7QPhKm2wQg"
+  },
+  "usage": {
+    "promptTokenCount": 4961,
+    "candidatesTokenCount": 106,
+    "totalTokenCount": 5067,
+    "trafficType": "ON_DEMAND",
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 2845
+      },
+      {
+        "modality": "IMAGE",
+        "tokenCount": 2116
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 106
+      }
+    ]
+  },
+  "estimated_usd": 0.0017533,
+  "parsed_output": {
+    "product_status": "ok",
+    "product_reason": "",
+    "features": {
+      "colors": [
+        "Black"
+      ],
+      "pattern": "Solid",
+      "fit": "Skinny",
+      "leg_shape": "Tapered",
+      "length": "Full-Length",
+      "waistband_type": "Structured"
+    },
+    "outside_schema_reasons": {}
+  }
+}

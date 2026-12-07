@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import hashlib
+import unicodedata
 import random
 import sys
 from pathlib import Path
@@ -23,8 +25,64 @@ QUERY_FOLDERS = (
     "sweaters",
     "tops",
 )
-FIELDS = ("query", "expected_output", "language", "source")
+FIELDS = ("query_id", "query", "expected_output", "language", "source")
 NO_CATEGORY = "no_category"
+
+
+def query_id(query: str) -> str:
+    """Stable identity from NFC text, casefolded and with whitespace collapsed."""
+    normalized = " ".join(unicodedata.normalize("NFC", query).casefold().split())
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
+def load_excluded_ids(paths: Sequence[Path]) -> set[str]:
+    excluded = set()
+    for path in map(Path, paths):
+        if path.is_dir():
+            items = [row for rows in load_queries(path).values() for row in rows]
+        elif path.suffix.lower() == ".csv":
+            with path.open(encoding="utf-8", newline="") as source:
+                items = list(csv.DictReader(source))
+        elif path.suffix.lower() == ".json":
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            items = payload.get("queries") if isinstance(payload, dict) else payload
+        elif path.suffix.lower() == ".jsonl":
+            items = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        elif path.suffix.lower() == ".txt":
+            items = [line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        else:
+            raise ValueError(f"Unsupported exclusion file: {path}")
+        if not isinstance(items, list):
+            raise ValueError(f"Expected a query list in {path}")
+        for item in items:
+            if isinstance(item, dict) and isinstance(item.get("query"), str):
+                excluded.add(query_id(item["query"]))
+                continue
+            value = item.get("query_id") if isinstance(item, dict) else item
+            if not isinstance(value, str) or len(value) != 64 or any(c not in "0123456789abcdef" for c in value):
+                raise ValueError(f"Expected query text or a SHA-256 query_id in {path}")
+            excluded.add(value)
+    return excluded
+
+
+def exclude_queries(groups, paths):
+    excluded = load_excluded_ids(paths)
+    kept = {}
+    seen = set()
+    removed = duplicates = 0
+    for category, rows in groups.items():
+        for row in rows:
+            identity = query_id(row["query"])
+            if identity in excluded:
+                removed += 1
+            elif identity in seen:
+                duplicates += 1
+            else:
+                seen.add(identity)
+                kept.setdefault(category, []).append(row)
+    print(f"Excluded {removed} queries; removed {duplicates} duplicates; "
+          f"{sum(map(len, kept.values()))} eligible queries remain.", file=sys.stderr)
+    return kept
 
 
 def _normalize_dataset_row(raw: Dict[str, Any]) -> Dict[str, Any]:
@@ -46,6 +104,7 @@ def _normalize_dataset_row(raw: Dict[str, Any]) -> Dict[str, Any]:
         raise ValueError(f"Dataset row must contain 'expected_output' or 'expected': {raw!r}")
 
     return {
+        "query_id": query_id(str(raw["query"])),
         "query": str(raw["query"]),
         "expected_output": expected_output_str,
         "expected": expected,
@@ -77,6 +136,7 @@ def load_dataset_rows(
     size: Optional[int] = 30,
     seed: int = 42,
     categories: Optional[Sequence[str]] = None,
+    exclude: Optional[Sequence[Path]] = None,
 ) -> List[Dict[str, Any]]:
     """Load benchmark queries from a directory of CSVs or a single .csv/.json/.jsonl file.
 
@@ -119,6 +179,13 @@ def load_dataset_rows(
             r for r in rows
             if (NO_CATEGORY if r["expected"]["category"] is None else r["expected"]["category"]) in allowed
         ]
+
+    if exclude:
+        grouped = {}
+        for row in rows:
+            category = row["expected"]["category"] or NO_CATEGORY
+            grouped.setdefault(category, []).append(row)
+        rows = [row for group in exclude_queries(grouped, exclude).values() for row in group]
 
     if not rows:
         raise ValueError(f"No benchmark queries found in {target}")
@@ -201,10 +268,17 @@ def main() -> None:
         choices=sorted(groups),
         help="Restrict to a category. Repeat to select multiple categories. Defaults to all.",
     )
+    parser.add_argument("--exclude", type=Path, action="append", default=[],
+                        help="Exclude queries from CSV/JSON/JSONL, a query directory, or TXT query IDs. Repeatable.")
     args = parser.parse_args()
 
     if args.category:
         groups = {category: rows for category, rows in groups.items() if category in args.category}
+    if args.exclude:
+        try:
+            groups = exclude_queries(groups, args.exclude)
+        except (OSError, ValueError, KeyError) as error:
+            parser.error(str(error))
     total = sum(map(len, groups.values()))
     if not total:
         parser.error("no benchmark queries found")
@@ -214,7 +288,8 @@ def main() -> None:
 
     writer = csv.DictWriter(sys.stdout, FIELDS, lineterminator="\n", extrasaction="ignore")
     writer.writeheader()
-    writer.writerows(sample_queries(groups, size, args.seed))
+    writer.writerows({**row, "query_id": query_id(row["query"])}
+                     for row in sample_queries(groups, size, args.seed))
 
 
 if __name__ == "__main__":
