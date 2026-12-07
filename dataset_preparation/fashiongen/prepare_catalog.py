@@ -77,7 +77,8 @@ def classify(product, rules, exclusions):
 
 def write_png(path, array):
     """Encode original uint8 RGB pixels without resizing or a Pillow dependency."""
-    if array.dtype != np.uint8 or array.ndim != 3 or array.shape[2] != 3:
+    if (array.dtype != np.uint8 or array.ndim != 3 or array.shape[2] != 3
+            or array.shape[0] == 0 or array.shape[1] == 0):
         raise ValueError(f'Expected uint8 RGB image, got {array.shape}/{array.dtype}')
     height, width, _ = array.shape
     def chunk(kind, payload):
