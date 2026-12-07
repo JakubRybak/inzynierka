@@ -38,6 +38,7 @@ import common  # noqa: E402
 import concepts  # noqa: E402
 import conditions  # noqa: E402
 import parser_adapter  # noqa: E402
+import hybrid  # noqa: E402
 import server  # noqa: E402
 
 DATA = HERE / "data"
@@ -123,7 +124,7 @@ def hybrids(engines, q):
     first = engines["main"]
     jobs = first.query_vectors(q["query"])
     base = first.query_similarity(jobs, cand, {}, start)[0]
-    image_base = first.query_similarity(jobs, cand, {}, start, image_weight=server.COLOUR_IMAGE_WEIGHT)[0]
+    image_base = first.query_similarity(jobs, cand, {}, start, image_weight=hybrid.COLOUR_IMAGE_WEIGHT)[0]
     base_ms = (time.perf_counter() - start) * 1000
     for prefix, engine in (("hybrid", engines["main"]), ("hybrid_heldout", engines["heldout"])):
         start = time.perf_counter()
@@ -133,14 +134,14 @@ def hybrids(engines, q):
         for w in GRID:
             name = f"{prefix}_c{w['concept']:g}_n{w['negation']:g}"
             out[name] = (top_k(engine, cand, engine.combine(base, terms, w)), ms, matches)
-        colour = image_base if server.asks_colour(q["filters"], routes) else base
+        colour = image_base if hybrid.asks_colour(q["filters"], routes) else base
         suffix = prefix.removeprefix("hybrid")
-        out["hybrid_colour" + suffix] = (top_k(engine, cand, engine.combine(colour, terms, dict(server.HYBRID, detail=0))),
+        out["hybrid_colour" + suffix] = (top_k(engine, cand, engine.combine(colour, terms, dict(hybrid.HYBRID, detail=0))),
                                          ms, matches)
-        out["hybrid_details" + suffix] = (top_k(engine, cand, engine.combine(colour, terms, server.HYBRID)), ms, matches)
+        out["hybrid_details" + suffix] = (top_k(engine, cand, engine.combine(colour, terms, hybrid.HYBRID)), ms, matches)
         for w in DETAIL_WEIGHTS:
             out[f"hybrid_details{suffix}_w{w:g}"] = (top_k(engine, cand, engine.combine(colour, terms,
-                                                                                       dict(server.HYBRID, detail=w))),
+                                                                                       dict(hybrid.HYBRID, detail=w))),
                                                      ms, matches)
     return out
 
@@ -161,7 +162,7 @@ def order(engines, q, ranking):
                                                   baselines.embedding(engine, v, "combined", cand))
         else:
             def whole_query(routes):
-                weight = server.COLOUR_IMAGE_WEIGHT if server.asks_colour(q["filters"], routes) else 1.0
+                weight = hybrid.COLOUR_IMAGE_WEIGHT if hybrid.asks_colour(q["filters"], routes) else 1.0
                 return baselines.embedding(engine, v, "combined", cand, image_weight=weight)
             score, routes = baselines.bank_rank(engine.bank, q["residual"], cand, q["category"], q["query"], whole_query)
             tie, matches = whole_query(routes), [r["match"] for r in routes]

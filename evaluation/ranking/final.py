@@ -46,6 +46,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "experiments" / "ra
 import evaluate as ev  # noqa: E402
 from evaluate import benchmark_parser, common, concepts, parser_adapter, server  # noqa: E402
 from cache import CachedEmbedder  # noqa: E402
+import hybrid  # noqa: E402
 import jev_reranker  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -163,7 +164,7 @@ def build_engine(parser=None, embedder=None):
         RuntimeError("every query comes with its parse")))
     engine = server.SearchEngine(products, T, I, parser, embedder, concept_data, ranker,
                                  server.load_feature_embeddings(products, common.DATA), sentences=sentence_data,
-                                 sentence_weights=server.load_sentence_weights(), image_dir=meta["dataset"])
+                                 sentence_weights=hybrid.load_sentence_weights(), image_dir=meta["dataset"])
     engine.reranker = Recording(engine.reranker)
     return engine
 

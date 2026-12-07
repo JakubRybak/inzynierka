@@ -22,7 +22,7 @@ sys.path[:0] = [str(SEARCH_UI), str(SEARCH_UI / "core"), str(SEARCH_UI.parent / 
 import bank  # noqa: E402
 import common  # noqa: E402
 import concepts  # noqa: E402
-import server  # noqa: E402
+import hybrid  # noqa: E402
 
 EMBEDDING = ("text", "image", "combined", "combined_features")
 THRESHOLD = 0.72  # cosine of a phrase and a concept name
@@ -48,9 +48,9 @@ def embedding(engine, v, ranking, cand, image_weight=1.0):
     if ranking == "image":
         return np.where(mask, s_i, -1.0)
     everyone = np.ones(len(cand), bool)
-    shares = [server._z(s_t, everyone), image_weight * server.image_z(s_i, mask)]
+    shares = [hybrid._z(s_t, everyone), image_weight * hybrid.image_z(s_i, mask)]
     if ranking == "combined_features":
-        shares.append(server._z(engine.F[cand] @ v["t"], everyone))
+        shares.append(hybrid._z(engine.F[cand] @ v["t"], everyone))
     return sum(shares) / (len(shares) - 1 + image_weight)
 
 
