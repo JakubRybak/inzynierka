@@ -174,7 +174,9 @@ To change the concepts:
 ## Open issues
 
 - **Negations and excluded colours.** "no red" is a filter on the main colours; a navy hoodie with a red logo
-  passes it. Only about four dev queries are negated, so the negation terms are not measured.
+  passes it. The negated details are measured on 65 generated queries only (the benchmark has about four):
+  products with the excluded detail fall from 49% of the top 10 (`combined`) to 12% (`hybrid`), see
+  [experiments/ranking](../experiments/ranking/README.md).
 - **Shades split by the parser.** For "light pink dress" the parser returns the filter `colors: Pink` and the
   residual "light". The shade rule works around this; keeping "light pink" together in the residual would be
   cleaner.
