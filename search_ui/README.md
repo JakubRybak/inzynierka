@@ -97,9 +97,11 @@ The rankings use the embeddings of the 1024 px front photos
   - then, where few shopper queries start with it, texts finished by a word model of those queries, which knows
     which words follow which ("jeans for wint" → "jeans for winter", "polo for go" → "polo for golf");
   - then suggestions built from the catalog, only where the catalog has such products: the word being typed finished
-    as a category, brand, feature value, occasion, style or detail ("lace dr" → "lace dress", "dress long sl" →
-    "dress long sleeve"), or after a space a phrase that reads well after the product word ("dress " → "dress in
-    black", "dress for wedding guest", "dress with pockets");
+    as a category, brand, feature value, occasion, style or detail ("silk dr" → "silk dress shirt", "dress long sl"
+    → "dress long sleeve"), or after a space a phrase that reads well after the product word ("black dress " →
+    "black dress for wedding", "black dress with sequin");
+  - after "without", "no" or "with no", only details the products may lack ("dress without la" → "dress without
+    lace");
   - a typo is corrected and its suggestions come first ("blakc dres" → "black dress", "sweter" → "sweaters for
     women"); a word shoppers search often is not taken for a typo ("taylor swift" stays), and a word not understood
     stays in the text ("dress for my sister " → "dress for my sister in black").

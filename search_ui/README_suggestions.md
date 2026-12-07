@@ -12,7 +12,7 @@ a millisecond. Every suggestion starts with exactly what was typed and finishes 
    product details, written as shoppers write them and only where the catalog has such products.
 
 A typo is corrected first, and a chosen suggestion is searched with its parse, without the parser. This is the state
-of 2026-12-06. The code is `core/suggest.py` and `core/shopper_queries.py`, the data is built by
+of 2026-12-07. The code is `core/suggest.py` and `core/shopper_queries.py`, the data is built by
 `offline/amazonqac.py`, the evaluation is `experiments/suggestions/evaluate_suggestions.py`.
 
 ```mermaid
@@ -239,7 +239,7 @@ detail, which only reorder the results; the page does not show it.
 - They are on by default; the Suggest switch of the Dev view turns them off and on, and when off the address keeps
   `?suggest=off`, so a reload keeps them off.
 - A chosen suggestion with a parse is searched with that parse, without the parser: that saves the parser's call (on
-  Kuba's benchmark of 2026-12-04 a median of 0.86 s and about $0.0018 per query) and the search understands it as
+  the parser benchmark of 2026-12-04 a median of 0.86 s and about $0.0018 per query) and the search understands it as
   the suggestion meant it. The Parsed view shows the parse.
 
 ## Evaluation
@@ -263,7 +263,7 @@ Test (495 prefixes), success / MRR / any:
 | the search is not one | 221 | 8.1% / 0.063 / 49% | 0.0% / 0.000 / 44% | 10.9% / 0.084 / 74% |
 | the prefix is not the start of the search (typos, a change of mind) | 133 | 2.3% / 0.023 / 47% | 0.0% / 0.000 / 36% | 8.3% / 0.060 / 73% |
 
-Dev: 29.3% / 0.205 / 84% for the search bar. A suggestion takes a median of 1.2 ms and 7.5 ms at the 99th
+Dev: 29.3% / 0.205 / 84% for the search bar. A suggestion takes a median of 1.2 ms and 7.3 ms at the 99th
 percentile, on one core of a laptop. The full tables are written to `experiments/suggestions/data/report.md`.
 
 For scale: in the AmazonQAC paper a prefix tree over all Amazon searches reaches 25.3% success among 10 suggestions,
@@ -316,7 +316,7 @@ chosen on dev; test was computed once for each version.
 | `ranking_data/shopper_words.parquet` | the 33,664 words with how many searches have them |
 | `ranking_data/shopper_queries.LICENSE.txt` | AmazonQAC attribution, changes and the CDLA-Permissive-2.0 text |
 | `server.py`, `static/index.html` | `/api/suggest` and the list under the search bar |
-| `tests/test_suggest.py` | 24 tests on a small catalog and a few shopper queries |
+| `tests/test_suggest.py` | 26 tests on a small catalog and a few shopper queries |
 | `experiments/suggestions/evaluate_suggestions.py` | the evaluation; the test set is downloaded to `experiments/suggestions/data/` |
 
 ```bash
@@ -330,5 +330,5 @@ The tests check, among others, that every suggestion starts with the typed text,
 are the results of their parse, that a filter already typed is not suggested again, that brands come after three
 letters, that a word not understood stays in the text, that the word model finishes "dress for wint" but not a text
 that names no product, that the corrected text comes first and a word searched often is not a typo, that queries the
-catalog has nothing for are left out, that one query is shown once however written, and that abbreviations lose their
-dots.
+catalog has nothing for are left out, that one query is shown once however written, that abbreviations lose their
+dots, and that after a negation word only details left out follow and a negated detail is read.

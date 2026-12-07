@@ -18,6 +18,7 @@ and stay local.
 | `final.py` | the final evaluation of the frozen ranking: parse, run, judge, latency, terms, report |
 | `shade_judge.py` | the order of colour shades: a blind pairwise judge of two photos, compatibility@10 and the share of pairs with the closer shade higher |
 | `attribute_judge.py` | each part of hybrid on its own: occasion, style or season, detail and negation, judged product by product |
+| `cache.py` | the query embeddings on disk (`data/embeddings.sqlite`), so that reruns make no embedding calls |
 | `concept_scores.ipynb`, `results.ipynb` | review of the concept scores and of the dev results |
 | `test_baselines.py`, `test_metrics.py` | unit tests of the baselines and the metrics |
 
@@ -55,6 +56,9 @@ Each part of hybrid, by a blind judge outside the Gemini family (Claude Haiku 5.
 | top 10 that suits the occasion, style or season, 196 queries | 0.609 | 0.632 | 0.651 |
 | top 10 with the asked detail, 169 queries | 0.509 | 0.509 | 0.549 |
 | top 10 with the excluded detail, 65 negation queries (dev) | 0.488 | 0.123 | 0.045 |
+
+On 100 blind pairs of the shade judge, a person chose the same photo in 28 of the 30 pairs where both chose one; in
+half of the pairs the judge decided, the person saw no difference.
 
 Second stage on the 311 dev queries (nDCG@10, time of the call p50, cost per search): Jev with text and photo on the
 first 30, as the page runs it, 0.870, 472 ms, $0.00086; text only 0.865, 298 ms, $0.00032; the first 10 only 0.843;

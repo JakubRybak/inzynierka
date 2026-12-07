@@ -11,7 +11,7 @@ The ranking orders the products that passed the filters; it never adds or remove
 - **the phrase bank**: 7,316 residual phrases, labelled offline with what they ask for.
 
 The default ranking adds a second stage: Jev 1.14 regrades the first 30 products from their text and main photo.
-This is the state of 2026-11-17.
+This is the state of 2026-12-06.
 
 ## Rankings
 
