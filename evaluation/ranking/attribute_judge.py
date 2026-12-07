@@ -29,10 +29,13 @@ import hashlib
 import json
 from pathlib import Path
 import random
+import sys
 import threading
 
 import numpy as np
 import requests
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "experiments" / "ranking"))
 
 import evaluate as ev
 import final
@@ -66,7 +69,7 @@ PROMPT = ('A shopper searched a fashion store for: "{query}"\n\n{question}\n\nFi
           "the product shows of that part only, then answer {verdicts}.\n\nProduct: {text}")
 OUT = ev.DATA / "attribute_judgments.jsonl"
 NEG_RUNS = ev.DATA / "attribute_negation_runs.jsonl"
-REPORT = ev.DATA / "attribute_report.md"
+REPORT = Path(__file__).resolve().parent / "results" / "attribute_report.md"
 CHECK_PER_MODULE = 40
 lock = threading.Lock()
 

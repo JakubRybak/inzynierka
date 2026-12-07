@@ -26,12 +26,14 @@ import numpy as np
 import requests
 
 import evaluate as ev
-import final
 import jev_reranker
+
+sys.path.insert(0, str(ev.HERE.parents[1] / "evaluation" / "ranking"))
+import final  # noqa: E402
 
 RUNS = ev.DATA / "second_stage_runs.jsonl"
 POOL = ev.DATA / "second_stage_pool.jsonl"
-REPORT = ev.DATA / "second_stage_report.md"
+REPORT = ev.HERE / "results" / "second_stage_report.md"
 VARIANTS = {  # name -> (model, what it sees of a product, products regraded)
     "jev_vision_30": ("jev", "text and photo", 30), "jev_vision_10": ("jev", "text and photo", 10),
     "jev_text_30": ("jev", "text", 30), "jev_text_10": ("jev", "text", 10),

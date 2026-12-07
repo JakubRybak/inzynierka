@@ -36,7 +36,7 @@ import suggest  # noqa: E402
 
 DATA = HERE / "data"
 TEST = DATA / "amazonqac_test.parquet"
-REPORT = DATA / "report.md"
+REPORT = HERE / "results" / "report.md"
 LIMIT = suggest.LIMIT
 
 
@@ -114,6 +114,7 @@ def main():
     misses = rows[(rows["split"] == "dev") & (rows["both rank"] == 0) & rows["answerable"]].head(25)
     lines += ["", "## Dev searches the search bar missed (answerable, first 25)", "",
               "| prefix | search |", "| --- | --- |"] + [f"| {p} | {q} |" for p, q in zip(misses["prefix"], misses["query"])]
+    REPORT.parent.mkdir(exist_ok=True)
     REPORT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
 

@@ -28,7 +28,7 @@ import os
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 import argparse  # noqa: E402
-from collections import Counter, defaultdict  # noqa: E402
+from collections import defaultdict  # noqa: E402
 from concurrent.futures import ThreadPoolExecutor  # noqa: E402
 import csv  # noqa: E402
 import hashlib  # noqa: E402
@@ -41,12 +41,15 @@ import time  # noqa: E402
 
 import numpy as np  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "experiments" / "ranking"))
+
 import evaluate as ev  # noqa: E402
-from evaluate import HERE, benchmark_parser, common, concepts, parser_adapter, server  # noqa: E402
+from evaluate import benchmark_parser, common, concepts, parser_adapter, server  # noqa: E402
 from cache import CachedEmbedder  # noqa: E402
 import jev_reranker  # noqa: E402
 
-DATA = ev.DATA
+HERE = Path(__file__).resolve().parent
+DATA = ev.DATA  # runs and grades stay with those of the dev experiments, out of git
 PARSES = DATA / "final_parses.jsonl"
 RUNS = DATA / "final_runs.jsonl"
 POOL = DATA / "final_pool.jsonl"
@@ -55,7 +58,7 @@ TERMS = DATA / "final_terms.jsonl"
 # what the residual of a query asks for, by the term of hybrid its phrases go to (bank.adjustments)
 TERM_GROUPS = (("concept", "an occasion, style or season"), ("detail", "a detail"), ("colour", "a colour shade"),
                ("negation", "a negation"))
-REPORT = DATA / "final_report.md"
+REPORT = HERE / "results" / "final_report.md"
 EMBEDDINGS = DATA / "embeddings.sqlite"
 CATALOGUE = HERE / "catalogue_queries" / "queries.csv"
 BASELINES = ("random", "combined")

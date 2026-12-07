@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[2] / "experiments" / "ranking")]
 import evaluate as ev  # noqa: E402
 import final  # noqa: E402
 import jev_reranker  # noqa: E402

@@ -34,11 +34,14 @@ from itertools import combinations
 import json
 from pathlib import Path
 import random
+import sys
 import threading
 
 import numpy as np
 import requests
 from scipy.stats import binomtest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "experiments" / "ranking"))
 
 import evaluate as ev
 import jev_reranker
@@ -61,7 +64,7 @@ SCHEMA = {"type": "object", "properties": {"colour_a": {"type": "string"}, "colo
           "required": ["colour_a", "colour_b", "closer"], "additionalProperties": False}
 OUTPUT_TOKENS = 40  # the two colour names and the verdict (36 on the dev pilot)
 OUT = ev.DATA / "shade_judgments.jsonl"
-REPORT = ev.DATA / "shade_report.md"
+REPORT = Path(__file__).resolve().parent / "results" / "shade_report.md"
 CHECK_PAGE, CHECK_PAIRS = ev.DATA / "shade_check.html", ev.DATA / "shade_check_pairs.json"
 CHECK_GRADES = "shade_check_grades.json"
 CHECK_DECIDED, CHECK_TIED, CHECK_PER_QUERY = 60, 40, 4  # pairs the judge decided, pairs it left tied, cap a query
