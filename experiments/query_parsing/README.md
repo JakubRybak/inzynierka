@@ -168,6 +168,22 @@ Narzędzie pomocnicze do inspekcji i eksportu próbek zapytań testowych:
 - `--seed`: Ziarno losowości (domyślnie `42`).
 - `--category`: Ograniczenie do wybranej kategorii.
 
+- `--exclude`: Plik lub katalog zapytań do wykluczenia; opcję można powtarzać. Obsługuje CSV, JSON, JSONL, wyniki benchmarku z polem `queries`, katalogi CSV oraz TXT z jednym `query_id` na wiersz.
+
+Przykład losowania 100 zapytań bez powtórzeń z wcześniejszego benchmarku:
+
+```bash
+.venv/bin/python -m experiments.query_parsing.benchmark.dataset \
+  --size 100 --seed 42 \
+  --exclude experiments/query_parsing/benchmark/results/benchmark_50_seed42.json \
+  > sample_100.csv
+```
+
+Eksport zawiera `query_id`: SHA-256 tekstu po normalizacji Unicode NFC, ujednoliceniu wielkości liter i białych znaków. Gdy plik wykluczeń zawiera tekst `query`, identyfikator jest obliczany z niego; wystarczy też samo pole `query_id` albo lista identyfikatorów w JSON/TXT. Wykluczenia stosowane są przed losowaniem i rozdziałem miejsc między kategorie. W tym trybie usuwane są również duplikaty z puli kandydatów. Liczby wykluczonych i pozostałych zapytań trafiają na stderr, a stdout zawiera wyłącznie CSV. Za mała pula po wykluczeniach powoduje błąd.
+
+API `load_dataset_rows(..., exclude=[Path(...)])` obsługuje te same wykluczenia. Runner benchmarku może odczytać wyeksportowany plik CSV jako własny dataset. Wykluczanie nie wykrywa parafraz i nie gwarantuje niezależności od przykładów wcześniej użytych do dopracowywania parsera. Losowanie nadal korzysta z istniejącej puli; nie generuje nowych treści.
+
+
 ---
 
 ### 4. Uruchamianie testów jednostkowych
