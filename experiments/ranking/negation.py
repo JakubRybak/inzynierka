@@ -56,7 +56,7 @@ express the negation, e.g. "without pockets") and "detail" (the detail name from
 
 
 def detail_stats(products):
-    det = pd.read_parquet(common.SEARCH_UI / "ranking_data/product_details.parquet", columns=["product_id", "name"])
+    det = pd.read_parquet(common.RANKING_DATA / "product_details.parquet", columns=["product_id", "name"])
     det["product_id"] = det["product_id"].astype(str)
     cat = {p["product_id"]: p["category"] for p in products}
     det["category"] = det["product_id"].map(cat)

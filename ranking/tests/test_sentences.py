@@ -5,7 +5,8 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parents[1] / "core")]
+sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parents[2] / "search_ui"),
+                str(Path(__file__).resolve().parents[2] / "search_ui" / "core")]
 import common  # noqa: E402
 import parser_adapter as pa  # noqa: E402
 import sentences  # noqa: E402

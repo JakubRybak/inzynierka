@@ -28,7 +28,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 SEARCH_UI = HERE.parents[1] / "search_ui"
-sys.path[:0] = [str(SEARCH_UI), str(SEARCH_UI / "core")]
+sys.path[:0] = [str(SEARCH_UI), str(SEARCH_UI / "core"), str(SEARCH_UI.parent / "ranking")]
 import baselines  # noqa: E402
 import bank  # noqa: E402
 import colours  # noqa: E402

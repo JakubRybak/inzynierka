@@ -16,8 +16,8 @@ import pandas as pd
 
 import common
 
-PRODUCTS = common.SEARCH_UI / "ranking_data/product_colors.parquet"
-NAMES = common.SEARCH_UI / "ranking_data/color_names.parquet"
+PRODUCTS = common.RANKING_DATA / "product_colors.parquet"
+NAMES = common.RANKING_DATA / "color_names.parquet"
 VECTORS = "color_embeddings.npz"
 MATCH = 0.80  # chosen on the phrase bank: 83% of its shade phrases and 1.8% of the other phrases reach it
 SIGMA = 20.0  # CIELAB distance at which a colour still counts as about 60% the same

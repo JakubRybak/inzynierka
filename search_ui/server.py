@@ -31,6 +31,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent / "core"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ranking"))
 import common  # noqa: E402
 import concepts  # noqa: E402
 import conditions  # noqa: E402
@@ -49,7 +50,7 @@ RERANK_BASES = dict(hybrid_jev_vision="hybrid", sentences_jev_vision="sentences"
 HYBRID = dict(concept=0.5, negation=1.0, colour=1.0, detail=0.25)
 COLOUR_IMAGE_WEIGHT = 2.0
 # the weights of the sentence ranking, fitted on the judge's grades of the dev queries
-SENTENCE_WEIGHTS = common.SEARCH_UI / "ranking_data/sentence_weights.json"
+SENTENCE_WEIGHTS = common.RANKING_DATA / "sentence_weights.json"
 SENTENCE_PARTS = ("description", "sentences", "image", "features", "concept", "phrase")
 POSITIVE = {"in", "contains_any", "contains_all", "equals_set", "equals_any_set"}
 

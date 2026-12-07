@@ -29,7 +29,7 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path[:0] = [str(REPO / "search_ui"), str(REPO / "search_ui/core"), str(REPO / "search_ui/offline"),
-                str(REPO / "experiments/ranking")]
+                str(REPO / "ranking"), str(REPO / "experiments/ranking"), str(REPO / "evaluation/ranking")]
 import amazonqac  # noqa: E402
 import shopper_queries  # noqa: E402
 import suggest  # noqa: E402

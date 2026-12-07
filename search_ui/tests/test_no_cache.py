@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image
 
 HERE = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(HERE), str(HERE / "core")]
+sys.path[:0] = [str(HERE), str(HERE / "core"), str(HERE.parent / "ranking")]
 import parser_adapter as pa  # noqa: E402
 import server  # noqa: E402
 from test_conditions import P  # noqa: E402

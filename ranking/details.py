@@ -12,7 +12,7 @@ import pandas as pd
 
 import common
 
-PRODUCTS = common.SEARCH_UI / "ranking_data/product_details.parquet"
+PRODUCTS = common.RANKING_DATA / "product_details.parquet"
 VECTORS = "detail_embeddings.npz"
 MATCH = 0.80  # chosen on the phrase bank: 58% of its detail phrases and 5% of its "other" phrases reach it
 NEIGHBOUR = 0.82  # names of one detail: "graphic print" reaches about 100 subject graphic prints, "pocket" 9 kinds

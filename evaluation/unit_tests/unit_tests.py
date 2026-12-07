@@ -24,8 +24,8 @@ from coverage.parser import PythonParser
 REPO = Path(__file__).resolve().parents[2]
 OUT = Path(__file__).with_suffix(".md")
 SUITES = [  # (name, what it tests, path of its tests)
-    ("search UI", "query parsing adapter, filters, phrase bank, concepts, colours, details, sentences, Jev reranker, "
-     "suggestions, index loading", "search_ui/tests"),
+    ("search UI", "query parsing adapter, filters, suggestions, index loading, the page without caching", "search_ui/tests"),
+    ("ranking", "phrase bank, concepts, colours, details, sentences, Jev reranker", "ranking/tests"),
     ("ranking experiments", "the baseline rankings", "experiments/ranking"),
     ("ranking evaluation", "the metrics of the final evaluation and which runs are repeated", "evaluation/ranking"),
     ("feature extraction", "prompts, schemas, keywords, the Gemini client and the batch pipeline",
@@ -34,10 +34,11 @@ SUITES = [  # (name, what it tests, path of its tests)
      "evaluation/feature_extraction/tests"),
     ("query parsing", "the query schema and the two-step parser", "experiments/query_parsing/tests"),
 ]
-SOURCES = ["search_ui", "experiments", "evaluation", "feature_extraction", "query_parsing"]
+SOURCES = ["search_ui", "ranking", "experiments", "evaluation", "feature_extraction", "query_parsing"]
 PARTS = [  # (part of the code, path prefix), the first matching prefix wins
     ("search UI: core modules", "search_ui/core/"), ("search UI: offline data scripts", "search_ui/offline/"),
-    ("search UI: server and index", "search_ui/"), ("ranking experiments", "experiments/ranking/"),
+    ("search UI: server and index", "search_ui/"), ("ranking: offline data scripts", "ranking/offline/"),
+    ("ranking", "ranking/"), ("ranking experiments", "experiments/ranking/"),
     ("ranking evaluation", "evaluation/ranking/"), ("suggestion evaluation", "evaluation/suggestions/"),
     ("query parsing experiments", "experiments/query_parsing/"), ("query parsing evaluation", "evaluation/query_parsing/"),
     ("feature extraction experiments", "experiments/feature_extraction/"),

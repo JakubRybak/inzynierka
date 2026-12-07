@@ -12,8 +12,8 @@ import pandas as pd
 
 import common
 
-FILE = common.SEARCH_UI / "ranking_data/shopper_queries.parquet"
-WORDS = common.SEARCH_UI / "ranking_data/shopper_words.parquet"
+FILE = common.SEARCH_UI / "suggestion_data/shopper_queries.parquet"
+WORDS = common.SEARCH_UI / "suggestion_data/shopper_words.parquet"
 
 
 def stem(word):

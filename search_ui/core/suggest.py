@@ -44,7 +44,7 @@ import common
 import conditions
 import shopper_queries
 
-ESCI = common.SEARCH_UI / "ranking_data/esci_clothing_queries.csv"
+ESCI = common.RANKING_DATA / "esci_clothing_queries.csv"
 LIMIT = 8
 REAL_FIRST = 5  # shopper queries shown before the others
 GENERATED_FIRST = 2  # texts finished by the word model shown next

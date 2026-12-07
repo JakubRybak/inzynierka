@@ -33,7 +33,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 import common
 from concepts import PREFIX
 
-BANK = common.SEARCH_UI / "ranking_data/phrase_bank.jsonl"
+BANK = common.RANKING_DATA / "phrase_bank.jsonl"
 VECTORS = "bank_embeddings.npz"
 NEAREST = 0.86  # chosen in the bank: from 0.86 up, the nearest other phrase shares a concept and a kind in 80% of cases
 CONCEPT_MATCH = 0.80

@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pandas as pd
 
-sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parents[1] / "core")]
+sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parents[1] / "core"),
+                str(Path(__file__).resolve().parents[2] / "ranking")]
 import common  # noqa: E402
 import numpy as np
 from server import load_feature_embeddings
@@ -68,11 +69,11 @@ class LoadFeatures(unittest.TestCase):
         pd.DataFrame([dict(product_id="101", category="Dresses", features="{}", images="[]")]).to_parquet(
             self.d / common.INDEX)
         (self.d / common.META).write_text(json.dumps(dict(dataset="data/processed/fashiongen", embeddings="/elsewhere",
-                                                          concepts=dict(yaml="search_ui/ranking_data/concepts.yaml"))))
+                                                          concepts=dict(yaml="ranking/data/concepts.yaml"))))
         _, meta = common.load_index(self.d)
         self.assertEqual(meta["dataset"], str(common.DATASET))
         self.assertEqual(meta["embeddings"], "/elsewhere")
-        self.assertEqual(meta["concepts"]["yaml"], str(common.SEARCH_UI / "ranking_data/concepts.yaml"))
+        self.assertEqual(meta["concepts"]["yaml"], str(common.RANKING_DATA / "concepts.yaml"))
 
     def test_exclusions_accept_numeric_product_ids(self):
         products = pd.DataFrame({"product_id": [342903, 101]})

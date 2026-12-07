@@ -32,7 +32,7 @@ from urllib.parse import quote
 
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "core"))
+sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parents[2] / "search_ui" / "core")]
 import common  # noqa: E402
 import vertex  # noqa: E402
 
@@ -40,8 +40,8 @@ HERE = Path(__file__).resolve().parent
 SYSTEM = HERE / "prompts/color_system.txt"
 DATA = common.DATA / "product_colors"
 MAIN_LOG = "colors"
-OUTPUT = common.SEARCH_UI / "ranking_data/product_colors.parquet"
-NAMES = common.SEARCH_UI / "ranking_data/color_names.parquet"
+OUTPUT = common.RANKING_DATA / "product_colors.parquet"
+NAMES = common.RANKING_DATA / "color_names.parquet"
 NAMES_LOG = DATA / "names.jsonl"
 NAME_CHECK = """For each name below, which describes the colour of a clothing product, say whether it is a colour name: a hue
 or a shade, possibly with a lightness or tone ("light blue", "dusty rose", "light wash blue", "burgundy", "metallic

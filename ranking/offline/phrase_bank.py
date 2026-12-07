@@ -24,7 +24,7 @@ import sys
 import pandas as pd
 import yaml
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "core"))
+sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parents[2] / "search_ui" / "core")]
 import bank  # noqa: E402
 import benchmark_parser  # noqa: E402
 import colours as colour_names  # noqa: E402

@@ -19,7 +19,7 @@ import threading
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "core"))
+sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parents[2] / "search_ui" / "core")]
 import common  # noqa: E402
 import vertex  # noqa: E402
 

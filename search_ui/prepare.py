@@ -25,7 +25,7 @@ from pathlib import Path
 
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parent / "core"))
+sys.path[:0] = [str(Path(__file__).resolve().parent / "core"), str(Path(__file__).resolve().parents[1] / "ranking")]
 import bank  # noqa: E402
 import colours  # noqa: E402
 import common  # noqa: E402

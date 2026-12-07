@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parents[1] / "search_ui" / "tests")]
+sys.path[:0] = [str(HERE), str(HERE.parents[1] / "ranking" / "tests")]
 import baselines  # noqa: E402
 import concepts  # noqa: E402
 import parser_adapter as pa  # noqa: E402

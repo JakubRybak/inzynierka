@@ -12,7 +12,8 @@ import sys
 
 import yaml
 
-sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parents[1] / "core")]
+sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parents[1] / "core"),
+                str(Path(__file__).resolve().parents[2] / "ranking")]
 import common  # noqa: E402
 import conditions  # noqa: E402
 import parser_adapter  # noqa: E402

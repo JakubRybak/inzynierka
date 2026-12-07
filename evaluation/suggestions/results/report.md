@@ -26,8 +26,8 @@
 
 | way | p50 ms | p99 ms |
 | --- | ---: | ---: |
-| catalog | 1.0 | 6.9 |
-| shopper queries | 0.1 | 1.0 |
+| catalog | 1.1 | 7.5 |
+| shopper queries | 0.1 | 1.1 |
 | both | 1.2 | 7.3 |
 
 ## Dev searches the search bar missed (answerable, first 25)

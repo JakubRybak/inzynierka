@@ -22,7 +22,7 @@ import sys
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[1] / "search_ui" / "core"))
+sys.path[:0] = [str(HERE.parents[1] / "search_ui" / "core"), str(HERE.parents[1] / "ranking")]
 import common  # noqa: E402
 
 OUT = HERE / "catalogue_queries"

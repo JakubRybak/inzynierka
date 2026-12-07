@@ -27,7 +27,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "core"))
+sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "core"), str(Path(__file__).resolve().parents[2] / "ranking")]
 import bank  # noqa: E402
 import common  # noqa: E402
 import shopper_queries  # noqa: E402
@@ -35,8 +35,8 @@ import suggest  # noqa: E402
 
 REPO_ID = "datasets/amazon/AmazonQAC"
 FOLDER = common.DATA / "amazonqac"
-OUT = common.SEARCH_UI / "ranking_data/shopper_queries.parquet"
-WORDS = common.SEARCH_UI / "ranking_data/shopper_words.parquet"
+OUT = common.SEARCH_UI / "suggestion_data/shopper_queries.parquet"
+WORDS = common.SEARCH_UI / "suggestion_data/shopper_words.parquet"
 WORD_MIN = 10  # searches with a word for it to be listed in WORDS
 COLUMNS = ["final_search_term", "popularity"]
 SIZES = re.compile(r"\b(size\s+\w+|sizes?|\d*x+l|xxs|xs|\d+x|\d+t|(extra|ex)[\s-]+(small|large)|small|medium|large)\b"
@@ -106,7 +106,7 @@ def known_words():
     out.update(w for ws in suggest.CATEGORY_WORDS.values() for x in ws for w in suggest.words(x))
     for values in (suggest.DISPLAY.values(), [a for v in suggest.ALIASES.values() for a in v]):
         out.update(w for x in values for w in suggest.words(x))
-    for f in pd.read_parquet(common.SEARCH_UI / "ranking_data/product_details.parquet")["name"].unique():
+    for f in pd.read_parquet(common.RANKING_DATA / "product_details.parquet")["name"].unique():
         out.update(suggest.words(f))
     for c in pd.read_parquet(common.DATA / "concepts.parquet")["name"]:
         out.update(suggest.words(c))

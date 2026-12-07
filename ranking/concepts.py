@@ -15,7 +15,7 @@ import yaml
 
 import common
 
-RANKING = common.SEARCH_UI / "ranking_data"
+RANKING = common.RANKING_DATA
 CONCEPTS_YAML = RANKING / "concepts.yaml"
 SCORES = RANKING / "concept_scores.parquet"
 FILE = "concepts.parquet"

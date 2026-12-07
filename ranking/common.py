@@ -9,8 +9,9 @@ import httpx
 import numpy as np
 import pandas as pd
 
-SEARCH_UI = Path(__file__).resolve().parents[1]
-REPO = SEARCH_UI.parent
+REPO = Path(__file__).resolve().parents[1]
+SEARCH_UI = REPO / "search_ui"
+RANKING_DATA = REPO / "ranking" / "data"
 DATA = SEARCH_UI / "data"
 DATASET = REPO / "data/processed/fashiongen"
 PILOT = DATASET / "pilot_9922"
@@ -21,7 +22,7 @@ ENHANCED_IMAGE_VECTORS = "image_embeddings_enhanced.npz"
 ENHANCED_IMAGE_EMBEDDINGS = EMBEDDINGS / "image_enhanced.parquet"
 META = "meta.json"
 JSON_COLUMNS = ["features", "feature_metadata", "exclusion_reasons"]
-EXCLUDED_PRODUCTS = SEARCH_UI / "ranking_data" / "excluded_products.csv"
+EXCLUDED_PRODUCTS = RANKING_DATA / "excluded_products.csv"
 
 
 def repo_relative(path):

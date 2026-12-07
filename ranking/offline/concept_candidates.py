@@ -28,7 +28,7 @@ import sys
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "core"))
+sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parents[2] / "search_ui" / "core")]
 import benchmark_parser  # noqa: E402
 import common  # noqa: E402
 import concepts  # noqa: E402
@@ -36,7 +36,7 @@ import facets  # noqa: E402
 from parser_adapter import normalize_text  # noqa: E402
 import vertex  # noqa: E402
 
-ESCI = common.SEARCH_UI / "ranking_data/esci_clothing_queries.csv"
+ESCI = common.RANKING_DATA / "esci_clothing_queries.csv"
 ESCI_FULL = common.REPO / "data/raw/amazon_esci/shopping_queries_dataset_examples.parquet"
 sys.path.insert(0, str(common.REPO / "dataset_preparation/amazon_esci"))
 from export_query_candidates import KEYWORDS  # noqa: E402

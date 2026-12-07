@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 
 SEARCH_UI = Path(__file__).resolve().parents[2] / "search_ui"
-sys.path[:0] = [str(SEARCH_UI), str(SEARCH_UI / "core")]
+sys.path[:0] = [str(SEARCH_UI), str(SEARCH_UI / "core"), str(SEARCH_UI.parent / "ranking")]
 import bank  # noqa: E402
 import common  # noqa: E402
 import concepts  # noqa: E402

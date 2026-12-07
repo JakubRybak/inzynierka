@@ -25,7 +25,7 @@ import sys
 
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "core"))
+sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parents[2] / "search_ui" / "core")]
 import batch  # noqa: E402
 import common  # noqa: E402
 import vertex  # noqa: E402
@@ -35,7 +35,7 @@ from score_concepts import images as original_images  # noqa: E402
 SYSTEM = Path(__file__).resolve().parent / "prompts/detail_system.txt"
 DATA = common.DATA / "product_details"
 MAIN_LOG = "details"
-OUTPUT = common.SEARCH_UI / "ranking_data/product_details.parquet"
+OUTPUT = common.RANKING_DATA / "product_details.parquet"
 EXTENTS = ["all-over", "part", "small"]
 EVIDENCE = ["description", "photo", "both"]
 THINKING = "MINIMAL"
