@@ -5,7 +5,7 @@ in 22 categories. A query goes through the query parser of `query_parsing/`. The
 extracted features, and the products left are ranked. The page shows what the parser understood, lets you change the
 filters by hand, switches between rankings and shows how long each stage took.
 
-How the results are ordered, and where the ranking data comes from: [README_ranking.md](README_ranking.md).
+How the results are ordered, and where the ranking data comes from: [ranking/README.md](../ranking/README.md).
 
 The Ranking menu offers three rankings: `hybrid_jev_vision` (the default), `hybrid` and `sentences_jev_vision`; the
 two that are not the default are marked with "?". The Jev rankings need `OPENROUTER_API_KEY`.
@@ -70,10 +70,10 @@ of the products for the `sentences` ranking: about 31,000 calls and $0.06 for th
    - a value that no product has, such as a brand outside the catalog, matches nothing and shows a warning;
    - when no product meets every condition, the result is empty.
 
-3. **Ranking** (`server.py`, `core/`). The chosen ranking orders all the candidates; it never adds or removes
+3. **Ranking** (`ranking/`, called by `server.py`). The chosen ranking orders all the candidates; it never adds or removes
    products. `hybrid` compares the query embedding with the description, image and features of each product and
    corrects it with the residual phrases. The default, `hybrid_jev_vision`, then lets Jev 1.14 regrade the first 30
-   from their text and main photo (about 0.7 s and $0.001 more per search). See [README_ranking.md](README_ranking.md).
+   from their text and main photo (about 0.7 s and $0.001 more per search). See [ranking/README.md](../ranking/README.md).
 
 ## Using the page
 
@@ -82,7 +82,7 @@ available; other views use their original PNGs. For enhanced photos with a match
 `pilot_9922/image_masks/<product_id>/<image_stem>.png` mask, the server applies the
 `#F4F3F7` background tint on demand and sends a WebP without writing a new file.
 The rankings use the embeddings of the 1024 px front photos
-(`--original-images` for the original ones; see [README_ranking.md](README_ranking.md)).
+(`--original-images` for the original ones; see [ranking/README.md](../ranking/README.md)).
 
 - **Clean, Parsed and Dev**, the switch in the top left corner. Clean shows the results as a shopper sees them: a
   search bar that stays at the top, then the photo and name of every result, five in a row; clicking a product shows
@@ -92,7 +92,7 @@ The rankings use the embeddings of the 1024 px front photos
 - **Suggestions**, under the search bar of Clean and Parsed while a query is typed, in English, with no API call
   (`core/suggest.py`). Every suggestion starts with what was typed and finishes it:
   - first, real shopper queries: the most searched clothing queries of Amazon US (AmazonQAC,
-    `ranking_data/shopper_queries.parquet`) that start with it ("wedding gu" → "wedding guest dresses for women"),
+    `suggestion_data/shopper_queries.parquet`) that start with it ("wedding gu" → "wedding guest dresses for women"),
     without those the catalog has nothing for ("cargo pants women": every cargo pant of the catalog is for men);
   - then, where few shopper queries start with it, texts finished by a word model of those queries, which knows
     which words follow which ("jeans for wint" → "jeans for winter", "polo for go" → "polo for golf");
@@ -112,13 +112,13 @@ The rankings use the embeddings of the 1024 px front photos
   eight suggestions for about 32% of the clothing prefixes (15% with the catalog alone). How it all works, step by
   step, and its evaluation: [README_suggestions.md](README_suggestions.md).
 - **Search bar, ranking and examples.** Type a query, in English or Polish, or pick a category and one of its example
-  queries from the list. The ranking list names the three rankings (see [README_ranking.md](README_ranking.md)). With
+  queries from the list. The ranking list names the three rankings (see [ranking/README.md](../ranking/README.md)). With
   `--parser benchmark_parser:parse`, the examples are dev queries of the benchmark that find products.
 - **Query reading**, under the examples: the category, the filters (included values green, excluded red), every
   residual phrase with how the phrase bank read it and what the ranking uses of it, the whole query without its
   negated phrases when it has some.
 - **Score**: in `hybrid` and `sentences`, the formula and how much each part of the score moves the ranking (see
-  [README_ranking.md](README_ranking.md)).
+  [ranking/README.md](../ranking/README.md)).
 - **Time**: the stages on one time axis: parsing with its two steps, the query embedding, which runs while the
   parser parses, filtering, ranking, Jev and the total, then the cost of the search: the parser's first step and Jev
   as billed by OpenRouter, its second step from its tokens and list price.
@@ -139,14 +139,14 @@ The rankings use the embeddings of the 1024 px front photos
 
 | Path | Contents |
 | --- | --- |
-| `server.py` | HTTP server and search pipeline: parse, filter, rank |
+| `server.py` | HTTP server and search pipeline: parse, filter, rank with `ranking/` |
 | `prepare.py` | builds the index in `data/` from the features, metadata, images, concept scores, phrase bank, colour names, detail names and product sentences |
 | `llm_parser.py` | `--parser llm`: the QueryParser of `query_parsing/` |
 | `core/` | the modules of the pipeline (below) |
 | `static/` | the page (`index.html`, read on every request, so edits show after a reload) and its example queries (`example_queries.yaml`) |
-| `offline/`, `ranking_data/` | the scripts and data of the ranking ([README_ranking.md](README_ranking.md)) |
+| `offline/`, `suggestion_data/` | the shopper queries of the suggestions, built by `offline/amazonqac.py` ([README_suggestions.md](README_suggestions.md)) |
 | `tests/` | unit tests, which make no API calls, and `check_examples.py`, a check of the example queries against the index |
-| `data/` | the index built by `prepare.py`, in git, and the call logs of the offline scripts, git-ignored |
+| `data/` | the index built by `prepare.py` and the Jev photos, in git, and the call logs of the offline scripts of `ranking/`, git-ignored |
 
 | `core/` module | Role |
 | --- | --- |
@@ -154,17 +154,8 @@ The rankings use the embeddings of the 1024 px front photos
 | `benchmark_parser.py` | the reviewed benchmark parses of dev queries |
 | `conditions.py` | condition tree: validation, matching, matched features |
 | `facets.py` | filter panel values per category, from `feature_extraction/schema/` |
-| `concepts.py` | concept scores in the index and the concept names |
-| `bank.py` | the phrase bank and the terms of `hybrid` and `sentences` |
-| `sentences.py` | the names and description sentences of the products, for the `sentences` ranking |
-| `jev_reranker.py` | the Jev 1.14 second stage of the `*_jev` rankings |
 | `suggest.py` | the suggestions of the search bar: shopper queries, then suggestions from the index, the phrase bank, the concepts and the details |
 | `shopper_queries.py` | the shopper queries of the suggestions, their completion by prefix and the word model that finishes other texts |
-| `colours.py` | product colours and the colour dictionary, for shade phrases |
-| `details.py` | product details and the detail dictionary, for detail phrases |
-| `feature_text.py` | a product's features as a short text for its embedding |
-| `common.py` | paths, loaders, query embedder |
-| `vertex.py` | Gemini calls on Vertex AI with retries, a budget and cost accounting (offline scripts) |
 
 ## Options
 

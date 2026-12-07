@@ -135,7 +135,7 @@ def pilot(products, n, seed=0):
 
 def review(log, products, path):
     """An HTML page with the photos, the description and the details of every logged product, and in grey the details
-    of ranking_data/product_details.parquet for comparison."""
+    of data/product_details.parquet for comparison."""
     by_id = {p["product_id"]: p for p in products}
     before = pd.read_parquet(OUTPUT).groupby("product_id") if OUTPUT.exists() else None
     cards = []

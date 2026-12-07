@@ -13,7 +13,7 @@ a millisecond. Every suggestion starts with exactly what was typed and finishes 
 
 A typo is corrected first, and a chosen suggestion is searched with its parse, without the parser. This is the state
 of 2026-12-07. The code is `core/suggest.py` and `core/shopper_queries.py`, the data is built by
-`offline/amazonqac.py`, the evaluation is `experiments/suggestions/evaluate_suggestions.py`.
+`offline/amazonqac.py`, the evaluation is `evaluation/suggestions/evaluate_suggestions.py`.
 
 ```mermaid
 flowchart LR
@@ -45,7 +45,7 @@ was searched at least 4 times in at least 4 sessions, and personal data was remo
 searches (1–14 October 2023), each with the prefix typed when the suggestions were shown and the search the shopper
 ended with. It is shared on Hugging Face (`amazon/AmazonQAC`) under the Community Data License Agreement – Permissive
 2.0, which allows using, changing and sharing the data with the licence text attached
-(`ranking_data/shopper_queries.LICENSE.txt`). It was chosen over the alternatives because it is the only public set
+(`suggestion_data/shopper_queries.LICENSE.txt`). It was chosen over the alternatives because it is the only public set
 with real queries, how often each was searched and the typed prefixes: Amazon ESCI has about 5.7 thousand clothing
 queries and no counts, ORCAS has no counts and allows only non-commercial research, the AOL log was withdrawn after
 its users were identified.
@@ -72,12 +72,12 @@ of the phrase bank, of the feature values, category words and their aliases, of 
 names. Singular and plural forms of one query ("dress for women", "dresses for women") are then merged under the
 most searched one and their popularity summed (`shopper_queries.merge_key`): 1,138,826 queries become 920,209. Only
 those searched at least 10 times are kept (`MIN_POPULARITY`): **116,856 queries** in
-`ranking_data/shopper_queries.parquet` (1.4 MB). The most searched are "dresses" (66,663), "homecoming dresses",
+`suggestion_data/shopper_queries.parquet` (1.4 MB). The most searched are "dresses" (66,663), "homecoming dresses",
 "fall dresses", "white dress" and "wedding guest dresses for women". Ties are broken by the text, so a rebuild gives
 the same file.
 
 **Word counts.** The same build counts, over every extracted term before any rule, how many searches have each word:
-82,367 words, of which the 33,664 found in at least 10 searches are kept in `ranking_data/shopper_words.parquet`
+82,367 words, of which the 33,664 found in at least 10 searches are kept in `suggestion_data/shopper_words.parquet`
 (344 KB). They tell a typo from a word the catalog lacks (see Typos).
 
 Two caveats. The popularity is a one-month sample of 2023, a relative measure rather than today's demand. Amazon is a
@@ -175,7 +175,7 @@ Every catalog suggestion is checked against the products of its category:
 | --- | --- |
 | a feature value | the filters of the search (`conditions.py`) keep at least one product, `GENERAL_MIN` = 3 after a space, and not all of them (a filter that changes nothing is not suggested) |
 | an occasion, style or season | at least `CONCEPT_MIN` = 10 of the candidates score `CONCEPT_SCORE` = 7 or more on its concept |
-| a detail | at least `DETAIL_MIN` = 3 of the candidates have it (`ranking_data/product_details.parquet`) |
+| a detail | at least `DETAIL_MIN` = 3 of the candidates have it (`ranking/data/product_details.parquet`) |
 | a detail after a negation word | some candidates have it and some do not; before it is typed, 10% to 80% of them have it and at least 3 |
 | a category after typed details or concepts | enough of its products have them ("lace dr" is finished as "lace dress" only if enough dresses have lace) |
 
@@ -264,7 +264,7 @@ Test (495 prefixes), success / MRR / any:
 | the prefix is not the start of the search (typos, a change of mind) | 133 | 2.3% / 0.023 / 47% | 0.0% / 0.000 / 36% | 8.3% / 0.060 / 73% |
 
 Dev: 29.3% / 0.205 / 84% for the search bar. A suggestion takes a median of 1.2 ms and 7.3 ms at the 99th
-percentile, on one core of a laptop. The full tables are written to `experiments/suggestions/data/report.md`.
+percentile, on one core of a laptop. The full tables are in `evaluation/suggestions/results/report.md`.
 
 For scale: in the AmazonQAC paper a prefix tree over all Amazon searches reaches 25.3% success among 10 suggestions,
 a large language model prompted with examples 21.2–24.0%, and Mistral-7B fine-tuned on hundreds of millions of
@@ -312,18 +312,18 @@ chosen on dev; test was computed once for each version.
 | `core/suggest.py` | `Suggester`: reading the text, the three sources, putting them together, typos, `same_query` |
 | `core/shopper_queries.py` | `QueryIndex` (completion by prefix), `WordModel` (the n-gram model), `merge_key`, `stem`, `load_words` |
 | `offline/amazonqac.py` | `extract` from Hugging Face, `build` of the two data files, `clean` |
-| `ranking_data/shopper_queries.parquet` | the 116,856 shopper queries with their popularity |
-| `ranking_data/shopper_words.parquet` | the 33,664 words with how many searches have them |
-| `ranking_data/shopper_queries.LICENSE.txt` | AmazonQAC attribution, changes and the CDLA-Permissive-2.0 text |
+| `suggestion_data/shopper_queries.parquet` | the 116,856 shopper queries with their popularity |
+| `suggestion_data/shopper_words.parquet` | the 33,664 words with how many searches have them |
+| `suggestion_data/shopper_queries.LICENSE.txt` | AmazonQAC attribution, changes and the CDLA-Permissive-2.0 text |
 | `server.py`, `static/index.html` | `/api/suggest` and the list under the search bar |
 | `tests/test_suggest.py` | 26 tests on a small catalog and a few shopper queries |
-| `experiments/suggestions/evaluate_suggestions.py` | the evaluation; the test set is downloaded to `experiments/suggestions/data/` |
+| `evaluation/suggestions/evaluate_suggestions.py` | the evaluation; the test set is downloaded to `evaluation/suggestions/data/` |
 
 ```bash
 python search_ui/offline/amazonqac.py extract --files 20   # once: two columns of 59 GB over HTTP -> data/amazonqac/
 python search_ui/offline/amazonqac.py build                # both parquet files, about 10 minutes
 python -m pytest search_ui/tests/test_suggest.py           # no data needed
-python experiments/suggestions/evaluate_suggestions.py     # dev and test, a few minutes
+python evaluation/suggestions/evaluate_suggestions.py      # dev and test, a few minutes
 ```
 
 The tests check, among others, that every suggestion starts with the typed text, that the counts of the suggestions

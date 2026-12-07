@@ -11,7 +11,22 @@ The ranking orders the products that passed the filters; it never adds or remove
 - **the phrase bank**: 7,316 residual phrases, labelled offline with what they ask for.
 
 The default ranking adds a second stage: Jev 1.14 regrades the first 30 products from their text and main photo.
-This is the state of 2026-12-06.
+The search page (`search_ui/`) calls the ranking after the filters. This is the state of 2026-12-07.
+
+| Module | Role |
+| --- | --- |
+| `hybrid.py` | the scores of `hybrid` and `sentences`: the similarity of the whole query plus the terms of its phrases |
+| `bank.py` | the phrase bank: what each residual phrase asks for, and the terms of `hybrid` and `sentences` |
+| `concepts.py` | concept scores in the index and the concept names |
+| `colours.py` | product colours and the colour dictionary, for shade phrases |
+| `details.py` | product details and the detail dictionary, for detail phrases |
+| `sentences.py` | the names and description sentences of the products, for `sentences` |
+| `jev_reranker.py` | the Jev 1.14 second stage |
+| `feature_text.py` | a product's features as a short text for its embedding |
+| `common.py` | paths, the index and feature loaders, the query embedder |
+| `vertex.py` | Gemini calls on Vertex AI with retries, a budget and cost accounting (offline scripts) |
+| `offline/` | the scripts that made `data/` with Gemini (below) |
+| `tests/` | unit tests, which make no API calls |
 
 ## Rankings
 
@@ -36,7 +51,7 @@ with a warning.
 
 ## Concepts
 
-`ranking_data/concepts.yaml` lists the concepts, each with a description:
+`data/concepts.yaml` lists the concepts, each with a description:
 - 12 occasions (wedding guest, office, funeral, christmas, …);
 - 16 styles (elegant, boho, goth and punk, …);
 - 9 season and comfort needs (winter, rainy weather, cozy, …).
@@ -51,7 +66,7 @@ A residual phrase gets its concepts from the phrase bank (see Phrase bank).
 
 Gemini gave every product its colours from the product name and the main photo: one to three colours, each with a
 name ("dusty pink", "burgundy", "light wash blue"), a basic family, a hex value and a share of the product
-(`ranking_data/product_colors.parquet`). Their names form the colour dictionary (`ranking_data/color_names.parquet`):
+(`data/product_colors.parquet`). Their names form the colour dictionary (`data/color_names.parquet`):
 220 colour names, each with the typical hex of the products that got it.
 
 A shade phrase gets a target colour:
@@ -74,7 +89,7 @@ beats a black one with a burgundy belt.
 
 Gemini listed the details of every product from its name, description and two photos (the 1024 px front photo and
 the original back photo), up to eight, each with an extent: all-over (a lace dress), part (a lace panel) or small (a
-lace trim), and the evidence: description, photo or both (`ranking_data/product_details.parquet`). The prompt names
+lace trim), and the evidence: description, photo or both (`data/product_details.parquet`). The prompt names
 the kinds of details to look for in every category: the look of the fabric (denim, leather, velvet, …, also when the
 whole product is made of it), surface and texture, decoration, shape and construction, prints and graphics (always
 named by their subject: "skull embroidery"), wear and wash. It leaves out what the extracted features already record
@@ -92,7 +107,7 @@ these names: 1 for all-over, 0.7 for part, 0.4 for small, times the weight of th
 
 ## Phrase bank
 
-Each phrase of `ranking_data/phrase_bank.jsonl` has the following labels:
+Each phrase of `data/phrase_bank.jsonl` has the following labels:
 - a kind: occasion, style, season, detail, shade, size or audience, or other;
 - a negation flag;
 - an English version;
@@ -146,11 +161,11 @@ for a colour when it has a colour filter or a phrase read as a shade.
 
 ## Where the data comes from
 
-The scripts in `offline/` made the files in `ranking_data/`. They do not run at search time. Without `--execute`,
+The scripts in `offline/` made the files in `data/`. They do not run at search time. Without `--execute`,
 each script prints its plan and an upper cost estimate. Their call logs in `search_ui/data/` make a rerun pay only for
 what is missing.
 
-| File in `ranking_data/` | Made by | Cost |
+| File in `data/` | Made by | Cost |
 | --- | --- | --- |
 | `concepts.yaml` | by hand; the newest concepts come from the candidates of `concept_candidates.py` | $0.48 |
 | `concept_scores.parquet` | `score_concepts.py` (898 products) and `score_batch.py` (8,898 products, Batch API at half price); Gemini 3.5 Flash-Lite, prompt in `offline/prompts/` | $11.13 |
@@ -160,23 +175,22 @@ what is missing.
 | `color_names.parquet` | `product_colors.py`: the colour names of the products; Gemini left out names that are not colours ("leopard print", "grey knit") | $0.01 |
 | `sentence_weights.json` | the weights of `sentences`, fitted on the judge's grades of the dev queries | |
 | `esci_clothing_queries.csv` | 10,454 Amazon ESCI queries from the earlier proof of concept | |
-| `shopper_queries.parquet` | `amazonqac.py`: clothing searches of Amazon US from AmazonQAC (EMNLP 2024), each with how often it was searched, for the suggestions of the search bar; licence and changes in `shopper_queries.LICENSE.txt` | |
-| `shopper_words.parquet` | `amazonqac.py`: the words of all AmazonQAC clothing searches, each with how many searches have it, so that the suggestions tell a typo from a word the catalog lacks; same licence | |
+| `excluded_products.csv` | the products left out of the index for their photos | |
 
 To change the concepts:
 1. Edit `concepts.yaml`.
-2. Score the new pairs: `python search_ui/offline/score_batch.py --bucket <bucket> --execute`.
-3. Relabel the bank: `python search_ui/offline/phrase_bank.py --execute`.
+2. Score the new pairs: `python ranking/offline/score_batch.py --bucket <bucket> --execute`.
+3. Relabel the bank: `python ranking/offline/phrase_bank.py --execute`.
 4. Rebuild the index: `python search_ui/prepare.py`, and commit `search_ui/data/` with the change.
 
-`prepare.py` writes the sentence embeddings of `sentences` to `data/sentence_embeddings.npz` (about $0.06).
+`search_ui/prepare.py` writes the sentence embeddings of `sentences` to `data/sentence_embeddings.npz` (about $0.06).
 
 ## Open issues
 
 - **Negations and excluded colours.** "no red" is a filter on the main colours; a navy hoodie with a red logo
   passes it. The negated details are measured on 65 generated queries only (the benchmark has about four):
   products with the excluded detail fall from 49% of the top 10 (`combined`) to 12% (`hybrid`), see
-  [experiments/ranking](../experiments/ranking/README.md).
+  [evaluation/ranking](../evaluation/ranking/README.md).
 - **Shades split by the parser.** For "light pink dress" the parser returns the filter `colors: Pink` and the
   residual "light". The shade rule works around this; keeping "light pink" together in the residual would be
   cleaner.
@@ -191,4 +205,4 @@ To change the concepts:
 - **1024 px photos.** The front photos enlarged to 1024 px (`images_enhanced/`) were embedded too
   (`offline/image_embeddings.py`, `embeddings/image_enhanced.parquet` of the pilot, $1.14). On the dev queries they
   left nDCG@10 the same but lowered MRR and P@1 (`combined`: P@1 −0.047 [−0.081, −0.016]). The rankings use them
-  anyway; `server.py --original-images` switches back to the original photo embeddings.
+  anyway; `search_ui/server.py --original-images` switches back to the original photo embeddings.

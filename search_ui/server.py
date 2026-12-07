@@ -344,7 +344,7 @@ def load_product_embeddings(products, meta, enhanced=True):
 
 
 def product_attributes():
-    """{product_id: {"colours": [...], "details": [...]}} from the files of ranking_data/ that exist."""
+    """{product_id: {"colours": [...], "details": [...]}} from the files of ranking/data/ that exist."""
     import colours
     import details
     out = {}

@@ -12,10 +12,22 @@ extraction. The product taxonomy is defined in
    It also exports query candidates from Amazon ESCI.
 2. [Feature extraction](feature_extraction/README.md) assigns attributes using
    keyword rules and completes missing values with Gemini structured output.
+3. [Ranking](ranking/README.md) orders the products that pass the filters of a
+   query: the similarity of the query to the product embeddings, corrected by its
+   phrases with concept scores, colours and details, then regraded by Jev.
+4. [Search UI](search_ui/README.md) runs the whole search on the pilot: the parser
+   of `query_parsing/`, the filters and the ranking, with suggestions while a query
+   is typed.
 
 ```text
 dataset_preparation/      Fashion-Gen catalog and Amazon ESCI query preparation
 feature_extraction/       Keyword rules, LLM prompts, embeddings and extraction
+ranking/                  Ranking signals, phrase bank and their offline data
+search_ui/                Search page: parser, filters, ranking and suggestions
+experiments/ranking/      Ranking development on the dev queries
+evaluation/ranking/       Final ranking evaluation on the test queries
+evaluation/suggestions/   Evaluation of the search bar suggestions
+evaluation/unit_tests/    Unit test report of the repository
 data/raw/fashiongen/       Original Fashion-Gen HDF5 files
 data/raw/amazon_esci/      Original Amazon ESCI query Parquet
 data/processed/fashiongen/ Generated catalog CSVs and images
