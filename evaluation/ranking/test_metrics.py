@@ -1,7 +1,4 @@
-"""Tests of the metrics of the ranking evaluation (evaluate.py and final.py) on examples computed by hand.
-
-    python -m pytest experiments/ranking/test_metrics.py
-"""
+"""Tests of the evaluation metrics on examples computed by hand."""
 import math
 from pathlib import Path
 import sys

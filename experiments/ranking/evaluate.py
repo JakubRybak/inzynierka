@@ -1,19 +1,7 @@
-"""
-Ranking evaluation on the pilot: the rankings of the search UI on the benchmark queries with their reviewed parses,
-a pool of products to judge and the metrics.
+"""Rankings of the search page and the baselines on the benchmark queries, the pool to judge and the metrics.
 
-    python experiments/ranking/evaluate.py run                   # data/runs.jsonl, data/pool.jsonl (embedding calls)
-    python experiments/ranking/evaluate.py run --only hybrid_details   # rerun some rankings, keep the other runs
-    python experiments/ranking/evaluate.py report                # dev metrics from data/judgments.jsonl
-    python experiments/ranking/evaluate.py report --split test   # only at milestones, never for tuning
-
-Queries: benchmark queries with a category, a residual and at least 2 candidates after their filters. Rankings:
-random; combined, combined_features, concepts, bank and bank_heldout (the bank without the phrases that come only
-from benchmark queries, so its phrases are as often unknown as in new queries), the rankings of baselines.py; and the
-hybrid ranking of the search UI for every pair of weights in GRID, with both banks (hybrid_c<concept>_n<negation>,
-hybrid_heldout_...), and with the weights of the search UI: hybrid_colour without the detail term, hybrid_details with
-it, hybrid_details_w<weight> with other detail weights. The pool holds every candidate of queries with at most COMPLETE candidates and the union of the rankings'
-top K otherwise. Products without a grade count as 0.
+    python experiments/ranking/evaluate.py run [--only RANKING ...]
+    python experiments/ranking/evaluate.py report [--split test]
 """
 import argparse
 from collections import defaultdict
@@ -218,9 +206,7 @@ def dcg(grades):
 
 
 def metrics(top, grades):
-    """nDCG@K against the best order of every judged product, reciprocal rank and precision at 1 of a relevant one.
-    A metric is None when the query cannot tell rankings apart: nDCG when every judged product has grade 0, MRR and
-    P@1 when no judged product is relevant."""
+    """nDCG@K, reciprocal rank and P@1; None where the judged products cannot tell rankings apart."""
     got = [grades.get(p, 0) for p in top[:K]]
     ideal = dcg(sorted(grades.values(), reverse=True)[:K])
     relevant = any(g >= RELEVANT for g in grades.values())

@@ -1,23 +1,6 @@
-"""
-Negated phrases ("dress without lace"): the method of the search UI against subtracting embeddings, on queries that
-Gemini writes from the details of the catalog (the benchmark has only 3 dev queries with a negated residual phrase).
+"""Negated phrases ("dress without lace"): the search page against subtracting embeddings, on generated queries.
 
-    python experiments/ranking/negation.py generate [--execute]   # queries -> data/negation_queries.jsonl
-    python experiments/ranking/negation.py run                    # top 10 of every method -> data/negation_pool.jsonl
-    python experiments/ranking/negation.py judge [--execute]      # grades -> data/negation_judgments.jsonl
-    python experiments/ranking/negation.py parse [--execute]      # the parser's reading -> data/negation_parses.jsonl
-    python experiments/ranking/negation.py report                 # metrics -> data/negation_report.md
-
-A query asks for a garment of one category without one detail and nothing else. The methods rank it as if parsed into
-the category, no filters and the negated phrase as the residual; parse checks that against the real parser, which turns
-a negated detail that is a feature of the category ("jeans without faded finish": distressing is not Faded) into a
-filter, and the report gives the queries whose negation the parser leaves in the residual on their own. Methods, all over every product of the category:
-- whole: the similarity of the whole query, negation included, to description, image and features;
-- ui: the search UI: the query without the negated phrase, minus the z-score of the detail (bank.adjustments);
-- subtract_a: the query without the negated phrase, its embeddings minus a times the embeddings of the detail;
-- subtract_a+ui: the same plus the detail term of the search UI.
-Besides nDCG@10 against the judge, the report gives the share of the top 10 that has the detail, per Gemini's
-detail labels (ranking_data/product_details.parquet); that share favours the search UI, which uses the same labels.
+    python experiments/ranking/negation.py generate|run|judge|parse|report [--execute]
 """
 import argparse
 from collections import defaultdict

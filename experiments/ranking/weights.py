@@ -1,13 +1,6 @@
-"""
-The weights of the hybrid formula, measured on the dev queries: the formula of the search UI, the same formula
-without each of its parts, equal weights, and weights fitted to the judge's grades with a pairwise logistic
-regression (of two graded products of a query, the higher grade should score higher), out of fold: every query is
-ranked with weights fitted without its fold.
+"""Weights of the hybrid formula on the dev queries: without each part, equal and fitted weights.
 
-    python experiments/ranking/weights.py            # metrics; data/weights_pool.json lists the new top-10 pairs
-    python experiments/ranking/weights.py --pool     # also add the new top-10 pairs to data/pool.jsonl for judge.py
-
-Query embeddings come from data/embeddings.sqlite, so a rerun makes no paid calls.
+    python experiments/ranking/weights.py [--pool]
 """
 import argparse
 import json

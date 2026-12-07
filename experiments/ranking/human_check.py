@@ -1,20 +1,8 @@
-"""
-A check of the relevance judge by a person: SAMPLE dev pairs graded blind by hand, compared with the judge's grades.
+"""A check of the relevance judge: dev pairs graded blind by a person or by a chat model.
 
-    python experiments/ranking/human_check.py make     # data/human_check.html, the pairs to grade in a browser
-    python experiments/ranking/human_check.py report   # agreement, from the grades the page saves
-    python experiments/ranking/human_check.py pdf      # data/human_check.pdf, the same pairs for a chat model
-    python experiments/ranking/human_check.py report --grades <grades.csv from the chat model>
-
-The pairs are drawn with a fixed seed from the graded pairs of the dev queries, PER_GRADE for each grade of the judge,
-so that every grade is checked. The page shows them in a shuffled order with what the judge saw (the query, the
-category, the main photo, name, brand, description and composition) and the judge's instructions, but neither the
-judge's grade nor the ranking. The grades stay in the browser until its button saves them to a JSON file. The report
-gives the exact agreement, the agreement within one grade and on relevance (grade >= 2, as the metrics count it),
-Cohen's kappa, unweighted and quadratic, and the confusion matrix; the exact agreement also reweighted to the share of
-each judge grade among all dev pairs, since the sample is balanced by grade. The PDF holds the same pairs, one a page,
-after the judge's instructions word for word, for grading by a chat model; it answers with a CSV of pair,grade that
-report reads as well.
+    python experiments/ranking/human_check.py make   # data/human_check.html
+    python experiments/ranking/human_check.py pdf    # data/human_check.pdf, for a chat model
+    python experiments/ranking/human_check.py report [--grades FILE]
 """
 import argparse
 import html

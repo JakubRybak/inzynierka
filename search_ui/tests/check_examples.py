@@ -1,10 +1,6 @@
-"""
-Checks static/example_queries.yaml against the index: parser + filtering, no ranking.
+"""Checks static/example_queries.yaml against the index: parser and filters, no ranking.
 
-    python search_ui/tests/check_examples.py                                  # mock parser, no API calls
-    python search_ui/tests/check_examples.py --parser benchmark_parser:parse  # the benchmark dev examples
-
-Groups that are not an indexed category, and categories the parser does not support, expect no category.
+    python search_ui/tests/check_examples.py [--parser benchmark_parser:parse]
 """
 import argparse
 from pathlib import Path

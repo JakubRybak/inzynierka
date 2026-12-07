@@ -1,11 +1,4 @@
-"""
-Concepts: a score from 0 to 10 of every product for each concept (ranking_data/concept_scores.parquet, given offline
-by Gemini, offline/score_concepts.py) and the embeddings of the concept names. prepare.py puts the scores into the
-index as concept__<id> columns and the names with their embeddings into data/concepts.parquet. At search time the
-phrase bank (bank.py) gives a residual phrase its concepts, and the page shows the scores of a product.
-
-A concept is used in a category only when every indexed product of the category has its score.
-"""
+"""Concepts: the scores of every product for every concept and the embeddings of the concept names."""
 import hashlib
 from pathlib import Path
 
@@ -31,10 +24,7 @@ def load_list(path=CONCEPTS_YAML):
 
 
 def build(index, concept_list, scores, names, embed):
-    """Index DataFrame + long scores -> (index with concept__<id> raw score columns, concept rows with embeddings,
-    {category: concept ids every product of the category has a score of}, {category: [scored concepts, concepts]}
-    for categories with only some concepts). Name embeddings come from `names` (id, name, embedding); a concept
-    missing there is embedded with `embed` (one API call)."""
+    """Adds concept__<id> score columns to the index and embeds the concept names."""
     ids = [c["id"] for c in concept_list]
     s = scores[scores["product_id"].isin(set(index["product_id"])) & scores["concept_id"].isin(ids)]
     wide = s.pivot(index="product_id", columns="concept_id", values="score").reindex(index=index["product_id"], columns=ids)

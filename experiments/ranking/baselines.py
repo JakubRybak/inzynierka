@@ -1,17 +1,4 @@
-"""
-The rankings the evaluation compares the search UI with. The page no longer offers them, so they live here:
-- text, image, combined and combined_features: the similarity of the whole query to the description, the main image,
-  both (the mean of their z-scores) or both and the feature text;
-- concepts: every residual phrase takes the concept with the most similar name, when the cosine reaches THRESHOLD,
-  and the candidates are ranked by the scores of these concepts (divided by 10), combined over the phrases with the
-  geometric mean; combined breaks ties, and orders the candidates when no phrase takes a concept;
-- bank: every residual phrase, routed by the phrase bank (bank.py), gives one column of percentiles within the
-  candidates: its concept scores (an occasion, style or season), the closeness of the candidates' colours (a shade),
-  their details, or text signals (TF-IDF and the similarity of the phrase to the descriptions and images), inverted
-  when negated; a phrase with no signal of its own takes the similarity of the whole query. The columns are combined
-  with a soft AND (geometric mean); combined, with the image counted twice when the query asks for a colour, breaks
-  ties.
-"""
+"""Baseline rankings the evaluation compares the search page with: text, image, combined, concepts and bank."""
 import sys
 from pathlib import Path
 

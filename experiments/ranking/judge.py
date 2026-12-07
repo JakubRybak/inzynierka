@@ -1,12 +1,6 @@
-"""
-Relevance grades 0-3 for the pooled (query, product) pairs from Gemini. One call per query grades all of its pooled
-products without a grade: the query, then each product's name, brand, description, composition and main image, in a
-shuffled order under neutral labels. The judge never sees which ranking returned a product.
+"""Relevance grades 0-3 of the pooled (query, product) pairs from Gemini, blind to the rankings.
 
-    python experiments/ranking/judge.py                  # plan and cost estimate, no API calls
-    python experiments/ranking/judge.py --execute        # paid calls
-
-Every call is appended to data/judgments.jsonl; a rerun grades only what is missing for the current prompt version.
+    python experiments/ranking/judge.py [--execute]
 """
 import argparse
 import base64

@@ -1,26 +1,11 @@
-"""
-Evaluation of the frozen configuration for the milestone: the rankings of the search page against two baselines, on
-two test sets, graded by the judge of judge.py.
+"""Final evaluation of the frozen ranking on the test queries.
 
-    python experiments/ranking/final.py parse [--execute]                  # real parser -> data/final_parses.jsonl
-    python experiments/ranking/final.py run --split dev|test [--execute]   # top 10 -> data/final_runs.jsonl, final_pool.jsonl
-    python experiments/ranking/final.py judge [--execute]                  # grades -> data/judgments.jsonl
-    python experiments/ranking/final.py latency [--execute]                # stage times -> data/final_latency.jsonl
-    python experiments/ranking/final.py terms                              # what each query asks for -> data/final_terms.jsonl
-    python experiments/ranking/final.py report                             # data/final_report.md
-
-Sets:
-- benchmark: the benchmark queries with a category, a residual and at least 2 candidates (as in evaluate.py), with
-  their reviewed parses, so the ranking is measured alone; dev to check the frozen code, test once;
-- benchmark_parser: the same test queries parsed by the real parser, for what the parser's mistakes cost;
-- catalogue: the 440 English and Polish queries of catalogue_queries.py, parsed by the real parser: the whole search.
-Rankings: random and combined (baselines.py: the whole query against description and image) and the rankings of the
-page, run through SearchEngine.search as the page runs them: hybrid, hybrid_jev_vision and sentences_jev_vision; with
-the reparsed benchmark only hybrid and hybrid_jev_vision. The judge sees the query and the category it asks for (the
-reviewed one, or the one the catalogue query was written for), never the ranking; the grades of a query are shared by
-its sets, since they depend only on the query and the product. Query embeddings come from data/embeddings.sqlite, so
-reruns make no embedding calls. Paid calls: the parser (Jev and Qwen) in parse, Jev in run and latency, Gemini in
-judge; each command without --execute only prints its plan.
+    python evaluation/ranking/final.py parse [--execute]                  # the real parser on the test queries
+    python evaluation/ranking/final.py run --split dev|test [--execute]   # top 10 of every ranking
+    python evaluation/ranking/final.py judge [--execute]                  # grades of the new pairs
+    python evaluation/ranking/final.py latency [--execute]                # one search at a time
+    python evaluation/ranking/final.py terms                              # what each query asks for
+    python evaluation/ranking/final.py report                             # results/final_report.md
 """
 import os
 

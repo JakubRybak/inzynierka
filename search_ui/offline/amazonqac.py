@@ -1,20 +1,7 @@
-"""
-Shopper queries for the suggestions of the search bar, from AmazonQAC (Everaert, Patki, Zheng and Potts, EMNLP 2024
-Industry Track; huggingface.co/datasets/amazon/AmazonQAC, CDLA-Permissive-2.0): real Amazon US searches of September
-2023, each with its popularity, the number of times the search term was searched.
+"""Shopper queries for the suggestions, from AmazonQAC (EMNLP 2024, CDLA-Permissive-2.0).
 
-    python search_ui/offline/amazonqac.py extract --files 3   # two columns of the first training files, over HTTP
-    python search_ui/offline/amazonqac.py build               # ranking_data/shopper_queries.parquet, shopper_words.parquet
-
-extract reads only the search term and its popularity, keeps the terms that name one of the 22 categories (by the
-category names of suggest.py) and writes them with their popularity to data/amazonqac/clothing_<n>.parquet; a search
-term popular enough repeats in every file, so a few files hold nearly all of them. build keeps the terms the catalog can
-answer: no prices or ages, sizes are cut from the text, then no fit groups, children, costumes or products outside the 22 categories
-(shoes, socks, bags...), and only words the search knows (catalog text, feature values, phrase bank, brands), which
-drops brands and characters the catalog does not have; singular and plural forms of one query are merged under the
-most searched one, and only the queries searched at least MIN_POPULARITY times are kept. build also counts, over
-every extracted term before any filter, how many searches have each word (WORDS): a word searched often is a word the
-catalog lacks, one searched rarely next to a common word close to it is a typo (suggest.Suggester.closest).
+    python search_ui/offline/amazonqac.py extract --files 20   # two columns of the training files, over HTTP
+    python search_ui/offline/amazonqac.py build                # suggestion_data/: queries and words
 """
 import argparse
 from collections import defaultdict

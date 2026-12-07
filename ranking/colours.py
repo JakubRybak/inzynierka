@@ -1,16 +1,4 @@
-"""
-Colour signal of the phrase bank. Every product has one to three colours with a share (ranking_data/
-product_colors.parquet, from offline/product_colors.py), and the colour dictionary (ranking_data/color_names.parquet)
-gives the typical hex of every colour name the products got. A shade phrase gets a target: a colour name of the
-dictionary (exactly, or the nearest one by embedding when the similarity reaches MATCH) or a bank shade with its hex,
-or only a lighter or darker direction. A phrase that asks only for lightness ("light coloured", "dark") is about as
-close to many colour names of different hues ("light grey", "light pink", "light blue"): when the names within
-HUE_MARGIN of the nearest one spread over the hue circle (HUE_SPREAD) and are not just greys, it gets the direction
-of their mean lightness instead of one of them. General entries do the same for phrases nearer to them than to any
-colour name, within GENERIC_TOLERANCE ("w jasnym kolorze"); the forms of "light coloured" and "dark coloured" are
-entries of their own and match exactly. A candidate scores by how close its colours are to the target in CIELAB,
-weighted by their share.
-"""
+"""Colour signal: the colours of every product, scored in CIELAB against the target of a shade phrase."""
 import numpy as np
 import pandas as pd
 
@@ -106,9 +94,7 @@ class Colours:
         return dict(name=name, hex=self.hex[name], family=self.families[name], similarity=round(float(sims[j]), 3))
 
     def score(self, target, cand):
-        """With a hex: sum over the candidate's colours of share × exp(-distance² / 2 SIGMA²). With only a lightness:
-        the share-weighted L* of the candidate's colours of the target family (or of all its colours), negated for
-        "dark"."""
+        """Share-weighted closeness of the candidates' colours to the target hex, or their lightness."""
         points, share = self.lab[cand], self.share[cand]
         if target.get("hex"):
             d2 = ((points - lab(target["hex"])) ** 2).sum(axis=-1)

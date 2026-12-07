@@ -1,15 +1,7 @@
-"""
-A second test set: English and Polish queries written by a model that knows only the assortment of the store, not
-the ranking.
+"""Test queries written by a chat model from the store's assortment, without the ranking.
 
-    python experiments/ranking/catalogue_queries.py prompt   # catalogue_queries/prompt.md, the text to paste
-    python experiments/ranking/catalogue_queries.py check    # checks catalogue_queries/queries.csv
-
-The prompt holds a short description of the store and, for each of the 22 categories, 30 product names drawn with a
-fixed seed: no descriptions, photos or ranking data. It was pasted once into a new incognito chat of Claude Opus 5.5
-on claude.ai (no project, no memory) on 2026-12-04, and the CSV it returned was saved unchanged as
-catalogue_queries/queries.csv. The queries are not regenerated or picked after the results are seen; check only
-verifies the format. The ranking is frozen before this set is used, so all of it is test data.
+    python evaluation/ranking/catalogue_queries.py prompt   # catalogue_queries/prompt.md
+    python evaluation/ranking/catalogue_queries.py check    # checks catalogue_queries/queries.csv
 """
 import argparse
 import csv

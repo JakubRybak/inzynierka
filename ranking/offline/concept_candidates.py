@@ -1,19 +1,6 @@
-"""
-Candidates for new concepts: occasions, styles and season, weather or comfort needs that shoppers ask for and that
-the concept list does not cover yet.
+"""Candidates for new concepts: occasions, styles and needs shoppers ask for that the concept list lacks.
 
-    python search_ui/offline/concept_candidates.py              # plan and cost, no API calls
-    python search_ui/offline/concept_candidates.py --execute    # paid calls, then the table
-    python search_ui/offline/concept_candidates.py --analyze    # only the table, from the logs
-
-Sources: real Amazon ESCI clothing queries, from which Gemini extracts the soft phrases, and lists of typical needs
-that Gemini writes for each of the 22 categories. The queries are those of ranking_data/esci_clothing_queries.csv
-(footwear, accessories, underwear and swimwear left out) and the English and Spanish queries of the full ESCI file
-(data/raw/amazon_esci, when present) that name one of the 22 categories by the keywords of
-dataset_preparation/amazon_esci/export_query_candidates.py; every query of the benchmark test split is left out.
-Every query gets the category its keywords name. The phrases are embedded, compared with the
-concept names and grouped; search_ui/data/concept_candidates/candidates.csv and candidates.md list the groups with their
-counts, examples and nearest existing concept.
+    python ranking/offline/concept_candidates.py [--execute | --analyze]
 """
 import argparse
 from collections import Counter, defaultdict

@@ -1,15 +1,6 @@
-"""
-Concept scores 0-10 for (product, concept), with direct Gemini calls. One call per product rates every concept that has
-no score for it yet, from the name, brand, description, composition, extracted features and two images (poses 1 and
-3, or the one of them the product has). score_batch.py sends the same requests through Batch API at half the price.
+"""Concept scores 0-10 of the products, with direct Gemini calls.
 
-    python search_ui/offline/score_concepts.py --category Dresses --limit 20            # plan only, no API calls
-    python search_ui/offline/score_concepts.py --category Dresses --limit 20 --execute  # paid calls
-
-Every call is logged in search_ui/data/concept_scores/scores.jsonl, and ranking_data/concept_scores.parquet
-(product_id, concept_id, score, model, prompt_version, scored_at) is rebuilt from that log on every run. --log NAME
-writes to data/concept_scores/NAME.jsonl instead and leaves the parquet alone (comparisons, repeated scoring).
---review writes an HTML page with the images and scores.
+    python ranking/offline/score_concepts.py --category Dresses --limit 20 [--execute]
 """
 import argparse
 import base64

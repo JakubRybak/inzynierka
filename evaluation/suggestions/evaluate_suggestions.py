@@ -1,22 +1,6 @@
-"""
-Evaluation of the suggestions of the search bar on the test set of AmazonQAC: searches of Amazon US shoppers of 1-14
-October 2023, later than the September searches the shopper queries come from; each row holds the prefix the shopper
-had typed when suggestions were shown and the search the shopper ended with.
+"""Suggestions of the search bar on the AmazonQAC test set: typed prefixes and the searches they ended with.
 
-    python experiments/suggestions/evaluate_suggestions.py          # data/report.md
-
-The rows kept are those whose search names one of the 22 categories and passes the filters of offline/amazonqac.py
-(sizes cut; no fit groups, children or other products); among them, the answerable ones use only words the search
-knows. They are split in halves by query id: dev for choosing settings, test to report. Ways to suggest:
-- catalog: the suggestions built from the catalog, as before the shopper queries (suggest.Suggester without them);
-- shopper queries: the most searched shopper queries that start with the prefix (shopper_queries.py), with no typo
-  correction;
-- both: the search bar as it runs: shopper queries first, then the catalog, the suggestions of a typo corrected first.
-A suggestion is right when it is the shopper's search, plural endings and stop words aside (merge_key; the order
-of the words counts).
-Metrics over the first LIMIT suggestions: success (the right one among them), MRR, and the share of prefixes with any
-suggestion; by whether the search is one of the shopper queries (seen), and whether the prefix is not the start of the
-search (a typo or a change of mind).
+    python evaluation/suggestions/evaluate_suggestions.py   # results/report.md
 """
 import hashlib
 from pathlib import Path

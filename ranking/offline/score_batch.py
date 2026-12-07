@@ -1,15 +1,6 @@
-"""
-Concept scores through Vertex AI batch prediction: the same requests as score_concepts.py at half the token price.
-The product images go to Cloud Storage, the requests to JSONL files there, one batch job per chunk; the responses are
-read back into the same log as the direct calls (search_ui/data/concept_scores/<log>.jsonl), and the main log rebuilds
-ranking_data/concept_scores.parquet.
+"""Concept scores through Vertex AI batch prediction: the requests of score_concepts.py at half the price.
 
-    python search_ui/offline/score_batch.py --bucket <bucket>             # plan, no API calls
-    python search_ui/offline/score_batch.py --bucket <bucket> --execute   # paid
-
-Products whose (product, concept) pairs are already in the log or in a --skip-log are left out. The jobs are kept in
-data/concept_scores/batch_<log>/state.json, so a rerun resumes: it uploads only missing images, submits only chunks
-without a job and reads back only jobs not read yet.
+    python ranking/offline/score_batch.py --bucket <bucket> [--execute]
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor

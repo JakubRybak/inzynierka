@@ -25,9 +25,7 @@ def category_schemas():
 
 
 def load(products, schemas=None):
-    """-> {category: [{feature, kind, operators, values: [[value, count], ...]}]} for indexed categories.
-    products must already have p["_v"] (conditions.prepare_product). Other, Not Applicable and Unknown are left out,
-    as the query parser never filters on them."""
+    """-> {category: [{feature, kind, operators, values: [[value, count], ...]}]}"""
     schemas = category_schemas() if schemas is None else schemas
     out = {}
     for category in sorted({p["category"] for p in products}):

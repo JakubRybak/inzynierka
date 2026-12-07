@@ -1,9 +1,4 @@
-"""
-Disk cache of query-time embeddings for the ranking experiments, so that a rerun is free and gives the same vectors.
-The search UI itself never caches. Every new call is counted with its characters, for the spending ledger.
-
-    embedder = CachedEmbedder(common.QueryEmbedder(model, dim), DATA / "embeddings.sqlite")
-"""
+"""Disk cache of query embeddings, so that a rerun of an experiment makes no embedding calls."""
 import hashlib
 import sqlite3
 import threading

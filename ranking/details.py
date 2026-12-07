@@ -1,12 +1,4 @@
-"""
-Detail signal of the phrase bank. Every product has the details Gemini saw in its name, description and photos, each
-with an extent (ranking_data/product_details.parquet, from offline/product_details.py); their names form the detail
-dictionary. A phrase gets the name most similar to it, when the similarity reaches MATCH, and with it every name
-close to that name (NEIGHBOUR), so that "with graphic" also finds "bunny graphic" and "with buckle" finds "buckles":
-the similarity between two names is steadier than between a phrase and a name. Each name weighs by its closeness:
-1 for the most similar name, 0.5 at NEIGHBOUR. A candidate scores by its best detail among them: the extent times
-the weight of the name.
-"""
+"""Detail signal: the details of every product with their extent, matched to a phrase by name similarity."""
 import numpy as np
 import pandas as pd
 

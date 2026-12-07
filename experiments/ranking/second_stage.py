@@ -1,19 +1,8 @@
-"""
-Variants of the second stage on the dev queries of the benchmark: Jev with the text and the photo, the text only or
-the photo only, regrading the first 30 or only the first 10 of hybrid, and Claude Haiku 5.5 in Jev's place with the same instructions, grades
-and first-stage weight. The page's choice (Jev with the photo, first 30) is run again with them, so that every variant
-meets the same queries under the same conditions.
+"""Second-stage variants on the dev queries: what Jev sees, how many products it regrades, Claude Haiku instead.
 
-    python experiments/ranking/second_stage.py run [--limit N]             # plan and cost estimate, no API calls
-    python experiments/ranking/second_stage.py run [--limit N] --execute   # paid calls (OpenRouter)
-    python experiments/ranking/second_stage.py judge [--execute]           # grades of new top-10 products (Gemini)
-    python experiments/ranking/second_stage.py report                      # data/second_stage_report.md
-
-For each query, hybrid runs once with the reviewed parse (as final.py) and every variant regrades its first products,
-one variant after another, timed from the call to the order (photos come from the cache of the page). A failed call
-leaves the first-stage order, as the page does, and counts as a fallback. Rows go to data/second_stage_runs.jsonl; a
-rerun runs only what is missing. The top 10 of the variants are graded by the judge of judge.py (only the products
-not graded yet), then the report gives nDCG@10, P@1, errors@10, the time and the cost of each variant.
+    python experiments/ranking/second_stage.py run [--limit N] [--execute]
+    python experiments/ranking/second_stage.py judge [--execute]
+    python experiments/ranking/second_stage.py report   # results/second_stage_report.md
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor

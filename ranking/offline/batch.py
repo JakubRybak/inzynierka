@@ -1,9 +1,4 @@
-"""
-Vertex AI batch prediction for per-product Gemini requests with product photos: the photos go to Cloud Storage (only
-the missing ones), the requests to JSONL files there, one job per chunk; the responses are appended to a log. The jobs
-are kept in <folder>/state.json, so a rerun resumes: it submits only products without a job and reads back only jobs
-not read yet.
-"""
+"""Vertex AI batch prediction of per-product Gemini requests with photos; a rerun resumes the jobs."""
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import json
@@ -17,9 +12,7 @@ import vertex
 
 def run(products, *, folder, log_path, bucket, prefix, image_prefix, display, paths, request, record, chunk=1500,
         poll_seconds=30):
-    """products: the products to ask about. paths(p): its photo paths; request(p, uri): the request body, with uri(path)
-    the Cloud Storage URI of a photo; record(p, response): the log record of a response (an exception makes an error
-    record instead)."""
+    """paths(p), request(p, uri) and record(p, response) say what to upload, ask and log for a product."""
     import requests
     state_path = folder / "state.json"
     state = json.loads(state_path.read_text()) if state_path.exists() else dict(jobs=[])

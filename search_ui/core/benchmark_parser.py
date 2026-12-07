@@ -1,12 +1,4 @@
-"""
-Benchmark parser (--parser benchmark_parser:parse): the reviewed parses of the query extraction benchmark
-(experiments/query_parsing/benchmark/queries), looked up by query text, for all 22 categories and without API calls. Only
-queries of the dev split are answered from the benchmark; a test query or any other query goes to the LLM parser
-(llm_parser.py, paid calls).
-
-The split is the one of the ranking evaluation: dev or test by a hash of the query and its category, so test
-queries stay unseen while the ranking is tuned.
-"""
+"""Benchmark parser (--parser benchmark_parser:parse): reviewed parses of dev queries, the LLM parser otherwise."""
 import csv
 import hashlib
 import io

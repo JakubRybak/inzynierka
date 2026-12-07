@@ -1,12 +1,7 @@
-"""
-Condition tree that the parser output is converted to:
+"""Condition tree of the filters, converted from the parser output.
 
     {"op": "and" | "or", "args": [...]}   {"op": "not", "arg": ...}
     {"feature": "colors", "values": ["Black", "White"], "match": "any" | "all" | "exact"}
-
-A product's feature value is treated as a set (main_composition: the materials in it). match: any – non-empty
-intersection (default), all – the product has every value, exact – exactly these values. A missing feature never
-matches. category is compared with both category and section, brand with product metadata.
 """
 from collections import defaultdict
 import math

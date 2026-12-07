@@ -1,25 +1,9 @@
-"""
-How each part of hybrid answers the part of a query it is meant for, product by product: an occasion, style or season
-(concepts), a detail (details) and a negated detail (negation), judged blind by a model outside the Gemini family
-(which wrote the concept scores and detail labels the ranking uses), as shade_judge.py does for colour shades.
+"""Each part of hybrid on its own: occasion, style or season, detail and negation, judged product by product.
 
-    python experiments/ranking/attribute_judge.py negation-runs [--execute]          # rankings of the negation queries
-    python experiments/ranking/attribute_judge.py run --split dev --limit 5          # plan and cost estimate, no calls
-    python experiments/ranking/attribute_judge.py run --split test --execute         # paid calls (OpenRouter)
-    python experiments/ranking/attribute_judge.py report                             # data/attribute_report.md
-    python experiments/ranking/attribute_judge.py check [--modules ...] [--round N]  # data/attribute_check*.html
-
-Queries: concept and detail, the benchmark and catalogue queries whose phrases go to that term of hybrid (final.py
-terms), with the top 10 of combined, hybrid and hybrid_jev_vision of final.py; negation, the 65 queries of negation.py
-(a garment without one detail, all dev), parsed into their category and the negated phrase as negation.py does, run
-here through the same three rankings (Jev is paid). Every product in the top 10 of any of the three is shown to the
-judge alone, with the query, its photo and its text, never the ranking, and the judge first says what it sees of the
-asked part, then answers: yes, partly, no or cannot tell. One call per (module, query, product), appended to
-data/attribute_judgments.jsonl with its cost; a rerun asks only what is missing for the current prompt version.
-
-The report gives, per ranking, the share of its top 10 that has what the query asks for (yes 1, partly 0.5) and, for
-negation, the share that has what the query rules out (violations@10, lower is better), with the share the judge could
-not tell; means over queries with 95% bootstrap intervals, differences paired by query.
+    python evaluation/ranking/attribute_judge.py negation-runs [--execute]   # rankings of the 65 negation queries
+    python evaluation/ranking/attribute_judge.py run --split test [--execute]
+    python evaluation/ranking/attribute_judge.py report                      # results/attribute_report.md
+    python evaluation/ranking/attribute_judge.py check [--modules ...] [--round N]
 """
 import argparse
 from collections import Counter, defaultdict

@@ -1,17 +1,6 @@
-"""
-Builds the phrase bank (ranking_data/phrase_bank.jsonl): residual phrases with their kind, negation, English version and
-concepts, labelled offline by Gemini.
+"""Builds the phrase bank: residual phrases labelled by Gemini with their kind, English version and concepts.
 
-    python search_ui/offline/phrase_bank.py              # plan and cost, no API calls
-    python search_ui/offline/phrase_bank.py --execute    # paid calls, then the bank
-
-Phrases: the current bank, the soft phrases of real English ESCI clothing queries and of the category lists
-(concept_candidates.py), and Polish versions of the most frequent ones. Polish forms of every detail name
-(details.py) and colour name (colours.py), and of light and dark basic colours, come labelled from their English
-name: "z haftem" and "haftu" ask for embroidery, "jasnoczerwona" is light red with its colour. The bank keeps no
-negated forms: a negation is read from the phrase at search time ("bez haftu" -> "haftu", with a minus). A phrase
-found in a residual of a benchmark test query is left out, so the test split stays unseen. Calls are logged in
-search_ui/data/phrase_bank/; a rerun labels only what is missing for the current prompt and concept list.
+    python ranking/offline/phrase_bank.py [--execute]
 """
 import argparse
 from collections import Counter
@@ -95,9 +84,7 @@ def test_phrases():
 
 
 def sources():
-    """-> Counter of phrase -> number of queries (or lists) it comes from. A phrase of a benchmark test query is kept
-    only when ESCI queries or the category lists have it too: the older bank mixed benchmark phrases in. The Spanish
-    ESCI queries that concept_candidates.py also reads are left out."""
+    """-> Counter of phrase -> number of queries or lists it comes from."""
     old = Counter({r["phrase"]: r["queries"] for r in bank.load_rows(OLD_BANK if OLD_BANK.exists() else bank.BANK)})
     new = Counter()
     locale = {q: x["locale"] for q, x in concept_candidates.esci_queries().items()}
@@ -244,10 +231,7 @@ def polish_forms(label, names, system, execute, budget, spent):
 
 
 def polish_rows(detail_forms, colour_forms, colour_of, known):
-    """Bank rows of the Polish forms, labelled from their English names: a detail form asks for its name ("z haftem"
-    -> embroidery), and so does a form after "bez" without it ("bez haftu" -> "haftu": the case that follows a
-    negation); a colour form is a shade with the colour of its name. Every form also comes without diacritics; a form
-    in known (the bank, the test phrases) or of an earlier name is left out."""
+    """Bank rows of the Polish forms of the detail and colour names, labelled from their English names."""
     rows = {}
 
     def add(form, colour=None, **row):

@@ -1,9 +1,4 @@
-"""
-Extracted features of a product as a short English text for an embedding, e.g. "Classic Coats. For women. Green.
-55% polyester, 45% cotton. Zip closure. Parka. Stand collar. Oversized fit. With hood. Uninsulated. Short length."
-A value that names itself (with hood, long sleeve, stand collar) is written alone, other values get the noun of their
-feature (midi length, oversized fit). Other, Not Applicable and Unknown are left out.
-"""
+"""A product's extracted features as a short English text for its embedding."""
 HIDDEN = {"Other", "Not Applicable", "Unknown"}
 FIRST = ["gender", "colors", "main_composition", "lining_composition"]
 TEMPLATE = {"fit": "{} fit", "length": "{} length", "pattern": "{} pattern", "dress_silhouette": "{} silhouette",

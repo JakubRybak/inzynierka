@@ -60,9 +60,7 @@ class Ranker:
         return (variants or {}).get(base) or self.query_vectors(base, timings)
 
     def rank(self, q, ranking, cand, category, timings, out, jobs=None, prefetched=None, variants=None):
-        """-> (score, description similarity, image similarity) of the candidates by hybrid or sentences. jobs: the
-        query embeddings, when started earlier; prefetched: phrase embeddings started earlier (bank.prefetch);
-        variants: {query without a negated span: its query embeddings}, started earlier (base_jobs)."""
+        """-> (score, description similarity, image similarity) of the candidates by hybrid or sentences."""
         t = time.perf_counter()
         jobs = jobs or self.query_vectors(q, timings)
         if ranking == "sentences":
@@ -92,10 +90,7 @@ class Ranker:
         return self.combine(base, terms), s_t, s_i
 
     def sentence_columns(self, jobs, q, cand, category, timings, out, t, prefetched=None, variants=None):
-        """The parts of the sentence ranking before their weights, [(part, label, column over the candidates)]:
-        the z-scores of the similarity of the whole query to the description, to the two best sentences, to the
-        image and to the feature text; and for every residual phrase its concept scores and its best sentence
-        (bank.sentence_terms). -> (columns, description similarity, image similarity)."""
+        """The parts of the sentence ranking before their weights. -> (columns, s_t, s_i)"""
         terms, out["bank"] = self.bank.sentence_terms(out["parsed"]["residual"], cand, category, query=q,
                                                       prefetched=prefetched, stats=timings)
         timings["bank_ms"] = ms(t)
@@ -124,9 +119,7 @@ class Ranker:
         return total
 
     def query_vectors(self, q, timings=None):
-        """Starts the embeddings of the query: for the descriptions and feature texts (query format) and for the
-        images (plain); the jobs never wait on other jobs of the pool. timings gets query_embedding_ms: from the start
-        until the last embedding arrived."""
+        """Starts the embeddings of the query for the descriptions and feature texts and for the images."""
         start = time.perf_counter()
         jobs = dict(t=self.pool.submit(self.embedder, common.query_text(q)), i=self.pool.submit(self.embedder, q))
         if timings is not None:
@@ -136,9 +129,7 @@ class Ranker:
         return jobs
 
     def query_similarity(self, jobs, cand, timings, t, image_weight=1.0, parts=None):
-        """The similarity of the whole query in hybrid: the mean of the z-scores of its similarity to the description,
-        the image and, when there are feature embeddings, the feature text, the image counting image_weight times.
-        parts: a dict that gets the share of each. -> (score, description similarity, image similarity)."""
+        """Mean z-score of the query's similarity to the description, image and feature text."""
         v = {k: common.normalize(f.result()) for k, f in jobs.items()}
         timings["embedding_wait_ms"] = ms(t)
         s_t, s_i = self.T[cand] @ v["t"], self.I[cand] @ v["i"]

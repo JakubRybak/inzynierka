@@ -1,16 +1,7 @@
-"""
-Search demo: query -> parser -> feature filtering -> ranking -> results with per-stage timings.
-Filters can also be set by hand in the page; the parser is then skipped.
+"""Search page: query -> parser -> filters -> ranking, with the time of every stage.
 
     python search_ui/server.py
     python search_ui/server.py --parser mock --ranking hybrid --port 8000
-
-Rankings (README_ranking.md): hybrid, the similarity of the whole query to the description, image and feature text of
-the candidates, corrected by the residual phrases with the phrase bank (bank.py); hybrid_jev_vision, the default, in
-which Jev 1.14 regrades the first 30 of hybrid from their text and main photo (jev_reranker.py); and
-sentences_jev_vision, the same second stage on the sentence ranking (sentences.py). No caching: every query, including
-a repeated one, goes through the parser and the embedding API. While a query is typed, /api/suggest gives ways to
-finish it (suggest.py); a chosen suggestion is searched with its parse, without the parser.
 """
 import argparse
 import html
@@ -74,11 +65,6 @@ def _show_price(p):
 class SearchEngine(hybrid.Ranker):
     def __init__(self, products, T, I, parser, embedder, concept_data=None, bank=None, F=None, weights=hybrid.HYBRID,
                  attributes=None, sentences=None, sentence_weights=None, image_dir=common.DATASET, reranker=None):
-        """concept_data: the concepts (concepts.py); bank: the phrase bank (bank.py), without which hybrid ranks by
-        the whole query only (main() does not start the server without it); F: the feature text embeddings;
-        attributes: {product_id: {"colours": [...], "details": [...]}} shown with a product; sentences: the sentence
-        embeddings (sentences.py) and sentence_weights: {part: weight}, both needed by the sentence ranking;
-        reranker: the Jev second stage."""
         self.products = [conditions.prepare_product(p) for p in products]
         self.attributes = attributes or {}
         self.concepts, self.bank, self.F, self.weights = concept_data, bank, F, dict(weights)
@@ -340,9 +326,7 @@ def build_server(engine, image_dir, port=8000, ranking=DEFAULT_RANKING, examples
 
 
 def load_product_embeddings(products, meta, enhanced=True):
-    """Description and photo embeddings of the products; with enhanced, the photo embeddings of the 1024 px front
-    photos (offline/image_embeddings.py, embeddings/image_enhanced.parquet of the pilot) replace the original ones
-    where they exist."""
+    """Description and photo embeddings; with enhanced, those of the 1024 px photos where they exist."""
     _, text, image = common.load_embeddings(meta["embeddings"])
     path = common.ENHANCED_IMAGE_EMBEDDINGS
     if enhanced and path.exists():

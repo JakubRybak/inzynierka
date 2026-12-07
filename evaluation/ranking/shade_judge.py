@@ -1,29 +1,9 @@
-"""
-Whether the rankings put the closer shade first: a blind pairwise judge of colour for the queries that ask for a shade,
-turned into compatibility@10 (Clarke, Vtyurina and Smucker 2021), which sees the order inside a grade that nDCG cannot.
+"""Order of colour shades: a blind judge of pairs of photos, turned into compatibility@10.
 
-    python experiments/ranking/shade_judge.py --split dev --limit 8 --pairs 15   # plan and cost estimate, no API calls
-    python experiments/ranking/shade_judge.py --split dev --limit 8 --pairs 15 --execute  # paid calls (OpenRouter)
-    python experiments/ranking/shade_judge.py report                           # data/shade_report.md
-    python experiments/ranking/shade_judge.py check                            # data/shade_check.html for a person
-
-Queries: those whose phrases go to the colour term of hybrid (final.py terms), in the benchmark and catalogue sets.
-Pool of a query: the products with a grade of at least 2 (judge.py) in the top 10 of combined, hybrid or
-hybrid_jev_vision. Every pair of pooled products with the same grade is shown to a model outside the Gemini family
-(which extracted the colours the ranking uses) as two photos and the query, in both orders, and the model answers A, B
-or same after naming the two colours (on the dev pilot, a bare one-word answer chose A 115 times against 44 for B);
-it sees no product text, no extracted colour and no ranking. A pair counts as a win only when both orders agree,
-otherwise as a tie. Every call is appended to data/shade_judgments.jsonl with its cost; a rerun asks only what
-is missing for the current prompt version.
-
-compatibility@10 = RBO@10(ranking, ideal) / RBO@10(ideal, ideal),
-RBO@10 = (1 - p) sum_{d <= 10} p^(d-1) |overlap@d| / d.
-The ideal orders the judged products of the query with a grade above 0 by grade, inside a grade by their share of won
-comparisons, the remaining ties by the ranking itself (so that it is the ideal closest to the ranking); products that
-no compared ranking showed come after the compared ones of their grade. Without the comparisons the same measure
-orders only by grade and behaves like nDCG; the difference between the two is what the order of shades adds. The
-report also gives the direct answer: of the decided pairs inside each ranking's top 10, the share it orders as the
-judge did.
+    python evaluation/ranking/shade_judge.py --split dev --limit 8 --pairs 15 [--execute]
+    python evaluation/ranking/shade_judge.py --split test [--execute]
+    python evaluation/ranking/shade_judge.py report   # results/shade_report.md
+    python evaluation/ranking/shade_judge.py check    # a page to check the judge by hand
 """
 import argparse
 from collections import Counter, defaultdict

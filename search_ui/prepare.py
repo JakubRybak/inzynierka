@@ -1,20 +1,7 @@
-"""
-Builds the search index: extracted features + product metadata + images -> data/index.parquet.
-Product embeddings are the precomputed description and main image embeddings of the pilot. When
-ranking_data/concept_scores.parquet exists, its concept scores become concept__<id> columns and the concept names with
-their embeddings go to data/concepts.parquet (a name already there keeps its embedding; a new name costs one
-embedding call). The phrases of ranking_data/phrase_bank.jsonl are embedded into data/bank_embeddings.npz for the bank
-ranking (one call per phrase not embedded there yet; under $0.01 for the whole bank), and the colour names of
-ranking_data/color_names.parquet into data/color_embeddings.npz, and the detail names of
-ranking_data/product_details.parquet into data/detail_embeddings.npz. The extracted features of
-every product are written as a short text (feature_text.py) and embedded into data/feature_embeddings.npz (one call
-per product whose text is new; about $0.07 for the pilot). The name and every description sentence of the products
-are embedded into data/sentence_embeddings.npz for the sentence ranking (sentences.py; one call per unique sentence
-not embedded there yet, about 31,000 calls and $0.06 for the pilot).
+"""Builds the search index and the embeddings of the ranking in data/; only what is new is embedded.
 
     python search_ui/prepare.py
     python search_ui/prepare.py --features data/processed/fashiongen/pilot_9922/products.parquet --status ready
-    python search_ui/prepare.py --no-concepts
 """
 import argparse
 import json

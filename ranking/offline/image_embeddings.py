@@ -1,13 +1,6 @@
-"""
-Embeddings of the enhanced front photos (`images_enhanced/` of the pilot, 1024 px) with the model and dimension of
-the product embeddings, written next to the original ones as embeddings/image_enhanced.parquet of the pilot (Git
-LFS); search_ui/data/image_embeddings_enhanced.npz keeps the progress. An image costs as many tokens as the original
-photo (258), so all products cost about $1.15.
+"""Embeddings of the 1024 px front photos, next to the original ones (about $1.15 for the pilot).
 
-    python search_ui/offline/image_embeddings.py             # plan only, no API calls
-    python search_ui/offline/image_embeddings.py --execute   # paid calls
-
-A rerun embeds only products missing from the file; the file is saved every SAVE_EVERY products.
+    python ranking/offline/image_embeddings.py [--execute]
 """
 import argparse
 import base64

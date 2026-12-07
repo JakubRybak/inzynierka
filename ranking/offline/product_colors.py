@@ -1,19 +1,7 @@
-"""
-Colours of every product, from its name and main photo, given offline by Gemini: one to three colours with a name,
-a colour family, a hex value and a share of the product.
+"""Colours of every product from its name and main photo, given by Gemini.
 
-    python search_ui/offline/product_colors.py --sample 50 --log pilot             # plan only, no API calls
-    python search_ui/offline/product_colors.py --sample 50 --log pilot --execute   # paid calls
-    python search_ui/offline/product_colors.py --batch --bucket <bucket> --execute # all products, Batch API
-
-Every call is logged in search_ui/data/product_colors/<log>.jsonl; a rerun colours only products missing from the
-log. The main log also rebuilds the colour dictionary ranking_data/color_names.parquet: every colour name of the
-products with its typical hex, family and product count; Gemini tells colour names from the other names the products
-got ("leopard print", "grey knit"), which are left out (about $0.001, logged in data/product_colors/names.jsonl).
---batch sends the same requests through Vertex AI batch prediction at half the price, with the photos in Cloud
-Storage (the ones uploaded for the concept scores are reused); the jobs are kept in data/product_colors/batch_<log>/
-state.json, so a rerun resumes them. The main log rebuilds ranking_data/product_colors.parquet. --review writes an HTML page with the photos and
-colour swatches.
+    python ranking/offline/product_colors.py --sample 50 --log pilot [--execute]
+    python ranking/offline/product_colors.py --batch --bucket <bucket> --execute   # all products, Batch API
 """
 import argparse
 import base64

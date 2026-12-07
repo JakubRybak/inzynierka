@@ -1,12 +1,6 @@
-"""
-Unit test report: runs every test suite of the repository under coverage and writes evaluation/unit_tests/unit_tests.md.
+"""Runs every test suite under coverage and writes unit_tests.md.
 
     python evaluation/unit_tests/unit_tests.py
-
-No test calls an API: the clients of Gemini, Jev, Cerebras and Cloud Storage are replaced by fakes. A test counts as
-an input/output test when it, or the setUp of its class, writes or reads files (temporary folders, JSON, Parquet,
-NumPy, SQLite, CSV). Coverage counts every Python file of each part of the code, also the ones no test imports, and
-also the parts that have no tests.
 """
 import ast
 from collections import Counter, defaultdict

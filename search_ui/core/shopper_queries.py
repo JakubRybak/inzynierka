@@ -1,8 +1,4 @@
-"""
-Real shopper queries for the suggestions of the search bar (ranking_data/shopper_queries.parquet, built by
-offline/amazonqac.py from AmazonQAC): clothing searches of Amazon US with how often each was searched. A typed text is
-finished by the most searched queries that start with it (most popular completion).
-"""
+"""Shopper queries for the suggestions (AmazonQAC): completion by prefix and a word model."""
 from bisect import bisect_left
 from collections import Counter, defaultdict
 import heapq
@@ -71,10 +67,7 @@ class QueryIndex:
 
 
 class WordModel:
-    """Which word follows which in the shopper queries, weighted by how often each query was searched: after two words
-    in queries of the same category, after one word in all queries, and on its own (an interpolated n-gram model). It
-    finishes the word being typed, or gives the next word, so a text that no shopper query starts with still gets
-    finished ("jeans for wint" -> "jeans for winter")."""
+    """Interpolated n-gram model of the shopper queries: finishes the word being typed or adds the next one."""
 
     WEIGHTS = (0.6, 0.3, 0.1)  # after two words of the category, after one word, on its own
     SCAN = 50  # words on their own looked at for a begun word

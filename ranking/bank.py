@@ -1,26 +1,4 @@
-"""
-The phrase bank: residual phrases seen before carry labels made offline by Gemini (ranking_data/phrase_bank.jsonl,
-offline/phrase_bank.py): their kind, negation, an English version and the concepts they ask for. Every residual phrase
-is embedded with the same model as the products (Gemini Embedding 2) and routed (route):
-- a phrase found in the bank takes its labels;
-- another phrase takes the labels of its nearest bank phrase when the similarity is at least NEAREST;
-- otherwise it takes the most similar colour name, detail names or concept name, each from its own threshold.
-A lightness word right before a colour in the query ("light" in "light pink dress", which a parser may split
-from the colour) is read as a shade, whatever the bank says about it alone ("light" there means lightweight). With the
-product colours (colours.py), a shade phrase gets a target colour: its bank hex, a colour name of the dictionary, or
-for a phrase the bank does not know, the nearest colour name when the similarity reaches colours.MATCH; a phrase
-labelled by a bank neighbour takes the nearest colour name, or else only the neighbour's lightness. With the product
-details (details.py), a detail phrase, an "other" phrase or a phrase the bank does not know gets the detail names it
-asks for ("z koronką" -> lace, lace trim), matched without its negation ("without pockets" -> pockets); a phrase
-labelled by a bank neighbour whose own text reaches no name takes the neighbour's ("z haftami" -> "z haftem" ->
-embroidery).
-A phrase is negated when the bank says so; a phrase the bank does not know is negated when it starts with a
-negation word followed by at most NEGATED_WORDS words (longer ones, such as "not in this lifetime tour", are
-usually slogans), and the rest of it is routed as a phrase of its own ("bez koronki" -> "koronki" -> lace).
-
-The routes give the terms the rankings add to the similarity of the whole query: adjustments() for hybrid (concept,
-colour, detail and negation terms) and sentence_terms() for the sentence ranking.
-"""
+"""Phrase bank: routes every residual phrase to what it asks for (concepts, a shade, details, a negation)."""
 from concurrent.futures import ThreadPoolExecutor
 import csv
 import json
@@ -212,10 +190,7 @@ class BankRanker:
         return self.colours.target(text, (vectors or {}).get(common.query_text(text)))
 
     def route(self, phrase, category, vector, query=None, vectors=None, lean=False):
-        """How a phrase is scored. vector: its query-format embedding (unused for a phrase found in the bank);
-        query: the whole query, to read a lightness word before a colour as a shade; vectors: the embeddings of
-        embed(), for the colour of a shade. lean: only the bank and the concept names decide, the product colours
-        and details are not consulted (the sentence ranking)."""
+        """How a phrase is scored; lean leaves out the product colours and details (the sentence ranking)."""
         colours, details = (None, None) if lean else (self.colours, self.details)
         text = normalize_phrase(phrase)
         shade = shade_phrase(text, query)
@@ -307,11 +282,7 @@ class BankRanker:
         return SHADE_IMAGE_WEIGHT if r["kind"] == "shade" else 1.0
 
     def prefetch(self, query, lean=False):
-        """Starts, before the parser returns the residual, the embeddings its phrases will probably need: every span
-        of one to SPAN_WORDS words of the query (the shortest first, at most PREFETCH; a span without its negation is
-        a shorter span) and, for a span the bank knows as a detail, its English version. lean (the sentence ranking):
-        the spans the bank does not know and the English versions of the others that have no stored embedding.
-        -> {text: future}."""
+        """Starts the embeddings the residual will probably need before the parser returns. -> {text: future}"""
         words = [w.strip(".,;:!?()\"") for w in normalize_phrase(query).split()]
         words = [w for w in words if w]
         texts = []
@@ -331,9 +302,7 @@ class BankRanker:
         return {t: self.prefetch_pool.submit(self.embedder, t) for t in texts}
 
     def embed(self, residual, query=None, prefetched=None, stats=None):
-        """The embeddings the phrases need, in parallel: a phrase the bank does not know (for the bank, colour, detail
-        and concept names), a lightness word with the colour after it ("light pink") for the colour names and a known
-        detail phrase for the detail names; text_score() embeds what it needs later."""
+        """The embeddings the phrases need, in parallel."""
         texts = set()
         for phrase in residual:
             text = normalize_phrase(phrase)
@@ -350,9 +319,7 @@ class BankRanker:
         return self.fetch(texts, {}, prefetched, stats)
 
     def fetch(self, texts, vectors, prefetched=None, stats=None):
-        """Adds the embeddings of the texts missing from vectors and returns vectors: from prefetched ({text: future},
-        see prefetch) when there, the others embedded now, in parallel. stats gets phrase_embeddings_early and
-        phrase_embeddings_late: how many came from prefetched and how many were embedded now."""
+        """Adds the embeddings missing from vectors, taken from prefetched when started there."""
         prefetched = prefetched or {}
         missing = sorted(set(texts) - set(vectors))
         late = {t: self.pool.submit(self.embedder, t) for t in missing if t not in prefetched}
@@ -370,12 +337,7 @@ class BankRanker:
         return vectors
 
     def adjustments(self, residual, cand, category, query=None, prefetched=None, stats=None):
-        """Terms the hybrid ranking adds to the similarity of the whole query, as z-scores within the candidates:
-        "concept" for an occasion, style or season phrase with concepts (or a concept matched by name), "negation"
-        for a negated phrase (its concept scores, details or colour, or its text signals) to be subtracted, "colour"
-        for a shade with a target colour, "detail" for a phrase with detail names. Other phrases add nothing. Every
-        route gets "term": the term it went to, or None, and "concepts_used" when its concept scores went into it.
-        -> (terms, routes)."""
+        """Terms hybrid adds to the similarity of the whole query, as z-scores. -> (terms, routes)"""
         residual = [p for p in residual if normalize_phrase(p)]
         vectors = self.embed(residual, query, prefetched=prefetched, stats=stats)
         routes = [self.route(p, category, vectors.get(common.query_text(normalize_phrase(p))), query, vectors)
@@ -402,12 +364,7 @@ class BankRanker:
         return terms, routes
 
     def sentence_terms(self, residual, cand, category, query=None, prefetched=None, stats=None):
-        """Terms of the sentence ranking, one or two for every phrase that is not skipped: "concept", the z-scores of
-        the concept scores of an occasion, style or season phrase (or of a concept matched by name), and "sentence",
-        how well the candidate's best sentence matches the phrase (sentences.py). A negated phrase gets both with a
-        minus. The sentences are matched with the English version of a phrase the bank knows (sentence_text). A
-        stored embedding is used when there is one (a bank phrase or a detail name), so mostly only phrases the bank
-        does not know are embedded. -> ([(term, phrase, column)], routes)."""
+        """Terms of the sentence ranking for every phrase. -> ([(term, phrase, column)], routes)"""
         residual = [p for p in residual if normalize_phrase(p)]
         texts = set()
         for phrase in residual:
@@ -440,10 +397,7 @@ class BankRanker:
         return terms, routes
 
     def sentence_text(self, text):
-        """The text a phrase is compared with the sentences of the products, without its negation: the bank's English
-        version of a phrase the bank knows ("haftu" -> embroidery, "na wesele" -> for a wedding), otherwise the phrase
-        itself. The descriptions are English, and a Polish word matches them much more weakly than its English
-        version."""
+        """The English text of a phrase, without its negation, to compare with the sentences."""
         if text not in self.exact and negated_text(text):
             text = bare_phrase(text)
         row = self.exact.get(text)
@@ -461,9 +415,7 @@ class BankRanker:
 
     @staticmethod
     def base_query(query, routes):
-        """The query the similarity of the whole query is computed for when it has negated phrases: the query without
-        them, since an embedding does not read a negation ("dress without puff sleeves" is close to dresses with
-        them). None when no negated phrase is found in the query or nothing else would be left."""
+        """The query without its negated phrases, or None: an embedding does not read a negation."""
         return without_phrases(query, [r["phrase"] for r in routes if r["negated"] and not r["skipped"]])
 
     @staticmethod

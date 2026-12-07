@@ -1,17 +1,7 @@
-"""
-Details of every product (lace, sequins, cable knit, a skull graphic, ripped knees), from its name, description and
-two photos, given offline by Gemini: each detail with a name and an extent (all-over, part or small).
+"""Details of every product from its name, description and two photos, given by Gemini.
 
-    python search_ui/offline/product_details.py --sample 120 --log pilot                     # plan only, no API calls
-    python search_ui/offline/product_details.py --sample 120 --log pilot --execute --review  # paid calls, review page
-    python search_ui/offline/product_details.py --batch --bucket <bucket> --execute          # all products, Batch API
-
-Every call is logged in search_ui/data/product_details/<log>.jsonl; a rerun asks only about products missing from
-the log. --sample takes products spread over the categories, half of them at random and half among those whose
-description names a detail, so that both plain and detailed products are checked. --review writes an HTML page with
-the photos, the description and the details. --batch sends the same requests through Vertex AI batch prediction at
-half the price, with the photos in Cloud Storage (the ones uploaded for the concept scores are reused). The main log
-rebuilds ranking_data/product_details.parquet.
+    python ranking/offline/product_details.py --sample 120 --log pilot [--execute] [--review]
+    python ranking/offline/product_details.py --batch --bucket <bucket> --execute   # all products, Batch API
 """
 import argparse
 import base64

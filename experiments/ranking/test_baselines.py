@@ -1,7 +1,4 @@
-"""Tests of the rankings of baselines.py, with the small catalogues of the search UI tests (no API calls).
-
-    python -m pytest experiments/ranking/test_baselines.py
-"""
+"""Tests of the baseline rankings on the small catalogues of the ranking tests."""
 import sys
 import tempfile
 import unittest

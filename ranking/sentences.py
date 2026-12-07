@@ -1,12 +1,4 @@
-"""
-Sentence signal of the ranking. A product is read as a list of short texts: its name and the sentences of its
-description ("Two-button placket at front.", "Velcro tabs at cuffs."). Every unique one is embedded verbatim, like the
-descriptions themselves (prepare.py), and kept in its first DIM dimensions. Two scores come from them:
-- whole(): how well the whole query matches the TOP most similar sentences of a candidate;
-- phrase(): how well one residual phrase matches the best sentence of a candidate. The similarity counts only by how
-  far it is above the phrase's typical similarity to a sentence (its median over all sentences), so a phrase that no
-  sentence speaks about ("for a funeral") adds almost nothing, without a threshold.
-"""
+"""Sentence signal: the name and description sentences of every product, matched to the query and its phrases."""
 from concurrent.futures import ThreadPoolExecutor
 import html
 import re
