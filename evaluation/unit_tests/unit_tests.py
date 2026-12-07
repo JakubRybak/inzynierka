@@ -26,7 +26,10 @@ SUITES = [  # (name, what it tests, path of its tests)
      "feature_extraction/tests"),
     ("feature extraction evaluation", "preparation, transport and scoring of the evaluation runs",
      "evaluation/feature_extraction/tests"),
-    ("query parsing", "the query schema and the two-step parser", "experiments/query_parsing/tests"),
+    ("query parsing experiments", "the query schema and the two-step parser", "experiments/query_parsing/tests"),
+    ("query parser", "the production parser", "query_parsing/tests"),
+    ("dataset preparation", "catalog preparation from Fashion-Gen", "dataset_preparation/tests"),
+    ("image processing", "image reading and writing of the image modules", "image_processing/tests"),
 ]
 SOURCES = ["search_ui", "ranking", "experiments", "evaluation", "feature_extraction", "query_parsing"]
 PARTS = [  # (part of the code, path prefix), the first matching prefix wins
