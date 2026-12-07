@@ -2,7 +2,6 @@ import json
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 from pathlib import Path
 
 import pandas as pd

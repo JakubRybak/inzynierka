@@ -18,7 +18,6 @@ counts, examples and nearest existing concept.
 import argparse
 from collections import Counter, defaultdict
 import re
-import csv
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -189,7 +188,7 @@ def analyze():
     names = list(phrases)
     meta = json.loads((common.DATA / common.META).read_text(encoding="utf-8"))
     embedder = common.QueryEmbedder(meta["model"], meta["dim"])
-    vectors = common.embed_texts(names, [common.query_text(n) for n in names], embedder, OUT / "phrase_embeddings.npz")
+    common.embed_texts(names, [common.query_text(n) for n in names], embedder, OUT / "phrase_embeddings.npz")
     stored = np.load(OUT / "phrase_embeddings.npz")
     V = stored["vectors"]
     rows = pd.read_parquet(common.DATA / concepts.FILE)

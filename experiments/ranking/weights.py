@@ -17,7 +17,8 @@ import numpy as np
 from sklearn.linear_model import LogisticRegression
 
 import evaluate as ev
-from evaluate import common, server
+from evaluate import common
+import hybrid
 from cache import CachedEmbedder
 
 FOLDS = 5
@@ -38,8 +39,8 @@ def columns(engine, q):
     cand = np.array(q["candidates"])
     v = {k: common.normalize(f.result()) for k, f in engine.query_vectors(q["query"]).items()}
     terms, routes = engine.bank.adjustments(q["residual"], cand, q["category"], query=q["query"])
-    zi = server.image_z(engine.I[cand] @ v["i"], engine.has_image[cand])
-    asks = server.asks_colour(q["filters"], routes)
+    zi = hybrid.image_z(engine.I[cand] @ v["i"], engine.has_image[cand])
+    asks = hybrid.asks_colour(q["filters"], routes)
     zero = np.zeros(len(cand))
     out = dict(description=z(engine.T[cand] @ v["t"]), image=zi, image_colour=zi if asks else zero,
                features=z(engine.F[cand] @ v["t"]))
@@ -49,15 +50,15 @@ def columns(engine, q):
 
 
 def ui_score(c, asks, drop=(), image_weight=None):
-    """The score of the search UI (server.query_similarity + combine), without the parts in drop."""
-    w = image_weight if image_weight is not None else (server.COLOUR_IMAGE_WEIGHT if asks else 1.0)
+    """The score of the search UI (hybrid.Ranker.query_similarity + combine), without the parts in drop."""
+    w = image_weight if image_weight is not None else (hybrid.COLOUR_IMAGE_WEIGHT if asks else 1.0)
     base = [(1.0, c["description"]), (w, c["image"]), (1.0, c["features"])]
     names = ("description", "image", "features")
     base = [(a, x) for (a, x), n in zip(base, names) if n not in drop]
     score = sum(a * x for a, x in base) / max(sum(a for a, _ in base), 1e-9) if base else 0 * c["description"]
     for kind, sign in (("concept", 1), ("colour", 1), ("detail", 1), ("negation", -1)):
         if kind not in drop:
-            score = score + sign * server.HYBRID[kind] * c[kind]
+            score = score + sign * hybrid.HYBRID[kind] * c[kind]
     return score
 
 
@@ -130,7 +131,7 @@ def main():
             tops[name][qid] = top
             new.setdefault(qid, set()).update(p for p in top if p not in grades.get(qid, {}))
     base = {qid: ev.metrics(t, grades.get(qid, {})) for qid, t in tops["ui (current)"].items()}
-    lines = [f"| variant | nDCG@10 | vs current [95% CI] | wins / losses | ungraded in top 10 |", "| --- | ---: | ---: | ---: | ---: |"]
+    lines = ["| variant | nDCG@10 | vs current [95% CI] | wins / losses | ungraded in top 10 |", "| --- | ---: | ---: | ---: | ---: |"]
     for name, t in tops.items():
         m = {qid: ev.metrics(top, grades.get(qid, {})) for qid, top in t.items()}
         nd = [x["ndcg"] for x in m.values() if x["ndcg"] is not None]

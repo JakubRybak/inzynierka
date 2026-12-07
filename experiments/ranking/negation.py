@@ -23,13 +23,13 @@ import argparse
 from collections import defaultdict
 from datetime import datetime, timezone
 import json
-import random
 
 import numpy as np
 import pandas as pd
 
 import evaluate as ev
-from evaluate import bank, common, server
+from evaluate import bank, common
+import hybrid
 import judge
 from cache import CachedEmbedder
 import vertex  # noqa: E402
@@ -119,7 +119,7 @@ def score_with(engine, cand, vt, vi):
     """The whole-query similarity of the search UI (description, image, features) for given query vectors."""
     s_t, s_i = engine.T[cand] @ vt, engine.I[cand] @ vi
     every = np.ones(len(cand), bool)
-    parts = [server._z(s_t, every), server.image_z(s_i, engine.has_image[cand]), server._z(engine.F[cand] @ vt, every)]
+    parts = [hybrid._z(s_t, every), hybrid.image_z(s_i, engine.has_image[cand]), hybrid._z(engine.F[cand] @ vt, every)]
     return sum(parts) / 3
 
 
@@ -144,11 +144,11 @@ def run():
         terms, routes = engine.bank.adjustments(q["residual"], cand, q["category"], query=q["query"])
         neg = sum(terms["negation"], np.zeros(len(cand)))
         base_score = score_with(engine, cand, v(base, 1), v(base, 0))
-        scores = dict(whole=whole, ui=base_score - server.HYBRID["negation"] * neg)
+        scores = dict(whole=whole, ui=base_score - hybrid.HYBRID["negation"] * neg)
         for a in ALPHAS:
             sub = score_with(engine, cand, unit(v(base, 1) - a * v(detail, 1)), unit(v(base, 0) - a * v(detail, 0)))
             scores[f"subtract_{a:g}"] = sub
-            scores[f"subtract_{a:g}+ui"] = sub - server.HYBRID["negation"] * neg
+            scores[f"subtract_{a:g}+ui"] = sub - hybrid.HYBRID["negation"] * neg
         tops = {m: [str(pid[cand[i]]) for i in np.argsort(-s, kind="stable")[:ev.K]] for m, s in scores.items()}
         for m, top in tops.items():
             runs.append(dict(id=q["id"], method=m, top=top, base=base, detail_text=detail,

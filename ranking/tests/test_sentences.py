@@ -11,7 +11,7 @@ import common  # noqa: E402
 import parser_adapter as pa  # noqa: E402
 import sentences  # noqa: E402
 import server  # noqa: E402
-from test_bank import Embedder, products, ranker, vector  # noqa: E402
+from test_bank import Embedder, ranker, vector  # noqa: E402
 
 E = np.eye(8, dtype=np.float32)
 # three products: a name and one or two sentences each; the vectors say what a sentence is about
