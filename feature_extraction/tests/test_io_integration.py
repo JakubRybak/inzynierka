@@ -1,0 +1,257 @@
+"""Production I/O and pipeline integration with temporary data and a fake HTTP service."""
+import copy
+import csv
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from PIL import Image
+import pyarrow.parquet as pq
+
+from feature_extraction.data import load_inputs
+from feature_extraction.pipeline import apply_response, run
+from feature_extraction.storage import JSON_COLUMNS, export_products, read_jsonl
+
+
+GOLD = {
+    'gender': 'Men', 'colors': ['Black'], 'main_composition': {'Cotton': 100},
+    'pattern': 'Solid', 'sleeve_length': 'Short Sleeve', 'fit': 'Regular',
+    'length': 'Regular', 'neckline': 'Crewneck',
+}
+
+
+class ReferenceFixture:
+    """Fixed valid examples; retrieval/embeddings are outside these pipeline tests."""
+    def __init__(self, *args):
+        self.bank = {}
+
+    def examples(self, record):
+        examples = [
+            {'record': {**record, 'product_id': f'reference-{i}', 'status': 'ready',
+                        'features': copy.deepcopy(GOLD)},
+             'source': {'name': f'Reference {i}', 'description': 'Plain cotton tee'},
+             'images': []}
+            for i in range(2)
+        ]
+        return examples, []
+
+    def add(self, record):
+        if record['status'] == 'ready':
+            self.bank[record['product_id']] = record
+        return record['status'] == 'ready'
+
+
+class HTTPResponse:
+    status_code = 200
+    ok = True
+    text = ''
+
+    def __init__(self, data):
+        self.data = data
+
+    def json(self):
+        return self.data
+
+
+class FakeVertex:
+    """Exercise the real request client, response decoder and durable attempt files."""
+    def __init__(self, invalid=False):
+        self.invalid = invalid
+        self.requests = []
+
+    def post(self, model, method, body, timeout):
+        self.requests.append((method, copy.deepcopy(body)))
+        if method == 'countTokens':
+            return HTTPResponse({'totalTokens': 100})
+        fields = body['generationConfig']['responseSchema']['properties']['features']['properties']
+        response = {
+            'product_status': 'ok', 'product_reason': '',
+            'features': {key: copy.deepcopy(GOLD[key]) for key in fields},
+            'outside_schema_reasons': {'colors': 'Unrequested explanation'} if self.invalid else {},
+        }
+        return HTTPResponse({
+            'usageMetadata': {'promptTokenCount': 100, 'candidatesTokenCount': 20},
+            'candidates': [{'finishReason': 'STOP',
+                            'content': {'parts': [{'text': json.dumps(response)}]}}],
+        })
+
+
+class FeatureIOIntegrationTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        self.dataset = self.root / 'catalog'
+        self.dataset.mkdir()
+        self.settings = {
+            'dataset': str(self.dataset), 'splits': ['train'], 'categories': ['T-shirts'],
+            'selection': str(self.root / 'selection.csv'),
+            'references': str(self.root / 'references.jsonl'),
+            'embeddings': str(self.root / 'embeddings'), 'artifacts': str(self.root / 'artifacts'),
+            'api': {
+                'model': 'fake-offline', 'thinking_level': 'LOW', 'media_resolution': 'MEDIA_RESOLUTION_MEDIUM',
+                'temperature': 0, 'max_output_tokens': 2048, 'max_input_tokens': 20000,
+                'budget_usd': 1., 'input_usd_per_million': .30, 'output_usd_per_million': 2.50,
+                'max_attempts': 1, 'timeout_seconds': 1, 'retry_delay_seconds': 0,
+            },
+        }
+        self.folder = self.root / 'artifacts/runs/integration'
+        self.write_catalog()
+
+    def write_csv(self, path, rows, fields):
+        with path.open('w', encoding='utf-8', newline='') as stream:
+            writer = csv.DictWriter(stream, fieldnames=fields)
+            writer.writeheader()
+            writer.writerows(rows)
+
+    def write_catalog(self, *, selection=('target',), excluded=False):
+        products = [dict(product_id=pid, section='Tops', category='T-shirts', gender='Men',
+                         brand='Marka Łódź', name=f'Black tee {pid}',
+                         description='Short sleeve cotton jersey t-shirt. Crewneck collar. Regular fit.',
+                         composition='unrecognizable composition' if excluded and pid == 'excluded' else '100% cotton.')
+                    for pid in ('target', 'second', 'excluded', 'unselected')]
+        images = []
+        for pid in ('target', 'second', 'excluded', 'unselected'):
+            for pose in (1, 3):
+                image_path = f'{pid}_{pose}.png'
+                Image.new('RGB', (2, 2), (10, 20, 30)).save(self.dataset / image_path)
+                images.append(dict(product_id=pid, image_id=f'{pid}-{pose}', pose=f'id_gridfs_{pose}',
+                                   image_path=image_path))
+        self.write_csv(self.dataset / 'products_train.csv', products, list(products[0]))
+        self.write_csv(self.dataset / 'images_train.csv', images, list(images[0]))
+        self.write_csv(Path(self.settings['selection']), [{'product_id': p} for p in selection], ['product_id'])
+
+    def offline_run(self, vertex):
+        with patch('feature_extraction.pipeline.ReferenceBank', ReferenceFixture), \
+             patch('feature_extraction.llm.client.VertexSession', return_value=vertex):
+            return run(self.settings, 'integration', execute=True)
+
+    def test_loader_joins_real_csv_products_and_images_in_selection_order(self):
+        self.write_catalog(selection=('second', 'target'))
+        ids, source, images, references, configs, schemas = load_inputs(self.settings)
+        self.assertEqual(ids, ['second', 'target'])
+        self.assertEqual(set(source), {'second', 'target'})
+        self.assertEqual(source['target']['brand'], 'Marka Łódź')
+        self.assertEqual(references, [])
+        self.assertIn(('Tops', 'T-shirts'), configs)
+        self.assertIn(('Tops', 'T-shirts'), schemas)
+        for pid in ids:
+            self.assertEqual([r['image_id'] for r in images[pid]], [f'{pid}-1', f'{pid}-3'])
+            self.assertTrue(all(Path(r['path']).is_file() for r in images[pid]))
+            self.assertTrue(all(r['product_id'] == pid for r in images[pid]))
+
+    def test_loader_rejects_missing_or_duplicate_selection_ids(self):
+        for selection, message in [(('missing',), 'missing'), (('target', 'target'), 'duplicate')]:
+            with self.subTest(selection=selection):
+                self.write_catalog(selection=selection)
+                with self.assertRaisesRegex(ValueError, message):
+                    load_inputs(self.settings)
+
+    def test_full_pipeline_uses_only_missing_features_and_writes_merged_outputs(self):
+        vertex = FakeVertex()
+        summary = self.offline_run(vertex)
+        self.assertTrue(summary['complete'])
+        records = read_jsonl(self.folder / 'products.jsonl')
+        self.assertEqual(len(records), 1)
+        final = records[0]
+        self.assertEqual(final['status'], 'ready')
+        self.assertEqual(final['features'], GOLD)
+        original = read_jsonl(self.folder / 'keywords.jsonl')[0]
+        requested = next(body['generationConfig']['responseSchema']['properties']['features']['properties']
+                         for method, body in vertex.requests if method == 'generateContent')
+        self.assertEqual(set(requested), set(GOLD) - set(original['features']))
+        self.assertNotIn('main_composition', requested)
+        self.assertEqual(final['features']['main_composition'], original['features']['main_composition'])
+        self.assertEqual(final['feature_metadata']['main_composition']['source'], 'parser')
+        self.assertEqual(final['feature_metadata']['colors']['source'], 'llm')
+        self.assertTrue((self.folder / 'products.parquet').is_file())
+        attempt = json.loads((self.folder / 'requests/target_attempt_1.json').read_text())
+        self.assertEqual(attempt['status'], 'completed')
+        self.assertEqual(attempt['images'][0]['path'], str((self.dataset / 'target_1.png').resolve()))
+
+    def test_excluded_product_is_saved_but_never_sent_to_model(self):
+        self.write_catalog(selection=('excluded', 'target'), excluded=True)
+        vertex = FakeVertex()
+        summary = self.offline_run(vertex)
+        self.assertTrue(summary['complete'])
+        records = {r['product_id']: r for r in read_jsonl(self.folder / 'products.jsonl')}
+        self.assertEqual(records['excluded']['status'], 'excluded')
+        self.assertTrue(any(r['feature'] == 'main_composition' for r in records['excluded']['exclusion_reasons']))
+        self.assertEqual(records['target']['status'], 'ready')
+        self.assertEqual(sum(method == 'generateContent' for method, _ in vertex.requests), 1)
+        self.assertFalse((self.folder / 'requests/excluded_prompt.json').exists())
+        self.assertEqual(sorted(p.name for p in (self.folder / 'requests').glob('*_attempt_*.json')),
+                         ['target_attempt_1.json'])
+
+    def test_invalid_llm_response_is_recorded_without_overwriting_rule_features(self):
+        self.offline_run(FakeVertex(invalid=True))
+        original = read_jsonl(self.folder / 'keywords.jsonl')[0]
+        final = read_jsonl(self.folder / 'products.jsonl')[0]
+        self.assertEqual(final['status'], 'needs_review')
+        self.assertEqual(final['product_status'], 'processing_error')
+        self.assertIn('Reasons must match', final['product_reason'])
+        self.assertEqual(final['features'], original['features'])
+        self.assertNotIn('colors', final['features'])
+        saved = json.loads((self.folder / 'requests/target_attempt_1.json').read_text())
+        self.assertIn('colors', saved['parsed_output']['outside_schema_reasons'])
+        self.assertEqual(saved['status'], 'completed')  # Successful HTTP/JSON, failed business validation.
+
+    def test_jsonl_and_parquet_roundtrip_preserves_nested_values_and_metadata(self):
+        records = [
+            dict(product_id='001', brand='Marka Łódź', section='Tops', category='T-shirts',
+                 features={'colors': ['Black', 'White'], 'main_composition': {'Cotton': 97.5, 'Elastane': 2.5}},
+                 feature_metadata={'colors': {'source': 'llm', 'evidence': {'call_id': 'r/001/1'}}},
+                 status='ready', exclusion_reasons=[], outside_schema_reasons={},
+                 llm_metadata={'usage': {'promptTokenCount': 100}, 'note': 'a,b\n"quoted"'})
+        ]
+        export_products(self.root / 'export', iter(records))
+        self.assertEqual(read_jsonl(self.root / 'export/products.jsonl'), records)
+        parquet = pq.read_table(self.root / 'export/products.parquet').to_pylist()
+        for record in parquet:
+            for name in JSON_COLUMNS & record.keys():
+                record[name] = json.loads(record[name])
+        self.assertEqual(parquet, records)
+        self.assertFalse(list((self.root / 'export').glob('*.tmp')))
+
+    def test_pipeline_resume_reuses_paid_response_after_interruption(self):
+        self.write_catalog(selection=('target', 'second'))
+        vertex = FakeVertex()
+        def interrupt_after_second_response(original, parsed, metadata):
+            if original['product_id'] == 'second':
+                raise KeyboardInterrupt('simulated interruption after paid response')
+            return apply_response(original, parsed, metadata)
+        with patch('feature_extraction.pipeline.apply_response', side_effect=interrupt_after_second_response):
+            with self.assertRaises(KeyboardInterrupt):
+                self.offline_run(vertex)
+        first = read_jsonl(self.folder / 'products.jsonl')
+        self.assertEqual([r['product_id'] for r in first], ['target'])
+        self.assertEqual(sum(method == 'generateContent' for method, _ in vertex.requests), 2)
+        previous_attempt = (self.folder / 'requests/target_attempt_1.json').read_bytes()
+        summary = self.offline_run(vertex)
+        self.assertTrue(summary['complete'])
+        self.assertEqual([r['product_id'] for r in read_jsonl(self.folder / 'products.jsonl')], ['target', 'second'])
+        self.assertEqual(sum(method == 'generateContent' for method, _ in vertex.requests), 2)
+        self.assertEqual((self.folder / 'requests/target_attempt_1.json').read_bytes(), previous_attempt)
+        self.assertEqual(len(list((self.folder / 'requests').glob('*_attempt_*.json'))), 2)
+
+    def test_corrupt_checkpoint_fails_without_overwriting_outputs_or_new_api_calls(self):
+        vertex = FakeVertex()
+        self.offline_run(vertex)
+        products = self.folder / 'products.jsonl'
+        corrupted = b'{"product_id": "target", BROKEN\n'
+        products.write_bytes(corrupted)
+        snapshot_before = (self.folder / 'config.json').read_bytes()
+        parquet_before = (self.folder / 'products.parquet').read_bytes()
+        requests_before = copy.deepcopy(vertex.requests)
+        with self.assertRaises(json.JSONDecodeError):
+            self.offline_run(vertex)
+        self.assertEqual(products.read_bytes(), corrupted)
+        self.assertEqual((self.folder / 'config.json').read_bytes(), snapshot_before)
+        self.assertEqual((self.folder / 'products.parquet').read_bytes(), parquet_before)
+        self.assertEqual(vertex.requests, requests_before)
+
+
+if __name__ == '__main__':
+    unittest.main()
