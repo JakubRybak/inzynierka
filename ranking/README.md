@@ -28,6 +28,8 @@ The search page (`search_ui/`) calls the ranking after the filters. This is the 
 | `offline/` | the scripts that made `data/` with Gemini (below) |
 | `tests/` | unit tests, which make no API calls |
 
+The packages it needs are those of `search_ui/requirements.txt`.
+
 ## Rankings
 
 The page offers these rankings:

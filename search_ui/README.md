@@ -30,8 +30,7 @@ of the products for the `sentences` ranking: about 31,000 calls and $0.06 for th
 
 **Requirements**
 
-- Python packages: `pandas`, `numpy`, `pyarrow`, `pyyaml`, `google-genai`, `google-auth`, `requests`, `httpx`,
-  `scikit-learn`, `scipy`, `Pillow`.
+- Python packages, for the page and the ranking: `pip install -r search_ui/requirements.txt`.
 - Vertex AI access, because every search embeds the query:
   ```sh
   gcloud auth application-default login
