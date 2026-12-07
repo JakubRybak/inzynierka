@@ -80,3 +80,24 @@ keyword color assignments. They retain their original provenance. Run extraction
 under a new run name to regenerate product colors with the current rules; the
 pipeline rejects resuming an old run after code/configuration changes.
 Manually annotated reference products remain examples and retain their labels.
+
+## Automated tests
+
+Tests use Python's standard `unittest` and live next to their modules. From the repository root:
+
+```bash
+# Production code plus experiment/evaluation tooling
+.venv/bin/python run_tests.py
+
+# Production modules only
+.venv/bin/python run_tests.py --suite production
+
+# Experiment/evaluation tooling only
+.venv/bin/python run_tests.py --suite tooling
+```
+
+The runner blocks network connections and DNS calls: API replies are simulated, and tests do not download model weights or require GPU access. Tiny catalog/image fixtures are created in temporary directories. Test dependencies come from the module requirements (including h5py, NumPy, Pillow, PyArrow, PyYAML, google-auth and requests); use the project's configured virtual environment. One existing regression test inspects the local pilot cache when its configuration is available and otherwise reports a skip.
+
+Each invocation writes `test_reports/unittest.log` and `test_reports/summary.json`, including test counts per module, failures, errors, skipped tests, duration and test-source hashes. Reports are generated locally and ignored by Git. Use `--report-dir <directory>` to retain separate runs. The command exits nonzero when tests fail. Counts refer to test methods; methods using `subTest` cover multiple inputs.
+
+Production suites are in `query_parsing/tests/`, `dataset_preparation/tests/`, `image_processing/tests/` and `feature_extraction/tests/`. Tooling suites remain in `experiments/query_parsing/tests/` and `evaluation/feature_extraction/tests/`; these are reported separately by module and do not imply coverage of production copies.
