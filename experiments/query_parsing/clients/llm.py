@@ -17,12 +17,15 @@ import requests
 from ..core.catalog import (
     build_cerebras_full_schema,
     build_cerebras_open_schema,
+    build_cerebras_single_schema,
     build_vertex_full_schema,
     validate_response,
 )
-from ..core.few_shots import PER_CATEGORY_FEW_SHOTS
+from ..core.few_shots import CATEGORY_FEW_SHOTS, PER_CATEGORY_FEW_SHOTS
 from ..core.prompts_loader import (
     load_category_prompt_configs,
+    load_category_classification_prompt,
+    load_single_prompt,
     load_feature_definitions_prompt,
     load_full_extraction_prompt,
     load_open_extraction_prompt,
@@ -101,15 +104,48 @@ def build_full_system_prompt(
         for ex in shots
     )
 
-    return full_cfg["system_template"].format(
+    rules = full_cfg["rules_template"].format(
         category=category,
         category_upper=category.upper(),
         single_feats=", ".join(single_feats),
         multi_feats=", ".join(multi_feats),
         equals_set_examples=equals_set_examples,
         substyle_lines=substyle_lines,
+    )
+    return full_cfg["system_template"].format(
+        category=category, category_upper=category.upper(), rules_text=rules,
         defs_text=defs_text,
         examples_text=examples_text,
+    )
+
+
+def build_single_system_prompt(catalog):
+    classification = load_category_classification_prompt()
+    full = load_full_extraction_prompt()
+    definitions = {}
+    sections = []
+    for category, features in catalog.items():
+        sections.append(f"{category}: {classification['categories'][category]}")
+        for name, spec in features.items():
+            definition = f"{name} ({', '.join(spec['operators'])})\n{spec['definition']}"
+            definitions.setdefault(definition, []).append(category)
+        sections.extend(_category_narrow_substyle_rules(category, features))
+
+    rules = full["rules_template"].format(
+        category="selected category", category_upper="THE SELECTED CATEGORY",
+        single_feats="see feature operators below", multi_feats="see feature operators below",
+        equals_set_examples=full["equals_set_base"] + full["equals_set_lining_suffix"],
+        substyle_lines="Apply the substyle rules listed under the selected category.",
+    )
+    return load_single_prompt()["system_template"].format(
+        classification_examples=json.dumps(CATEGORY_FEW_SHOTS, ensure_ascii=False),
+        classification=classification["instructions"], outside=classification["outside_description"],
+        rules=rules, categories="\n".join(sections),
+        definitions="\n\n".join(f"{', '.join(categories)}\n{definition}"
+                                for definition, categories in definitions.items()),
+        examples="\n".join(json.dumps({"query": ex["query"], "category": category, **ex["output"]},
+                                      ensure_ascii=False)
+                           for category in catalog for ex in PER_CATEGORY_FEW_SHOTS[category]),
     )
 
 
@@ -178,6 +214,23 @@ def build_open_user_message(
 build_auxiliary_user_message = build_open_user_message
 
 
+class InvalidModelResponse(ValueError):
+    """A completed model response that cannot be used by the parser."""
+
+    def __init__(self, message, raw_response, latency_seconds, cost_usd=0.0):
+        super().__init__(message)
+        self.raw_response = raw_response
+        self.latency_seconds = latency_seconds
+        self.cost_usd = cost_usd
+
+
+def validate_model_response(raw, category, catalog, elapsed, cost=0.0, **kwargs):
+    try:
+        return validate_response(raw, category, catalog, **kwargs)
+    except (ValueError, KeyError, TypeError) as error:
+        raise InvalidModelResponse(str(error), raw, elapsed, cost) from error
+
+
 @dataclass
 class LLMCallResult:
     parsed: Dict[str, Any]
@@ -242,7 +295,7 @@ class VertexGeminiClient:
                 "responseMimeType": "application/json",
                 "responseSchema": schema,
                 "temperature": 0.0,
-                "maxOutputTokens": 512,
+                "maxOutputTokens": 2048,
             },
         }
         with self.lock:
@@ -274,8 +327,11 @@ class VertexGeminiClient:
             raise RuntimeError(f"Vertex Gemini returned no candidates: {raw}")
         parts = candidates[0].get("content", {}).get("parts", [])
         text = "".join(part.get("text", "") for part in parts if not part.get("thought"))
-        parsed_raw = json.loads(text)
-        validated = validate_response(parsed_raw, category, catalog, open_only=False)
+        try:
+            parsed_raw = json.loads(text)
+        except (ValueError, TypeError) as error:
+            raise InvalidModelResponse(str(error), text, elapsed) from error
+        validated = validate_model_response(parsed_raw, category, catalog, elapsed, open_only=False)
 
         usage = raw.get("usageMetadata", {})
         in_tok = usage.get("promptTokenCount", 0)
@@ -329,7 +385,7 @@ class CerebrasClient:
                 {"role": "user", "content": user_msg},
             ],
             "temperature": 0,
-            "max_completion_tokens": 512,
+            "max_completion_tokens": 2048,
             "reasoning_effort": self.reasoning_effort,
             "response_format": {
                 "type": "json_schema",
@@ -366,10 +422,38 @@ class CerebrasClient:
                         continue
                     raise RuntimeError(f"Cerebras ({self.model}) network error: {e}") from e
 
-        content = raw["choices"][0]["message"]["content"]
-        parsed_raw = json.loads(content)
+        content = raw["choices"][0]["message"].get("content")
+        try:
+            parsed_raw = json.loads(content)
+        except (ValueError, TypeError) as error:
+            raise InvalidModelResponse(str(error), content, elapsed) from error
         usage = raw.get("usage", {})
         return parsed_raw, elapsed, usage
+
+    def extract_single(self, query, catalog) -> LLMCallResult:
+        schema = build_cerebras_single_schema(catalog)
+        raw, elapsed, usage = self._post_structured(
+            build_single_system_prompt(catalog), f"Query: {query}", "query_single_extraction", schema
+        )
+        original = dict(raw)
+        try:
+            if set(raw) != {"category", "filters", "residual"}:
+                raise ValueError("Expected category, filters and residual")
+            category = raw["category"]
+            content = {key: raw[key] for key in ("filters", "residual")}
+            if category == "outside":
+                if content != {"filters": [], "residual": []}:
+                    raise ValueError("Outside queries require empty filters and residual")
+                validated = {"category": None, **content}
+            else:
+                if category not in catalog:
+                    raise ValueError(f"Unknown category: {category}")
+                validated = {"category": category, **validate_response(content, category, catalog)}
+        except (ValueError, KeyError, TypeError) as error:
+            in_rate, out_rate = PRICING.get(self.model, (0.0, 0.0))
+            cost = usage.get("prompt_tokens", 0) * in_rate + usage.get("completion_tokens", 0) * out_rate
+            raise InvalidModelResponse(str(error), original, elapsed, cost) from error
+        return self._result(validated, elapsed, usage)
 
     def extract_full(
         self,
@@ -383,7 +467,10 @@ class CerebrasClient:
         parsed_raw, elapsed, usage = self._post_structured(
             sys_prompt, user_msg, "query_full_extraction", schema
         )
-        validated = validate_response(parsed_raw, category, catalog, open_only=False)
+        validated = validate_model_response(parsed_raw, category, catalog, elapsed, open_only=False)
+        return self._result(validated, elapsed, usage)
+
+    def _result(self, validated, elapsed, usage) -> LLMCallResult:
         in_rate, out_rate = PRICING.get(self.model, (0.0, 0.0))
         cost = usage.get("prompt_tokens", 0) * in_rate + usage.get("completion_tokens", 0) * out_rate
         self.total_cost_usd += cost
@@ -408,7 +495,7 @@ class CerebrasClient:
         parsed_raw, elapsed, usage = self._post_structured(
             sys_prompt, user_msg, "query_open_extraction", schema
         )
-        validated = validate_response(parsed_raw, category, catalog, open_only=True)
+        validated = validate_model_response(parsed_raw, category, catalog, elapsed, open_only=True)
         in_rate, out_rate = PRICING.get(self.model, (0.0, 0.0))
         cost = usage.get("prompt_tokens", 0) * in_rate + usage.get("completion_tokens", 0) * out_rate
         self.total_cost_usd += cost

@@ -1,0 +1,66 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from experiments.query_parsing.benchmark.run import run_benchmark
+from experiments.query_parsing.clients.jev import category_payload
+from experiments.query_parsing.clients.llm import CerebrasClient, build_single_system_prompt
+from experiments.query_parsing.core.catalog import load_query_catalog
+from experiments.query_parsing.parser import QueryParser
+
+
+class SingleExtractionTests(unittest.TestCase):
+    def test_prompt_covers_every_category_and_definition(self):
+        catalog = load_query_catalog()
+        prompt = build_single_system_prompt(catalog)
+        for category, features in catalog.items():
+            self.assertIn(category, prompt)
+            for spec in features.values():
+                self.assertIn(spec["definition"], prompt)
+
+    def test_same_classification_examples_as_jev(self):
+        examples = category_payload("test")["state"]["EXAMPLES_NOT_CURRENT_QUERY"]
+        prompt = build_single_system_prompt(load_query_catalog())
+        self.assertIn(json.dumps(examples, ensure_ascii=False), prompt)
+
+    def test_one_call_and_no_jev(self):
+        parser = QueryParser()
+        with patch.object(parser, "_get_jev", side_effect=AssertionError), patch.object(
+            CerebrasClient, "_post_structured"
+        ) as post, patch.dict("os.environ", {"CEREBRAS_API_KEY": "test"}):
+            for name in ("single_qwen", "single_gpt_oss"):
+                post.return_value = ({"category": "Dresses", "filters": [], "residual": ["for work"]}, 0.5, {})
+                result = parser.parse("dress for work", name, include_meta=True)
+                self.assertEqual(result["residual"], ["for work"])
+                self.assertEqual(result["_meta"]["total_latency_seconds"], 0.5)
+            self.assertEqual(post.call_count, 2)
+
+    def test_invalid_response_is_saved_and_resume_does_not_repeat_it(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict("os.environ", {"CEREBRAS_API_KEY": "test"}), patch.object(
+            CerebrasClient, "_post_structured"
+        ) as post:
+            post.return_value = ({"category": "outside", "filters": [], "residual": ["invalid"]}, 0.5, {})
+            path = Path(tmp) / "result.json"
+            for _ in range(2):
+                result = run_benchmark(configs=["single_qwen"], size=2, output_path=path)
+                summary = result["summaries"]["single_qwen"]
+                self.assertEqual(summary["admissibility"]["invalid"], 2)
+                self.assertEqual(summary["full_query_exact"], 0)
+                for query in result["queries"]:
+                    stage = query["stages"]["single_qwen"]
+                    self.assertEqual(stage["raw_response"]["residual"], ["invalid"])
+                    self.assertIn("Outside", stage["error"])
+            self.assertEqual(post.call_count, 2)
+
+    def test_single_only_benchmark_and_resume(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict("os.environ", {"CEREBRAS_API_KEY": "test"}), patch(
+            "experiments.query_parsing.benchmark.run.JevClient", side_effect=AssertionError
+        ), patch.object(CerebrasClient, "_post_structured") as post:
+            post.side_effect = lambda *args: ({"category": "outside", "filters": [], "residual": []}, 0.5, {})
+            configs = ["single_qwen", "single_gpt_oss"]
+            for _ in range(2):
+                result = run_benchmark(configs=configs, size=1, output_path=Path(tmp) / "run.json")
+                self.assertEqual(set(result["summaries"]), set(configs))
+            self.assertEqual(post.call_count, 2)

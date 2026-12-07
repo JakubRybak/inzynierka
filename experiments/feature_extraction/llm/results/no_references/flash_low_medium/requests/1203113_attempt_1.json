@@ -1,0 +1,293 @@
+{
+  "call_id": "flash_low_medium/1203113/1",
+  "product_id": "1203113",
+  "attempt": 1,
+  "status": "completed",
+  "started_at_utc": "2026-12-06T17:58:46.624309+00:00",
+  "request_sha256": "e1cdf17bb2c134027f181e3a9a6f01b97f5b821a8ac20db98d897584f0f44646",
+  "images": [
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/1203113/1203113_id_gridfs_1.png",
+      "sha256": "45a25266a774670a2b914aeed83af73de873ad2b6afee4c0613dd657a6df76a0"
+    },
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/1203113/1203113_id_gridfs_2.png",
+      "sha256": "8d3199fc683fe86ab4cd49383a5ca872f972bbca4b16f42620e9a5a999c2ccea"
+    },
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/1203113/1203113_id_gridfs_3.png",
+      "sha256": "582997f55db8976cc0b59f53b409dcb57f2a42374964a42b01150f62f65386d0"
+    },
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/1203113/1203113_id_gridfs_4.png",
+      "sha256": "61c80cae438f02ade65c8dd53a88d8e46ed823cf140d63c92240fe7bc2b02c69"
+    }
+  ],
+  "neighbors": [],
+  "references_enabled": false,
+  "model": "gemini-3.8-flash",
+  "generation_config": {
+    "responseMimeType": "application/json",
+    "responseSchema": {
+      "type": "OBJECT",
+      "properties": {
+        "product_status": {
+          "type": "STRING",
+          "enum": [
+            "ok",
+            "out_of_category",
+            "unusable_product"
+          ]
+        },
+        "product_reason": {
+          "type": "STRING",
+          "description": "Empty when ok; otherwise one short factual sentence."
+        },
+        "features": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "anyOf": [
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Black",
+                      "White",
+                      "Grey",
+                      "Blue",
+                      "Red",
+                      "Green",
+                      "Pink",
+                      "Beige",
+                      "Brown",
+                      "Yellow",
+                      "Orange",
+                      "Purple"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 2
+                },
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Multicolor"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                {
+                  "type": "STRING",
+                  "enum": [
+                    "outside_schema"
+                  ]
+                }
+              ]
+            },
+            "pattern": {
+              "type": "STRING",
+              "enum": [
+                "Solid",
+                "Striped",
+                "Plaid",
+                "Floral",
+                "Camo",
+                "Animal Print",
+                "Polka Dot",
+                "Other"
+              ]
+            },
+            "skirt_silhouette": {
+              "type": "STRING",
+              "enum": [
+                "Fitted",
+                "Straight",
+                "A-Line",
+                "Other"
+              ]
+            },
+            "skirt_type": {
+              "anyOf": [
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Pleated",
+                      "Wrap",
+                      "Asymmetric",
+                      "Tiered",
+                      "Ruffled"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 5
+                },
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Other"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                }
+              ]
+            },
+            "rise": {
+              "type": "STRING",
+              "enum": [
+                "High-Rise",
+                "Mid-Rise",
+                "Low-Rise",
+                "outside_schema"
+              ]
+            }
+          },
+          "required": [
+            "colors",
+            "pattern",
+            "skirt_silhouette",
+            "skirt_type",
+            "rise"
+          ],
+          "propertyOrdering": [
+            "colors",
+            "pattern",
+            "skirt_silhouette",
+            "skirt_type",
+            "rise"
+          ],
+          "nullable": true,
+          "description": "Complete requested values when ok; null only for a product-level problem."
+        },
+        "outside_schema_reasons": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            },
+            "rise": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            }
+          },
+          "required": [],
+          "propertyOrdering": [
+            "colors",
+            "rise"
+          ]
+        }
+      },
+      "required": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ],
+      "propertyOrdering": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ]
+    },
+    "thinkingConfig": {
+      "thinkingLevel": "LOW"
+    },
+    "mediaResolution": "MEDIA_RESOLUTION_MEDIUM",
+    "maxOutputTokens": 32768
+  },
+  "accounted_usd": 0.0039075,
+  "reservation_usd": 0.1291875,
+  "seconds": 1.9538590830052271,
+  "http_status": 200,
+  "response": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "{\n  \"product_status\": \"ok\",\n  \"product_reason\": \"\",\n  \"features\": {\n    \"colors\": [\"Blue\"],\n    \"pattern\": \"Solid\",\n    \"skirt_silhouette\": \"A-Line\",\n    \"skirt_type\": [\"Other\"],\n    \"rise\": \"Mid-Rise\"\n  },\n  \"outside_schema_reasons\": {}\n}",
+              "thoughtSignature": "AY89a18KGvT1vtwVK6k6fbXZ9+wc2HmoR4tD/zf3mGbnl9XWapDWb5j3diKTxEUIlt45KhAul2dSHJjx71Wmu6CXXgChKcyqrFQuzLqzrHO+7xLR+pofMoxCT/2yTVhFmEiNONVPR0vboXHg3xg7dRdYSswAftVS11ZcrH72RI4EbSpG5ixCjQ=="
+            }
+          ]
+        },
+        "finishReason": "STOP"
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 4755,
+      "candidatesTokenCount": 91,
+      "totalTokenCount": 4846,
+      "trafficType": "ON_DEMAND",
+      "promptTokensDetails": [
+        {
+          "modality": "IMAGE",
+          "tokenCount": 2116
+        },
+        {
+          "modality": "TEXT",
+          "tokenCount": 2639
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 91
+        }
+      ]
+    },
+    "modelVersion": "gemini-3.8-flash",
+    "createTime": "2026-12-06T17:58:46.680123Z",
+    "responseId": "VqIVa7vBKdK2stMPseLq-Ak"
+  },
+  "usage": {
+    "promptTokenCount": 4755,
+    "candidatesTokenCount": 91,
+    "totalTokenCount": 4846,
+    "trafficType": "ON_DEMAND",
+    "promptTokensDetails": [
+      {
+        "modality": "IMAGE",
+        "tokenCount": 2116
+      },
+      {
+        "modality": "TEXT",
+        "tokenCount": 2639
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 91
+      }
+    ]
+  },
+  "estimated_usd": 0.0039075,
+  "parsed_output": {
+    "product_status": "ok",
+    "product_reason": "",
+    "features": {
+      "colors": [
+        "Blue"
+      ],
+      "pattern": "Solid",
+      "skirt_silhouette": "A-Line",
+      "skirt_type": [
+        "Other"
+      ],
+      "rise": "Mid-Rise"
+    },
+    "outside_schema_reasons": {}
+  }
+}

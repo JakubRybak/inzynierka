@@ -1,32 +1,17 @@
 # `colors`
 
-Przed wyszukiwaniem keywordów maskujemy w `name` wszystkie wystąpienia pełnej nazwy marki z kolumny `brand` danego produktu. Dopasowanie ignoruje wielkość liter i różnice między myślnikami a spacjami. Przy pustym `brand` nie maskujemy niczego.
+Kolory przypisuje wyłącznie LLM na podstawie tekstu i wszystkich zdjęć produktu.
+Etap reguł pozostawia tę cechę jako `undefined`, także gdy nazwa produktu zawiera kolor.
+Instrukcje i definicje rodzin kolorów znajdują się w `feature_extraction/llm/prompts/common.json`,
+a dopuszczalne wartości i ograniczenia listy w `feature_extraction/schema/common.yaml`.
 
-```text
-Kolumna `name`
-├─ wykryto Multicolor → [Multicolor]
-├─ liczba kolorów > 2 → [Multicolor]
-├─ liczba kolorów = 2 → [kolor₁, kolor₂]
-├─ liczba kolorów = 1 → [kolor]
-└─ else              → undefined
-```
+Model zwraca jedną lub dwie rodziny kolorów albo samo `Multicolor`.
+Dla jednokolorowej bazy pomija dodatkowe kolory niewielkiego, lokalnego logo,
+napisu lub grafiki. Uwzględnia duże nadruki, wzory powtarzające się na powierzchni
+ubrania i kontrastowe panele materiału. Po zastosowaniu tych reguł więcej niż
+dwie rodziny kolorów oznaczają `Multicolor`. Kolory nie są porządkowane według dominacji.
+Oświetlenie, skóra, tło i osobne elementy stylizacji są pomijane.
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
-
-## Keywordy
-
-| Wartość | Keywordy |
-| --- | --- |
-| `Black` | `black` |
-| `White` | `white`, `off-white`, `ivory`, `cream`, `ecru` |
-| `Grey` | `grey`, `gray`, `charcoal`, `anthracite` |
-| `Blue` | `navy`, `navy blue`, `midnight blue`, `blue`, `light blue`, `cobalt`, `indigo`, `turquoise` |
-| `Red` | `red`, `burgundy`, `maroon`, `bordeaux`, `crimson`, `scarlet` |
-| `Green` | `green`, `olive`, `khaki`, `emerald` |
-| `Pink` | `pink`, `fuchsia`, `rose pink` |
-| `Beige` | `beige`, `tan`, `sand`, `taupe` |
-| `Brown` | `brown`, `chocolate`, `camel` |
-| `Yellow` | `yellow`, `mustard` |
-| `Orange` | `orange`, `rust` |
-| `Purple` | `purple`, `violet`, `lilac`, `lavender`, `mauve` |
-| `Multicolor` | `multicolor`, `multicolour`, `multicolored`, `multicoloured`, `multi-color`, `multi-colour` |
+Wcześniejsze wyniki mogły zawierać kolory z keywordów. Nowy przebieg wymaga nowej
+nazwy uruchomienia, ponieważ pipeline sprawdza zgodność kodu i konfiguracji z zapisanym
+stanem. Historyczne wyniki zachowują swoje rzeczywiste pochodzenie.

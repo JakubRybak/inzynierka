@@ -11,7 +11,6 @@ from .text import normalize, phrase
 OPTIONS = {
     'source_value': {'column'},
     'source_map': {'column', 'mapping'},
-    'colors': {'columns', 'keywords', 'ignore_column', 'absorb_nested_matches', 'multicolor_value'},
     'composition': {'columns', 'keywords', 'main_sections'},
     'single': {'columns', 'keywords'},
     'single_or_other': {'columns', 'keywords', 'conflict_value'},
@@ -45,15 +44,13 @@ def validate_rule(name, rule, definition):
         raise ValueError(f'{name}: invalid source column')
     if strategy == 'source_map' and (not rule['mapping'] or not set(rule['mapping'].values()) <= allowed):
         raise ValueError(f'{name}: source mapping refers to unknown values')
-    expected_type = 'multi_choice' if strategy in {'colors', 'multi'} else 'composition' if strategy == 'composition' else 'single_choice'
+    expected_type = 'multi_choice' if strategy == 'multi' else 'composition' if strategy == 'composition' else 'single_choice'
     # A composition fallback can return a special scalar such as Unlined.
     if definition['type'] != expected_type and not (definition['type'] == 'composition' and strategy == 'single'):
         raise ValueError(f'{name}: keyword strategy incompatible with schema type')
-    for field in ('default_value', 'conflict_value', 'multicolor_value'):
+    for field in ('default_value', 'conflict_value'):
         if field in rule and rule[field] not in allowed:
             raise ValueError(f'{name}: invalid {field}')
-    if strategy == 'colors' and rule['multicolor_value'] not in definition.get('exclusive_values', []):
-        raise ValueError(f'{name}: multicolor must be exclusive in the schema')
     if 'exclude_phrases' in rule:
         for value, phrases in rule['exclude_phrases'].items():
             if (value not in allowed or not isinstance(phrases, list)
@@ -111,8 +108,6 @@ def matches(product, rule, keywords=None, columns=None):
     keywords = rule['keywords'] if keywords is None else keywords
     for column in rule['columns'] if columns is None else columns:
         text = normalize(product.get(column, ''))
-        if rule.get('ignore_column') and product.get(rule['ignore_column']):
-            text = phrase(product[rule['ignore_column']]).sub(' ', text)
         candidates = []
         for value, phrases in keywords.items():
             # Mask excluded phrases only for this value, preserving independent matches.
@@ -122,8 +117,6 @@ def matches(product, rule, keywords=None, columns=None):
             for keyword in phrases:
                 for match in phrase(keyword).finditer(value_text):
                     candidates.append((match.start(), match.end(), value, keyword))
-        if rule.get('absorb_nested_matches'):
-            candidates = [a for a in candidates if not any(b[0] <= a[0] and b[1] >= a[1] and b[1] - b[0] > a[1] - a[0] for b in candidates)]
         for start, end, value, keyword in candidates:
             item = {'column': column, 'keyword': keyword, 'matched': text[start:end]}
             if item not in evidence.setdefault(value, []):
@@ -160,9 +153,7 @@ def assign_rule(product, rule, definition):
         value = raw if strategy == 'source_value' and raw in allowed_values(definition) else rule.get('mapping', {}).get(raw)
         return value, 'assigned' if value is not None else 'undefined', 'source_column', {rule['column']: raw}
     hits = matches(product, rule)
-    if strategy == 'colors':
-        value = [rule['multicolor_value']] if rule['multicolor_value'] in hits or len(hits) > definition['max_items'] else list(hits) or None
-    elif strategy in {'single', 'single_or_other'}:
+    if strategy in {'single', 'single_or_other'}:
         value = rule['conflict_value'] if strategy == 'single_or_other' and len(hits) >= 2 else resolve_single(hits)
     elif strategy == 'multi':
         conflict = len(hits) > 1 and any(v in hits for v in definition.get('exclusive_values', []))

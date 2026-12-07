@@ -1,0 +1,330 @@
+{
+  "call_id": "flash_low_medium/111031/1",
+  "product_id": "111031",
+  "attempt": 1,
+  "status": "completed",
+  "started_at_utc": "2026-12-06T17:53:22.055385+00:00",
+  "request_sha256": "77cd7ac09d0421de128dd3f6d74051c4087283d841161fafee9f41722d3f5ddc",
+  "images": [
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/111031/111031_id_gridfs_1.png",
+      "sha256": "182f7d054779a5e4fda7acf27f2edcee71ad840301d054b07ba640860761868b"
+    },
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/111031/111031_id_gridfs_2.png",
+      "sha256": "426028d31e178b3f088f75b488484f5c2090d045df25425d9fa859899b1de88e"
+    },
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/111031/111031_id_gridfs_3.png",
+      "sha256": "425e8e9e3f88c52aa630d257ef9dc492d6e0d467657cd16b0156deeb8d62d400"
+    },
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/111031/111031_id_gridfs_4.png",
+      "sha256": "edf6b58917f4bc8f260b92b1330dc6c968c3582bcbf90a351b8aedc587fa7785"
+    },
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/111031/111031_id_gridfs_5.png",
+      "sha256": "69ac6ca5b549cc3be22950310ffe584683e08cac92bb308d7ddd8dbcea8fd8eb"
+    },
+    {
+      "path": "/Users/jakubrybak/Projekty/Test/data/processed/fashiongen/images/train/111031/111031_id_gridfs_6.png",
+      "sha256": "5771125f6ec389d6a8ff1466971ed2cb69704571aef15638de618c081ef5ecf2"
+    }
+  ],
+  "neighbors": [],
+  "references_enabled": false,
+  "model": "gemini-3.8-flash",
+  "generation_config": {
+    "responseMimeType": "application/json",
+    "responseSchema": {
+      "type": "OBJECT",
+      "properties": {
+        "product_status": {
+          "type": "STRING",
+          "enum": [
+            "ok",
+            "out_of_category",
+            "unusable_product"
+          ]
+        },
+        "product_reason": {
+          "type": "STRING",
+          "description": "Empty when ok; otherwise one short factual sentence."
+        },
+        "features": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "anyOf": [
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Black",
+                      "White",
+                      "Grey",
+                      "Blue",
+                      "Red",
+                      "Green",
+                      "Pink",
+                      "Beige",
+                      "Brown",
+                      "Yellow",
+                      "Orange",
+                      "Purple"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 2
+                },
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Multicolor"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                {
+                  "type": "STRING",
+                  "enum": [
+                    "outside_schema"
+                  ]
+                }
+              ]
+            },
+            "pattern": {
+              "type": "STRING",
+              "enum": [
+                "Solid",
+                "Striped",
+                "Plaid",
+                "Floral",
+                "Camo",
+                "Animal Print",
+                "Polka Dot",
+                "Other"
+              ]
+            },
+            "sleeve_length": {
+              "type": "STRING",
+              "enum": [
+                "Sleeveless",
+                "Short Sleeve",
+                "Three-Quarter Sleeve",
+                "Long Sleeve",
+                "outside_schema"
+              ]
+            },
+            "fit": {
+              "type": "STRING",
+              "enum": [
+                "Slim",
+                "Regular",
+                "Oversized",
+                "outside_schema"
+              ]
+            },
+            "length": {
+              "type": "STRING",
+              "enum": [
+                "Cropped",
+                "Regular",
+                "Longline",
+                "outside_schema"
+              ]
+            },
+            "hood": {
+              "type": "STRING",
+              "enum": [
+                "With Hood",
+                "Without Hood",
+                "outside_schema"
+              ]
+            },
+            "closure_type": {
+              "type": "STRING",
+              "enum": [
+                "Button",
+                "Open Front",
+                "Other"
+              ]
+            },
+            "neckline": {
+              "type": "STRING",
+              "enum": [
+                "Crewneck",
+                "V-Neck",
+                "High Neck",
+                "Collared",
+                "Other"
+              ]
+            }
+          },
+          "required": [
+            "colors",
+            "pattern",
+            "sleeve_length",
+            "fit",
+            "length",
+            "hood",
+            "closure_type",
+            "neckline"
+          ],
+          "propertyOrdering": [
+            "colors",
+            "pattern",
+            "sleeve_length",
+            "fit",
+            "length",
+            "hood",
+            "closure_type",
+            "neckline"
+          ],
+          "nullable": true,
+          "description": "Complete requested values when ok; null only for a product-level problem."
+        },
+        "outside_schema_reasons": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            },
+            "sleeve_length": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            },
+            "fit": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            },
+            "length": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            },
+            "hood": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            }
+          },
+          "required": [],
+          "propertyOrdering": [
+            "colors",
+            "sleeve_length",
+            "fit",
+            "length",
+            "hood"
+          ]
+        }
+      },
+      "required": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ],
+      "propertyOrdering": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ]
+    },
+    "thinkingConfig": {
+      "thinkingLevel": "LOW"
+    },
+    "mediaResolution": "MEDIA_RESOLUTION_MEDIUM",
+    "maxOutputTokens": 32768
+  },
+  "accounted_usd": 0.00516825,
+  "reservation_usd": 0.1307505,
+  "seconds": 8.2550740839215,
+  "http_status": 200,
+  "response": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "{\n  \"product_status\": \"ok\",\n  \"product_reason\": \"\",\n  \"features\": {\n    \"colors\": [\n      \"Grey\",\n      \"White\"\n    ],\n    \"pattern\": \"Striped\",\n    \"sleeve_length\": \"Long Sleeve\",\n    \"fit\": \"Oversized\",\n    \"length\": \"Longline\",\n    \"hood\": \"Without Hood\",\n    \"closure_type\": \"Other\",\n    \"neckline\": \"Crewneck\"\n  },\n  \"outside_schema_reasons\": {}\n}",
+              "thoughtSignature": "AY89a19FvsZIuKbNO8FcKYwvi267o3+dp7n9zsjg9IKGZgYL/F0oW6lFUgg29TJ9ZGcZ+Ze10n/NtH2ikwnrCFk7mOX2cn2CxvdIMsqjrbPZNiwXgDmbvAJJ1LjPdZMAAMZyk11YNC/05z34A89pG3qUUwhJ77LRHscPx2oAvtDUYctcuYMjVg=="
+            }
+          ]
+        },
+        "finishReason": "STOP"
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 6246,
+      "candidatesTokenCount": 129,
+      "totalTokenCount": 6375,
+      "trafficType": "ON_DEMAND",
+      "promptTokensDetails": [
+        {
+          "modality": "IMAGE",
+          "tokenCount": 3174
+        },
+        {
+          "modality": "TEXT",
+          "tokenCount": 3072
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 129
+        }
+      ]
+    },
+    "modelVersion": "gemini-3.8-flash",
+    "createTime": "2026-12-06T17:53:22.128771Z",
+    "responseId": "EqEVa4PuB_6lstMPjbeewQk"
+  },
+  "usage": {
+    "promptTokenCount": 6246,
+    "candidatesTokenCount": 129,
+    "totalTokenCount": 6375,
+    "trafficType": "ON_DEMAND",
+    "promptTokensDetails": [
+      {
+        "modality": "IMAGE",
+        "tokenCount": 3174
+      },
+      {
+        "modality": "TEXT",
+        "tokenCount": 3072
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 129
+      }
+    ]
+  },
+  "estimated_usd": 0.00516825,
+  "parsed_output": {
+    "product_status": "ok",
+    "product_reason": "",
+    "features": {
+      "colors": [
+        "Grey",
+        "White"
+      ],
+      "pattern": "Striped",
+      "sleeve_length": "Long Sleeve",
+      "fit": "Oversized",
+      "length": "Longline",
+      "hood": "Without Hood",
+      "closure_type": "Other",
+      "neckline": "Crewneck"
+    },
+    "outside_schema_reasons": {}
+  }
+}

@@ -104,14 +104,20 @@ class ExtractionTests(unittest.TestCase):
         self.assertIsNone(self.feature('Jackets', 'insulation', description='Fur-lined hood.')[0])
         self.assertEqual(self.feature('Jackets', 'insulation', description='Fur-lined body.')[0], 'Other')
 
-    def test_colors(self):
-        for title, expected in [('Black White Red', ['Multicolor']), ('Multicolor Black', ['Multicolor']),
-                                ('Black White', ['Black', 'White']), ('Navy Blue', ['Blue']), ('Unknown', None)]:
-            with self.subTest(title=title):
-                self.assertEqual(self.feature('T-shirts', 'colors', name=title)[0], expected)
-        self.assertEqual(self.feature('T-shirts', 'colors', name='White Black Label T-shirt', brand='Black Label')[0], ['White'])
-        self.assertIsNone(self.feature('T-shirts', 'colors', name='Off-White T-shirt', brand='Off-White')[0])
-        self.assertEqual(self.feature('T-shirts', 'colors', name='Off-White T-shirt', brand='Another Brand')[0], ['White'])
+    def test_colors_are_always_left_for_llm(self):
+        from feature_extraction.llm.prompt_builder import requested_features
+
+        for key, schema in self.schemas.items():
+            for title in ('Black White Red', 'Multicolor Black', 'White Black Label', 'Navy Blue'):
+                with self.subTest(category=key[1], title=title):
+                    self.assertNotIn('colors', self.config[key])
+                    product = self.product(key[1], name=title)
+                    record = extract_product(product, self.config[key], schema)
+                    self.assertNotIn('colors', record['features'])
+                    self.assertEqual(record['feature_metadata']['colors'],
+                                     {'status': 'undefined', 'source': None, 'strategy': None, 'evidence': {}})
+                    if record['status'] != 'excluded':
+                        self.assertIn('colors', requested_features(record))
 
     def test_composition(self):
         cases = [('100% cotton', 'assigned', {'Cotton': 100.0}),
@@ -238,7 +244,7 @@ class ExtractionTests(unittest.TestCase):
         record = extract_product(product, self.config[('Tops', 'T-shirts')], self.schemas[('Tops', 'T-shirts')])
         self.assertEqual(product, original)
         self.assertEqual(record['status'], 'excluded')
-        self.assertEqual(record['features']['colors'], ['Black'])
+        self.assertNotIn('colors', record['features'])
         validate([record], self.schemas)
         with tempfile.TemporaryDirectory() as tmp:
             export_products(Path(tmp), [record])

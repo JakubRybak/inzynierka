@@ -1,5 +1,12 @@
 # Kategorie i Cechy (Categories & Features)
 
+Kolory produktów są przypisywane wyłącznie przez LLM na podstawie tekstu i wszystkich
+zdjęć produktu. Reguły słownikowe pozostawiają `colors` nierozstrzygnięte. Na jednokolorowej
+bazie pomijane są kolory małego lokalnego logo, napisu lub grafiki. Duże nadruki,
+powtarzające się wzory i kontrastowe panele wnoszą dodatkowe kolory. Po zastosowaniu
+tych zasad więcej niż dwie rodziny kolorów oznaczają samo `Multicolor`.
+
+
 ## 1. Tops
 
 ### T-shirts
