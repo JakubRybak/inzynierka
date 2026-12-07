@@ -20,7 +20,9 @@ understands and the catalog can answer.
   category (the shopper queries, weighted by how often each was searched, or else the Amazon ESCI clothing queries),
   then by the number of matching products; after a space, at most MAX_PER_KIND of one kind, a filter only when it
   narrows the results, and what shoppers never ask for only to fill up the list. A word not understood stays in the
-  text ("dress for my sister " -> "dress for my sister in black").
+  text ("dress for my sister " -> "dress for my sister in black"). After a negation word ("without", "no", "with
+  no"), or the beginning of "without", a detail that at least NEGATED_SHARE of the products kept have ("dress without
+  pockets", "dress witho" -> "dress without lace"), read as a phrase of the residual, as the ranking reads it.
 Typed words are read as categories, feature values, brands, English phrases of the bank, concept names and detail
 names; a category is suggested only where enough products have the details and concepts typed ("lace dr" -> "lace
 dress"). A word not known is corrected to the most searched known word one edit from it, two from 7 letters ("drses"
@@ -58,6 +60,12 @@ CONCEPT_SCORE = 7
 CONCEPT_MIN = 10
 DETAIL_MIN = 3
 GENERAL_MIN = 3  # results of a filter suggested after a space
+# negation words as the ranking reads them (bank.NEGATION), longest first
+NEGATIONS = (("with", "no"), ("without",), ("no",), ("not",))
+NEGATION_TYPED = 5  # letters of "without" typed before details are suggested after it ("dress witho")
+# before a detail is begun, only details at least NEGATED_SHARE and at most NEGATED_MAX of the products kept have
+# ("jeans without denim" is no query)
+NEGATED_SHARE, NEGATED_MAX = 0.1, 0.8
 DETAIL_MATCH = 0.80  # similarity of an English detail phrase of the bank to a detail name, as details.MATCH
 # English names of the categories, the shown one first; the longest name in a query wins ("dress shirt" is a shirt)
 CATEGORY_WORDS = {
@@ -124,6 +132,18 @@ def same_query(w):
     """One key for suggestions that ask for the same: no stop words, plural endings, word order or ways of writing
     who it is for ("leather jacket women", "leather jacket for woman", "womens leather jacket")."""
     return tuple(sorted(SAME.get(x, x) for x in shopper_queries.merge_key(w, STOPWORDS)))
+
+
+def trailing_negation(w):
+    """The negation words the words end with, or ()."""
+    return next((n for n in NEGATIONS if len(w) >= len(n) and tuple(w[-len(n):]) == n), ())
+
+
+def negating(tail):
+    """Whether the words being finished start with a negation word ("without la", "with no ") or are the beginning
+    of "without" ("witho")."""
+    return len(tail) > 1 and (tail[0] in ("without", "no", "not") or tail[:2] == ["with", "no"]) or \
+        len(tail) == 1 and len(tail[0]) >= NEGATION_TYPED and "without".startswith(tail[0])
 
 
 def key(text):
@@ -311,11 +331,12 @@ class Suggester:
 
     def read(self, w):
         """Reads words: -> dict(category, noun: (start, end) of the product word, filters: {feature: value}, brand,
-        soft: [phrases], asks: {("concept", id) or ("detail", column)} the phrases ask for, known: [whether each word
-        belongs to something read], unknown: the number of words not understood)."""
+        soft: [phrases], asks: {("concept", id) or ("detail", column)} the phrases ask for, negated: {detail columns}
+        after a negation word ("without lace", kept in soft as written), known: [whether each word belongs to
+        something read], unknown: the number of words not understood)."""
         found = self.find_category(w)
         category, noun = found if found else (None, None)
-        known, filters, brand, soft, asks, unknown = [False] * len(w), {}, None, [], set(), 0
+        known, filters, brand, soft, asks, negated, unknown = [False] * len(w), {}, None, [], set(), set(), 0
         if noun:
             known[noun[0]:noun[1]] = [True] * (noun[1] - noun[0])
         features = self.feature_of.get(category)
@@ -323,6 +344,14 @@ class Suggester:
         while i < len(w):
             if known[i]:
                 i += 1
+                continue
+            negation = self.negated_detail(w, i, known)
+            if negation:
+                end, column = negation
+                soft.append(" ".join(w[i:end]))
+                negated.add(column)
+                known[i:end] = [True] * (end - i)
+                i = end
                 continue
             hit, length = None, 1
             for length in range(min(self.longest, len(w) - i), 0, -1):
@@ -359,8 +388,21 @@ class Suggester:
             if kind != "stop":
                 known[i:i + length] = [True] * length
             i += length
-        return dict(category=category, noun=noun, filters=filters, brand=brand, soft=soft, asks=asks, known=known,
-                    unknown=unknown)
+        return dict(category=category, noun=noun, filters=filters, brand=brand, soft=soft, asks=asks, negated=negated,
+                    known=known, unknown=unknown)
+
+    def negated_detail(self, w, i, known):
+        """(end, detail column) when the words from i are a negation word and a detail phrase ("without lace",
+        "with no pockets"), else None."""
+        for n in NEGATIONS:
+            j = i + len(n)
+            if tuple(w[i:j]) != n:
+                continue
+            for length in range(min(self.longest, len(w) - j), 0, -1):
+                entry = self.soft.get(tuple(w[j:j + length]))
+                if entry and entry["detail"] is not None and not any(known[j:j + length]):
+                    return j + length, entry["detail"]
+        return None
 
     def empty(self, w):
         """Whether the search would find nothing for the words: they ask for a value of a feature of their category
@@ -513,13 +555,13 @@ class Suggester:
             return []
         ends = text[-1].isspace()
         context, begun = (typed, "") if ends else (typed[:-1], typed[-1])
-        if not context:
-            return []  # a first word alone is not a query: the shopper queries finish it
+        if not context or any((w,) in NEGATIONS for w in context):
+            return []  # a first word alone is not a query, and after a negation the catalog's details come
         found = self.find_category(context)
         out = []
         for word, _ in self.model.next_words(context, begun, found[0] if found else None, limit):
-            if word == begun or word in STOPWORDS or found and (word,) in self.category_of:
-                continue  # nothing finished, a text ending in "for", or a second product word
+            if word == begun or word in STOPWORDS or (word,) in NEGATIONS or found and (word,) in self.category_of:
+                continue  # nothing finished, a text ending in "for" or "without", or a second product word
             # a word that nearly always comes with the next one takes it along ("polka" -> "polka dot")
             follower = self.model.follower(word)
             added = [word] + ([follower] if follower and follower not in STOPWORDS
@@ -631,7 +673,7 @@ class Suggester:
             if ends and got:
                 return got
             out += [x for x in got if x["text"] not in seen and not seen.add(x["text"])]
-        if not out and ends and free:
+        if not out and ends and free and not trailing_negation([w for w, _ in done]):
             # no suggestion finishes the words not understood at the end: add to the text as it is
             out = self.suggest(tokens, done, [""], limit)
         return out[:limit]
@@ -668,12 +710,15 @@ class Suggester:
                     if n:
                         out.append(self.item(tokens + [shown], "brand", n, exact, self.parse(category, reading, brand=b),
                                              (0, n), "brand", ("brand", b)))
-        for c in self.candidates(category):
+        negation = not general and negating(tail)
+        for c in self.candidates(category) + (self.negatable(category) if negation else []):
             # after a space, a phrase that reads well after the product word; while a word is typed, the word finished
             text = self.after_product(c) if general else fitting(
                 c["texts"] + ([self.for_form(c)] if "concept" in c and self.for_form(c) else []))
             if text is None or c["unique"] in reading["asks"] or names_product(text, self.product_keys[category]):
                 continue
+            if "column" in c and (("detail", c["column"]) in reading["asks"] or c["column"] in reading["negated"]):
+                continue  # a detail asked for, or left out, already
             if general and key(text)[0] in {w for w, _ in done}:
                 continue  # a second "for" or "with" ("jeans for winter for women")
             if "feature" in c:
@@ -689,12 +734,39 @@ class Suggester:
                 column = self.concept_raw[ix, c["concept"]] >= CONCEPT_SCORE if "concept" in c else \
                     self.details.W[ix, c["column"]] > 0
                 n = int((m & column).sum())
+                if c.get("negated"):
+                    listed = not tail[-1] or len(tail) == 1  # nothing of the detail typed yet ("dress witho")
+                    if not n or n == total or listed and not (
+                            max(DETAIL_MIN, NEGATED_SHARE * total) <= n <= NEGATED_MAX * total):
+                        continue  # leaving it out would change nothing or too little, or leave too few
+                    out.append(self.item(tokens + [text], c["label"], total - n, exact,
+                                         self.parse(category, reading, phrase=text), (c["asked"], c["positive"], n),
+                                         c["group"], c["unique"]))
+                    continue
                 if n < ((CONCEPT_MIN if "concept" in c else DETAIL_MIN) if general else 1):
                     continue
                 parse = self.parse(category, reading, phrase=text)
             out.append(self.item(tokens + [text], c["label"], n, exact, parse, (c["asked"], n), c["group"],
                                  c["unique"]))
         return self.pick(out, general, limit)
+
+    def negatable(self, category):
+        """The details of the category written after a negation word ("without pockets", "no pockets", "with no
+        pockets"), built once."""
+        k = ("negated", category)
+        if k not in self._candidates:
+            out, columns = [], set()
+            for c in self.candidates(category):
+                if c["group"] == "detail" and c["column"] not in columns:
+                    columns.add(c["column"])
+                    name = next((t for t in c["texts"] if not t.startswith("with ")), c["texts"][0])
+                    texts = [f"without {name}", f"no {name}", f"with no {name}"]
+                    # ordered by how often shoppers leave the detail out, then ask for it
+                    out.append(dict(label="without", group="negation", texts=texts, column=c["column"],
+                                    asked=self.popularity(category, texts), positive=c["asked"],
+                                    unique=("negated", c["column"]), negated=True))
+            self._candidates[k] = out
+        return self._candidates[k]
 
     def after_product(self, c):
         """How a candidate is written after the product word, or None when it does not read well there: a colour or

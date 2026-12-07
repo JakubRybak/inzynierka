@@ -155,6 +155,20 @@ styles and the like go only before the product word, so they are not added here.
 - "dress for my sister " → "dress for my sister in black" (colour), "with long sleeves" (sleeves), "in silk"
   (material), "with sequin" (detail)
 
+**After a negation word** ("without", "no", "with no"), or once 5 letters of "without" are typed, only details
+follow, as the ranking reads a negated phrase of the residual (`bank.NEGATION`):
+
+- "dress without " and "dress witho" → "dress without pockets", "dress without rib knit", "dress without pleats":
+  details that `NEGATED_SHARE` = 10% to `NEGATED_MAX` = 80% of the dresses have, so that leaving one out changes the
+  results and leaves enough ("jeans without denim" is not suggested); the most often asked for first
+- "dress without la" → "dress without lace", "dress without lace trim": while the detail is typed, any detail some
+  dress has
+- "dress without lace " → "dress without lace for wedding", "dress without lace in black": a negated detail is read
+  like any phrase, it goes into the residual as written ("without lace") and is not suggested again
+
+The word model adds nothing after a negation word (it wrote "dress with no you"), and the phrases after a space are
+not added to a negation word left on its own ("dress without for wedding").
+
 Every catalog suggestion is checked against the products of its category:
 
 | What | Suggested when |
@@ -162,6 +176,7 @@ Every catalog suggestion is checked against the products of its category:
 | a feature value | the filters of the search (`conditions.py`) keep at least one product, `GENERAL_MIN` = 3 after a space, and not all of them (a filter that changes nothing is not suggested) |
 | an occasion, style or season | at least `CONCEPT_MIN` = 10 of the candidates score `CONCEPT_SCORE` = 7 or more on its concept |
 | a detail | at least `DETAIL_MIN` = 3 of the candidates have it (`ranking_data/product_details.parquet`) |
+| a detail after a negation word | some candidates have it and some do not; before it is typed, 10% to 80% of them have it and at least 3 |
 | a category after typed details or concepts | enough of its products have them ("lace dr" is finished as "lace dress" only if enough dresses have lace) |
 
 They are ranked by how often shoppers ask for the phrase in queries of the category (the shopper queries, weighted

@@ -157,6 +157,22 @@ class Suggest(unittest.TestCase):
         with mock.patch.object(suggest, "CONCEPT_MIN", 1):
             self.assertTrue(all(t.startswith("dress for ") and "for with" not in t for t in texts(s("dress for w"))))
 
+    def test_after_a_negation_word_the_details_left_out(self):
+        s, _ = suggester(with_details=True)
+        for typed in ("dress without ", "dress witho", "dress without la"):
+            out = s(typed)
+            self.assertEqual(texts(out)[0], "dress without lace", typed)
+            self.assertEqual(out[0]["parse"], dict(category="Dresses", filters=[], residual=["without lace"]))
+            self.assertTrue(all(t.startswith("dress without ") for t in texts(out)), typed)
+        out = s("dress with no ")
+        self.assertEqual((out[0]["text"], out[0]["parse"]["residual"]), ("dress with no lace", ["with no lace"]))
+
+    def test_a_negated_detail_is_read_and_not_suggested_again(self):
+        s, _ = suggester(with_details=True)
+        reading = s.read(suggest.words("dress without lace"))
+        self.assertEqual((reading["unknown"], reading["soft"], reading["negated"]), (0, ["without lace"], {0}))
+        self.assertFalse([t for t in texts(s("dress without lace ")) if "lace" in t.split()[3:]])
+
     def test_details_as_shoppers_write_them(self):
         s, _ = suggester(with_details=True)
         self.assertIn("dress with lace", texts(s("dress ")))
