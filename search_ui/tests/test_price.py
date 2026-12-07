@@ -6,8 +6,8 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parents[1] / "core"),
-                str(Path(__file__).resolve().parents[2] / "ranking")]
+TESTS = Path(__file__).resolve().parent
+sys.path[:0] = [str(TESTS), str(TESTS.parent), str(TESTS.parent / "core"), str(TESTS.parents[1] / "ranking")]
 import conditions
 import parser_adapter
 import server

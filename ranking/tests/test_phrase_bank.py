@@ -2,8 +2,9 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "offline"), str(Path(__file__).resolve().parents[1]),
-                str(Path(__file__).resolve().parents[2] / "search_ui" / "core")]
+TESTS = Path(__file__).resolve().parent
+sys.path[:0] = [str(TESTS), str(TESTS.parent / "offline"), str(TESTS.parent),
+                str(TESTS.parents[1] / "search_ui" / "core")]
 import phrase_bank  # noqa: E402
 
 

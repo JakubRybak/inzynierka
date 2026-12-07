@@ -15,8 +15,19 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent
 PRODUCTION = ['query_parsing/tests', 'dataset_preparation/tests', 'image_processing/tests',
-              'feature_extraction/tests']
-TOOLING = ['experiments/query_parsing/tests', 'evaluation/feature_extraction/tests']
+              'feature_extraction/tests', 'ranking/tests', 'search_ui/tests']
+TOOLING = ['experiments/query_parsing/tests', 'evaluation/feature_extraction/tests', 'experiments/ranking',
+           'evaluation/ranking']
+# Tests may start a local server on the loopback interface; every other host is refused.
+LOCAL_HOSTS = {'127.0.0.1', 'localhost', '::1'}
+
+
+def offline(original, host):
+    def call(*args, **kwargs):
+        if host(*args) not in LOCAL_HOSTS:
+            raise AssertionError('Network forbidden in offline tests')
+        return original(*args, **kwargs)
+    return call
 
 
 class Tee(io.TextIOBase):
@@ -51,8 +62,11 @@ def main():
     # Tests may still replace these functions with their own explicit mocks.
     with (args.report_dir/'unittest.log').open('w', encoding='utf-8') as log:
         with contextlib.ExitStack() as stack:
-            for name in ('socket.socket.connect', 'socket.create_connection', 'socket.getaddrinfo'):
-                stack.enter_context(patch(name, side_effect=AssertionError('Network forbidden in offline tests')))
+            for name, original, host in (
+                    ('socket.socket.connect', socket.socket.connect, lambda _, address, *rest: address[0]),
+                    ('socket.create_connection', socket.create_connection, lambda address, *rest: address[0]),
+                    ('socket.getaddrinfo', socket.getaddrinfo, lambda host, *rest: host)):
+                stack.enter_context(patch(name, new=offline(original, host)))
             stack.enter_context(contextlib.redirect_stdout(Tee(sys.stdout, log)))
             suites = [(name, unittest.defaultTestLoader.loadTestsFromName(name)) for name in modules]
             counts = {name: suite.countTestCases() for name, suite in suites}

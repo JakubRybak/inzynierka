@@ -6,8 +6,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parents[2] / "search_ui"),
-                str(Path(__file__).resolve().parents[2] / "search_ui" / "core")]
+TESTS = Path(__file__).resolve().parent
+sys.path[:0] = [str(TESTS), str(TESTS.parent), str(TESTS.parents[1] / "search_ui"),
+                str(TESTS.parents[1] / "search_ui" / "core")]
 import colours  # noqa: E402
 from test_bank import Embedder, products, ranker, vector  # noqa: E402
 

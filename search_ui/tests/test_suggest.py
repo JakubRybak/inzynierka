@@ -6,8 +6,8 @@ from unittest import mock
 import numpy as np
 import pandas as pd
 
-sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parents[1] / "core"),
-                str(Path(__file__).resolve().parents[2] / "ranking")]
+TESTS = Path(__file__).resolve().parent
+sys.path[:0] = [str(TESTS), str(TESTS.parent), str(TESTS.parent / "core"), str(TESTS.parents[1] / "ranking")]
 import conditions  # noqa: E402
 import details  # noqa: E402
 import facets  # noqa: E402
