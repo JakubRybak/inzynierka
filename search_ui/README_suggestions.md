@@ -221,6 +221,8 @@ detail, which only reorder the results; the page does not show it.
   text changed. The list shows the added words in bold and the label on the right.
 - Arrow keys move through the list, Enter chooses, Escape or leaving the bar hides it; Enter with nothing chosen
   searches what is typed.
+- They are on by default; the Suggest switch of the Dev view turns them off and on, and when off the address keeps
+  `?suggest=off`, so a reload keeps them off.
 - A chosen suggestion with a parse is searched with that parse, without the parser: that saves the parser's call (on
   Kuba's benchmark of 2026-12-04 a median of 0.86 s and about $0.0018 per query) and the search understands it as
   the suggestion meant it. The Parsed view shows the parse.

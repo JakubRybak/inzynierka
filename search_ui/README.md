@@ -105,7 +105,8 @@ The rankings use the embeddings of the 1024 px front photos
     stays in the text ("dress for my sister " → "dress for my sister in black").
 
   When every word of a chosen suggestion is understood, it is searched with its parse, without the parser. Arrows
-  and Enter choose one; Enter alone searches what is typed. On the AmazonQAC test set the right search is among the
+  and Enter choose one; Enter alone searches what is typed. The Suggest switch of the Dev view turns them off
+  (`?suggest=off` in the address). On the AmazonQAC test set the right search is among the
   eight suggestions for about 32% of the clothing prefixes (15% with the catalog alone). How it all works, step by
   step, and its evaluation: [README_suggestions.md](README_suggestions.md).
 - **Search bar, ranking and examples.** Type a query, in English or Polish, or pick a category and one of its example

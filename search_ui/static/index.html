@@ -18,6 +18,8 @@ body { margin:0; font:14px/1.45 -apple-system, system-ui, sans-serif; background
 .resbar #status { margin:0; }
 #ftoggle { padding:4px 12px; font-size:13px; }
 #ftoggle.on { border-color:var(--acc); color:var(--acc); }
+#sugtoggle { justify-self:start; padding:4px 12px; font-size:13px; }
+#sugtoggle.on { border-color:var(--acc); color:var(--acc); }
 #ftoggle .badge { display:inline-block; min-width:18px; margin-left:4px; padding:0 5px; border-radius:9px; background:var(--okbg); color:var(--ok); font-size:11px; font-weight:700; }
 @media (max-width: 800px) { .app, .app.fopen { grid-template-columns:1fr; } .side { position:static; height:auto; border-right:0; border-bottom:1px solid var(--line); }
   #filters { position:static; height:auto; } }
@@ -184,7 +186,8 @@ body.view-dev .side::before { content:""; position:sticky; top:0; z-index:3; fle
       <textarea id="q" rows="2" placeholder="e.g. black midi dress" autocomplete="off"></textarea>
       <button class="go" type="submit">Search</button>
     </form>
-    <div class="options"><span class="lbl">Ranking</span><select id="ranking"></select></div>
+    <div class="options"><span class="lbl">Ranking</span><select id="ranking"></select>
+      <span class="lbl">Suggest</span><button type="button" id="sugtoggle" title="Suggestions under the search bar of Clean and Parsed"></button></div>
     <div class="cats" id="cats"></div>
     <div class="options"><span class="lbl">Example</span><select id="examples"></select></div>
     <div class="sec" id="reading" hidden></div>
@@ -246,7 +249,10 @@ $("cf").onsubmit = e => { e.preventDefault(); hideSuggestions(); $("q").value = 
 
 // suggestions while a query is typed in the search bar: ways to finish it that the search understands (suggest.py);
 // a chosen one is searched with its parse, without the parser
-let SUG = [], sugAt = -1, sugSeq = 0, sugTimer = null;
+let SUG = [], sugAt = -1, sugSeq = 0, sugTimer = null, SUGGEST = START.get("suggest") !== "off";
+function drawSuggestToggle() { $("sugtoggle").textContent = SUGGEST ? "On" : "Off"; $("sugtoggle").classList.toggle("on", SUGGEST); }
+$("sugtoggle").onclick = () => { SUGGEST = !SUGGEST; if (!SUGGEST) hideSuggestions(); drawSuggestToggle(); updateUrl(); };
+drawSuggestToggle();
 $("cq").addEventListener("input", () => { clearTimeout(sugTimer); sugTimer = setTimeout(suggestNow, 60); });
 $("cq").addEventListener("focus", () => { if ($("cq").value.trim()) suggestNow(); });
 $("cq").addEventListener("blur", hideSuggestions);
@@ -261,7 +267,7 @@ $("cq").addEventListener("keydown", e => {
 });
 async function suggestNow() {
   const q = $("cq").value, mine = ++sugSeq;
-  if (!q.trim()) return hideSuggestions();
+  if (!q.trim() || !SUGGEST) return hideSuggestions();
   let d;
   try { d = await (await fetch(`/api/suggest?q=${encodeURIComponent(q)}`, noCache)).json(); } catch (e) { return; }
   if (mine !== sugSeq || q !== $("cq").value || document.activeElement !== $("cq")) return;
@@ -295,13 +301,15 @@ function setView(v) {
   updateUrl(); $(v === "dev" ? "q" : "cq").focus();
 }
 
-// the ranking and the view go into the address only when they are not the defaults, so a reload keeps the defaults
+// the ranking, the view and the suggestions go into the address only when they are not the defaults, so a reload
+// keeps the defaults
 function updateUrl() {
   if (!INFO) return;
   const u = new URLSearchParams(), q = $("q").value.trim();
   if (q) u.set("q", q);
   if ($("ranking").value !== INFO.ranking) u.set("ranking", $("ranking").value);
   if (VIEW !== "clean") u.set("view", VIEW);
+  if (!SUGGEST) u.set("suggest", "off");
   history.replaceState(null, "", u.toString() ? `?${u}` : location.pathname);
 }
 $("q").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); search(); } };
