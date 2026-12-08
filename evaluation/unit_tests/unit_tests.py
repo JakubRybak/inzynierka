@@ -18,8 +18,10 @@ from coverage.parser import PythonParser
 REPO = Path(__file__).resolve().parents[2]
 OUT = Path(__file__).with_suffix(".md")
 SUITES = [  # (name, what it tests, path of its tests)
-    ("search UI", "query parsing adapter, filters, suggestions, index loading, the page without caching", "search_ui/tests"),
-    ("ranking", "phrase bank, concepts, colours, details, sentences, Jev reranker", "ranking/tests"),
+    ("search UI", "query parsing adapter, filters, index loading, the page without caching", "search_ui/tests"),
+    ("search suggestions", "the suggestions of the search bar", "search_ui/tests/test_suggest.py"),
+    ("ranking", "phrase bank, concepts, colours, details, Jev reranker", "ranking/tests"),
+    ("sentence ranking", "the ranking by the sentences of the descriptions", "ranking/tests/test_sentences.py"),
     ("ranking experiments", "the baseline rankings", "experiments/ranking"),
     ("ranking evaluation", "the metrics of the final evaluation and which runs are repeated", "evaluation/ranking"),
     ("feature extraction", "prompts, schemas, keywords, the Gemini client and the batch pipeline",
@@ -31,11 +33,13 @@ SUITES = [  # (name, what it tests, path of its tests)
     ("dataset preparation", "catalog preparation from Fashion-Gen", "dataset_preparation/tests"),
     ("image processing", "image reading and writing of the image modules", "image_processing/tests"),
 ]
+IGNORE = {"search_ui/tests": ["search_ui/tests/test_suggest.py"], "ranking/tests": ["ranking/tests/test_sentences.py"]}
 SOURCES = ["search_ui", "ranking", "experiments", "evaluation", "feature_extraction", "query_parsing"]
 PARTS = [  # (part of the code, path prefix), the first matching prefix wins
+    ("search UI: suggestions", "search_ui/core/suggest.py"), ("search UI: suggestions", "search_ui/core/shopper_queries.py"),
     ("search UI: core modules", "search_ui/core/"), ("search UI: offline data scripts", "search_ui/offline/"),
     ("search UI: server and index", "search_ui/"), ("ranking: offline data scripts", "ranking/offline/"),
-    ("ranking", "ranking/"), ("ranking experiments", "experiments/ranking/"),
+    ("ranking: sentences", "ranking/sentences.py"), ("ranking", "ranking/"), ("ranking experiments", "experiments/ranking/"),
     ("ranking evaluation", "evaluation/ranking/"), ("suggestion evaluation", "evaluation/suggestions/"),
     ("query parsing experiments", "experiments/query_parsing/"), ("query parsing evaluation", "evaluation/query_parsing/"),
     ("feature extraction experiments", "experiments/feature_extraction/"),
@@ -73,7 +77,7 @@ def run(tmp):
     for n, (name, what, path) in enumerate(SUITES):
         xml = tmp / f"{n}.xml"
         done = subprocess.run([sys.executable, "-m", "coverage", "run", "--parallel-mode", f"--data-file={tmp}/.coverage",
-                               f"--source={','.join(SOURCES)}", "--omit=*/tests/*,*/test_*.py", "-m", "pytest", path,
+                               f"--source={','.join(SOURCES)}", "--omit=*/tests/*,*/test_*.py", "-m", "pytest", path, *[f"--ignore={i}" for i in IGNORE.get(path, ())],
                                "-q", "-p", "no:cacheprovider", f"--junitxml={xml}"],
                               cwd=REPO, capture_output=True, text=True)
         last = (done.stdout.strip().splitlines() or [""])[-1]
@@ -153,7 +157,7 @@ def main():
     lines += ["", "## Coverage", "",
               "Statements run by the tests, per part of the code; files that no test imports count as not covered.", "",
               "| part of the code | files | statements | covered | coverage |", "| --- | ---: | ---: | ---: | ---: |"]
-    for name, _ in PARTS:
+    for name in dict.fromkeys(name for name, _ in PARTS):
         if name in parts:
             n, c, files = parts[name]
             lines.append(f"| {name} | {files} | {n} | {c} | {c / n:.0%} |" if n else f"| {name} | {files} | 0 | 0 | – |")
