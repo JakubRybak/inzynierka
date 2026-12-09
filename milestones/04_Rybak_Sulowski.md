@@ -5,8 +5,8 @@
 - **Projekt:** System wyszukiwania semantycznego w e-commerce z wykorzystaniem modeli językowych
 - **Autorzy:** Jakub Rybak, Michał Sulowski
 - **Promotor:** dr hab. Marcin Paprzycki
-- **Data:** 07.12.2026
-- **Wersja:** 2.0
+- **Data:** 09.12.2026
+- **Wersja:** 3.0
 
 ## 1. Cel i zakres dokumentu
 
@@ -45,7 +45,7 @@ Liczby oznaczają metody testowe; część metod zawiera wiele przypadków `subT
 | --- | --- |
 | Przygotowanie zbioru danych FashionGen | Weryfikacja priorytetów mapowania kategorii, reguł wykluczeń i obsługi niepoprawnej taksonomii. Poprawność odczytu plików CSV zawierających znaki Unicode, cudzysłowy i znaki nowej linii oraz eksportu PNG bez zmiany wartości pikseli. Integracyjna weryfikacja przetwarzania próbki HDF5 do katalogu produktów i zdjęć obejmujących wiele ujęć. |
 | Przygotowanie zdjęć | Weryfikacja wyboru ujęć produktu, walidacji masek oraz przetwarzania masek pełnych, pustych i częściowych. Poprawność zmiany koloru tła, atomowego zapisu plików i usuwania plików tymczasowych po awarii. Weryfikacja kodowania i odczytu obrazów WebP. |
-| Parsowanie query | Weryfikacja przekazywania kategorii do ekstraktora, zachowania filtrów i residualu oraz obsługi negacji. Zakończenie przetwarzania nieobsługiwanej kategorii bez wywołania Qwena. Obsługa niepoprawnych kategorii, filtrów i struktury JSON, błędów HTTP 400/401/429/503 oraz przekroczeń czasu. Kontrola limitu ponowień, maskowania klucza API i agregacji metadanych. |
+| Parsowanie zapytań | Weryfikacja przekazywania kategorii do ekstraktora, zachowania filtrów i residualu oraz obsługi negacji. Zakończenie przetwarzania nieobsługiwanej kategorii bez wywołania Qwena. Obsługa niepoprawnych kategorii, filtrów i struktury JSON, błędów HTTP 400/401/429/503 oraz przekroczeń czasu. Kontrola limitu ponowień, maskowania klucza API i agregacji metadanych. |
 | Ekstrahowanie cech z produktów | Weryfikacja reguł ekstrakcji, schematów danych i składu procentowego oraz obsługi konfliktów i zależności między cechami. Kontrola kompletności promptów, walidacji odpowiedzi i zachowania wartości ustalonych przez reguły. Weryfikacja kontroli budżetu, pamięci podręcznej, wznawiania przetwarzania, embeddingów i trybu wsadowego. |
 | I/O i integracja ekstrakcji | Weryfikacja odczytu katalogu i listy wybranych produktów, powiązania zdjęć z identyfikatorami oraz obsługi brakujących i zduplikowanych identyfikatorów. Integracyjna weryfikacja procesu z symulowanymi odpowiedziami HTTP, pomijania wykluczonych produktów i zgodności zapisów JSONL oraz Parquet. Obsługa przerwania po odebraniu płatnej odpowiedzi API i uszkodzenia punktu kontrolnego. |
 | Filtrowanie produktów | Weryfikacja przekształcania odpowiedzi parsera w warunki filtrowania, w tym operatorów, pojedynczych kolorów i ich dokładnych kombinacji. Obsługa braku kategorii i niepoprawnego formatu. Poprawność dopasowania cech, składu, marki, płci i ceny oraz obsługi nieznanych wartości i pustego zbioru wyników. |
@@ -54,9 +54,17 @@ Liczby oznaczają metody testowe; część metod zawiera wiele przypadków `subT
 | Drugi etap rankingu | Weryfikacja przygotowania obrazów dla Jev: proporcji, orientacji, przezroczystości, obsługi uszkodzonych plików i pamięci podręcznej. Poprawność obliczania oceny oczekiwanej z prawdopodobieństw, limitu 30 produktów na wywołanie i kosztu zapytania. Kontrola filtrowania przed wywołaniem Jev, zachowania kolejności pierwszego etapu w sytuacjach awaryjnych oraz niezmienności pozycji produktów poza pierwszą trzydziestką. |
 | Ewaluacja rankingu | Weryfikacja obliczania nDCG@10, w tym funkcji zysku, dyskontowania, kolejności idealnej wyznaczanej ze wszystkich ocenionych produktów i przypisywania oceny 0 produktom bez anotacji. Poprawność P@10 i miar błędów w pierwszych dziesięciu wynikach. Kontrola powtarzalności bootstrapu, obliczania różnic dla sparowanych wyników, ponawiania nieudanych przebiegów i rankingów bazowych. |
 
-Pokrycie instrukcji testami: ranking 81%, moduły filtrowania i parsowania w aplikacji 95%, serwer 49%. Skrypty
-przygotowujące dane offline (oceny konceptów, bank fraz, embeddingi) mają pokrycie 12%, bo wywołują płatne API i
-uruchamia się je jednorazowo. Raport z listą wszystkich testów jest w `evaluation/unit_tests/unit_tests.md`.
+| Kod produkcyjny | Pokrycie instrukcji testami |
+| --- | --- |
+| Przygotowanie danych | 79% |
+| Przygotowanie zdjęć | 30% |
+| Parsowanie zapytań | 89% |
+| Ekstrakcja cech | 78% |
+| Aplikacja: filtrowanie produktów i obsługa odpowiedzi parsera | 95% |
+| Aplikacja: serwer | 49% |
+| Ranking | 81% |
+
+Niższe pokrycie przygotowania zdjęć wynika z tego, że testy nie uruchamiają modeli powiększania i segmentacji ani skryptów, które je wywołują. Skrypty rankingu przygotowujące dane offline (oceny konceptów, bank fraz, embeddingi) nie są ujęte w tabeli; mają pokrycie 12%, ponieważ wywołują płatne API i uruchamia się je jednorazowo. Raport z listą wszystkich testów i pokryciem poszczególnych części kodu jest w `evaluation/unit_tests/unit_tests.md`.
 
 ## 3. Przygotowanie zdjęć
 
@@ -244,34 +252,20 @@ Jev obsłużył 100 zapytań. Dla 98 rozpoznanych kategorii wykonano ekstrakcję
 
 ### 6.1. Przedmiot oceny i miary
 
-Ranking porządkuje produkty, które przeszły filtry parsera. Pierwszy etap (`hybrid`) dodaje do podobieństwa całego
-zapytania dopasowanie rezyduum: konceptów, odcieni i detali z banku fraz, a za element wykluczony zaprzeczeniem
-odejmuje punkty. Drugi etap (`hybrid_jev_vision`, domyślny) przekazuje 30 najwyżej ocenionych produktów wraz ze
-zdjęciami do Jev; jego ocena, z niewielkim udziałem wyniku pierwszego etapu, ustala
-ostateczną kolejność. Punktami odniesienia są samo podobieństwo całego zapytania
-(`combined`) i losowa kolejność.
+Ranking porządkuje produkty, które przeszły filtry parsera. Pierwszy etap (`hybrid`) dodaje do podobieństwa całego zapytania dopasowanie rezyduum: konceptów, odcieni i detali z banku fraz, a za element wykluczony zaprzeczeniem odejmuje punkty. Drugi etap (`hybrid_jev_vision`, domyślny) przekazuje 30 najwyżej ocenionych produktów wraz ze zdjęciami do Jev; jego ocena, z niewielkim udziałem wyniku pierwszego etapu, ustala ostateczną kolejność. Punktami odniesienia są samo podobieństwo całego zapytania (`combined`) i losowa kolejność.
 
-- **Ocena trafności:** sędzia (Gemini 3.5 Flash-Lite) ocenia parę zapytanie–produkt w skali 0-3 na podstawie nazwy,
-  marki, opisu, składu i zdjęcia. Trafne są oceny 2 i 3. Ocenia się 10 pierwszych wyników każdego rankingu.
-- **nDCG@10:** jakość kolejności 10 pierwszych wyników w porównaniu z najlepszą możliwą kolejnością; 1 oznacza
-  kolejność idealną.
+- **Ocena trafności:** sędzia (Gemini 3.5 Flash-Lite) ocenia parę zapytanie–produkt w skali 0-3 na podstawie nazwy, marki, opisu, składu i zdjęcia. Trafne są oceny 2 i 3. Ocenia się 10 pierwszych wyników każdego rankingu.
+- **nDCG@10:** jakość kolejności 10 pierwszych wyników w porównaniu z najlepszą możliwą kolejnością; 1 oznacza kolejność idealną.
 - **P@1:** odsetek zapytań, w których pierwszy wynik jest trafny.
-- **Precision@10 części zapytania:** udział produktów z top 10, które mają to, o co prosi zapytanie (okazję, styl lub
-  sezon albo detal); odpowiedź „częściowo” liczy się za 0,5.
+- **Precision@10 części zapytania:** udział produktów z top 10, które mają to, o co prosi zapytanie (okazję, styl lub sezon albo detal); odpowiedź „częściowo” liczy się za 0,5.
 - **Naruszenia@10:** udział produktów z top 10, które mają element wykluczony zaprzeczeniem.
-- **Kolejność odcieni:** sędzia porównuje zdjęcia dwóch produktów o tej samej ocenie trafności i wskazuje bliższy
-  żądanemu odcieniowi; pytany jest w obu kolejnościach, a liczą się tylko pary ze zgodnym wyborem. Miarą jest odsetek
-  takich par w top 10, które ranking ustawia tak jak sędzia.
+- **Kolejność odcieni:** sędzia porównuje zdjęcia dwóch produktów o tej samej ocenie trafności i wskazuje bliższy żądanemu odcieniowi; pytany jest w obu kolejnościach, a liczą się tylko pary ze zgodnym wyborem. Miarą jest odsetek takich par w top 10, które ranking ustawia tak jak sędzia.
 
-Trzy ostatnie miary uzupełniają nDCG, które nie rozróżnia kolejności produktów o tej samej ocenie ani tego, którą
-część zapytania produkt spełnia. Ocenia je drugi sędzia z innej rodziny modeli (Claude Haiku 5.5), który nie zna
-rankingu. Średnie podano z 95% przedziałami ufności (bootstrap po zapytaniach); różnica jest istotna, gdy jej
-przedział nie obejmuje zera.
+Trzy ostatnie miary uzupełniają nDCG, które nie rozróżnia kolejności produktów o tej samej ocenie ani tego, którą część zapytania produkt spełnia. Ocenia je drugi sędzia z innej rodziny modeli (Claude Haiku 5.5), który nie zna rankingu. Średnie podano z 95% przedziałami ufności (bootstrap po zapytaniach); różnica jest istotna, gdy jej przedział nie obejmuje zera.
 
 ### 6.2. Wybór ustawień
 
-Ustawienia pierwszego etapu dobierano na 311 zapytaniach dev. Tabela pokazuje, ile traci ranking bez każdej z jego
-części i jak zmieniają go inne wagi:
+Ustawienia pierwszego etapu dobierano na 311 zapytaniach dev. Tabela pokazuje, ile traci ranking bez każdej z jego części i jak zmieniają go inne wagi:
 
 | Wariant pierwszego etapu | nDCG@10 | Różnica |
 | --- | --- | --- |
@@ -286,8 +280,7 @@ części i jak zmieniają go inne wagi:
 | równe wagi wszystkich części | 0,825 | +0,001 |
 | wagi dopasowane automatycznie | 0,834 | +0,010 |
 
-Wagi dopasowane automatycznie nie dały istotnej poprawy, więc zostały wagi ręczne. W zapytaniach dev są tylko trzy
-zaprzeczenia, dlatego sprawdzono je osobno, na 65 zapytaniach wygenerowanych przez model (np. „sukienka bez koronki”):
+Wagi dopasowane automatycznie nie dały istotnej poprawy, więc zostały wagi ręczne. W zapytaniach dev są tylko trzy zaprzeczenia, dlatego sprawdzono je osobno, na 65 zapytaniach wygenerowanych przez model (np. „sukienka bez koronki”):
 
 | Zapytania z zaprzeczeniem | Liczba | `combined` | Pierwszy etap (`hybrid`) |
 | --- | --- | --- | --- |
@@ -310,9 +303,7 @@ Różnicy o 3 stopnie nie było. Oba modele oceniają zgodnie, ale nie są to oc
 ### 6.4. Zbiory testowe
 
 - **Benchmark:** 320 zapytań testowych benchmarku z oczekiwanymi odpowiedziami parsera; mierzy sam ranking.
-- **Katalog:** 440 nowych zapytań (po 10 angielskich i 10 polskich na kategorię, 412 ocenianych), napisanych przez
-  Claude Opus 5.5 na podstawie samych nazw produktów; przechodzą przez prawdziwy parser, więc mierzą całe
-  wyszukiwanie.
+- **Katalog:** 440 nowych zapytań (po 10 angielskich i 10 polskich na kategorię, 412 ocenianych), napisanych przez Claude Opus 5.5 na podstawie samych nazw produktów; przechodzą przez prawdziwy parser, więc mierzą całe wyszukiwanie.
 
 ### 6.5. Wyniki
 
@@ -323,9 +314,7 @@ Różnicy o 3 stopnie nie było. Oba modele oceniają zgodnie, ale nie są to oc
 | Pierwszy etap (`hybrid`) | 0,873 (+0,018) | 0,902 (+0,008) | 0,906 |
 | **Pierwszy i drugi etap (domyślny `hybrid_jev_vision`)** | **0,918 (+0,064)** | **0,948 (+0,053)** | **0,970** |
 
-W nawiasach różnica względem `combined`; dla rankingu domyślnego przedziały to [0,048; 0,081] i [0,040; 0,067].
-Prawdziwy parser zamiast oczekiwanych odpowiedzi obniża wynik o 0,013 (nieistotnie); kategoria była zgodna w 322 z 326
-zapytań. Na zapytaniach angielskich z katalogu ranking domyślny osiąga 0,944, na polskich 0,951.
+W nawiasach różnica względem `combined`; dla rankingu domyślnego przedziały to [0,048; 0,081] i [0,040; 0,067]. Prawdziwy parser zamiast oczekiwanych odpowiedzi obniża wynik o 0,013 (nieistotnie); kategoria była zgodna w 322 z 326 zapytań. Na zapytaniach angielskich z katalogu ranking domyślny osiąga 0,944, na polskich 0,951.
 
 Różnica nDCG@10 względem `combined` według tego, o co prosi zapytanie (zapytanie może należeć do kilku grup):
 
@@ -349,14 +338,11 @@ Wyniki drugiego sędziego dla części rankingu (miary z rozdziału 6.1):
 | Precision@10: detal | 169 | 51% | 51% | 55% |
 | Naruszenia@10: zaprzeczenie (dev) | 65 | 49% | 12% | 5% |
 
-Pierwszy etap najbardziej pomaga przy zaprzeczeniach i odcieniach, przy detalach poprawę daje dopiero drugi etap.
-Zaprzeczenia mierzono na zapytaniach dev, bo w
-zbiorach testowych jest ich tylko 5.
+Pierwszy etap najbardziej pomaga przy zaprzeczeniach i odcieniach, przy detalach poprawę daje dopiero drugi etap. Zaprzeczenia mierzono na zapytaniach dev, bo w zbiorach testowych jest ich tylko 5.
 
 ### 6.7. Warianty drugiego etapu
 
-Po teście sprawdzono na tych samych 311 zapytaniach dev, ile kosztuje i co daje drugi etap w innych ustawieniach.
-Czas to mediana samego wywołania modelu:
+Po teście sprawdzono na tych samych 311 zapytaniach dev, ile kosztuje i co daje drugi etap w innych ustawieniach. Czas to mediana samego wywołania modelu:
 
 | Wariant drugiego etapu | nDCG@10 | Różnica | Czas p50 | Koszt wyszukiwania |
 | --- | --- | --- | --- | --- |
@@ -384,12 +370,11 @@ Pomiar na 50 losowych zapytaniach z katalogu, wykonanych kolejno tak jak w aplik
 | Drugi etap (Jev) | 0,49 s | 0,67 s |
 | **Całość** | **1,25 s** | **1,62 s** |
 
-NFR-01 (p95 poniżej 2 s) jest spełnione. Koszt wyszukiwania to około 0,0027 USD, czyli około 1,1 gr (parser 0,75 gr,
-Jev 0,35 gr); NFR-05 (poniżej 0,5 gr) nie jest spełnione, głównie z powodu parsera.
+NFR-01 (p95 poniżej 2 s) jest spełnione. Koszt wyszukiwania to około 0,0027 USD, czyli około 1,1 gr (parser 0,75 gr, Jev 0,35 gr); NFR-05 (poniżej 0,5 gr) nie jest spełnione, głównie z powodu parsera.
 
 ## 8. Wnioski i ograniczenia
 
-W zestawionych przebiegach zaliczono 276 metod testowych sprawdzających kod, w tym operacje I/O i scenariusze integracyjne. Wykryto i naprawiono eksport PNG o zerowych wymiarach. Nie jest to dowód braku innych usterek ani pełnego pokrycia wszystkich ścieżek aplikacji.
+W zestawionych przebiegach zaliczono 276 metod testowych sprawdzających kod, w tym operacje I/O i scenariusze integracyjne.
 
 Dla ekstrakcji cech wybrano Flash-Lite LOW/MEDIUM bez reference jako kompromis macro-F1, dopuszczalności i kosztu. Końcowa zgodność całego procesu z anotacjami wyniosła 91,01%; model oceniany tylko na brakujących cechach uzyskał 85,47%. Warunki doboru danych oraz brak niezależnej ludzkiej rewizji ograniczają uogólnienie tych wyników.
 
@@ -397,6 +382,4 @@ Dla parsera wybrano `full_qwen`. Końcowa dokładna zgodność całej odpowiedzi
 
 Eksperymenty obrazowe uzasadniają przyjęty proces prezentacji, ale wizualne raporty bez niezależnych anotacji nie stanowią ilościowego dowodu zachowania każdego detalu ubrania. Nie raportowano badań użyteczności ani nie wyprowadzano ich wyników z accuracy czy F1 modeli.
 
-Dla rankingu pozostał pierwszy i drugi etap (`hybrid_jev_vision`). Na zapytaniach testowych osiągnął nDCG@10 0,918
-i 0,948, istotnie więcej niż samo podobieństwo całego zapytania (0,854 i 0,895). NFR-01 jest spełnione, NFR-05 nie. Ograniczenia: oceny
-wystawia model, a nie ludzie; zapytania z katalogu napisał model; zaprzeczenia sprawdzono tylko na dev.
+Dla rankingu pozostał pierwszy i drugi etap (`hybrid_jev_vision`). Na zapytaniach testowych osiągnął nDCG@10 0,918 i 0,948, istotnie więcej niż samo podobieństwo całego zapytania (0,854 i 0,895). NFR-01 jest spełnione, NFR-05 nie.
