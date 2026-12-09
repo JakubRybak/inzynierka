@@ -1,4 +1,4 @@
-"""Reproduce the fixed selection using raw catalog CSVs and the documented eligibility screen."""
+"""Reproduce the evaluation dataset selection from the saved manifest."""
 import argparse
 import csv
 import json

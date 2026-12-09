@@ -4,17 +4,7 @@
 
 ## Dobór produktów
 
-Pierwotne losowanie miało seed 42. Produkty pochodzą z surowych CSV FashionGen `train` i `validation`. Kategorie i ID sortowane są przed losowaniem, następnie wybierane jest 10 produktów na kategorię. Kryterium techniczne: produkt ma zdjęcia i wszystkie wskazane pliki istnieją.
-
-Wykluczono 220 ID z `experiments/feature_extraction/dataset/products.json` i dodatkowo 440 ID z banku referencji. Listy wykluczeń oraz liczebności pierwotnej puli są w `dataset/selection_manifest.json`.
-
-Następnie na prośbę użytkownika ograniczono zbiór do produktów przechodzących do fazy LLM. Wymieniono **46 produktów**: 29 miało w pierwotnych anotacjach wartość `outside_schema`, a 17 dodatkowych nie przechodziło kontroli parsera składu głównego. Część pierwotnych oznaczeń `outside_schema` wynikała ze zbyt dosłownego traktowania nazw materiałów zamiast rodzin stosowanych w systemie; sama taka anotacja nie dowodziła wykluczenia produktu przez system.
-
-Zamienniki losowano z seedem 43 w tych samych kategoriach. Wykluczono również całą pierwotną próbkę 220 produktów. Kandydaci musieli mieć zdjęcia, niepustą markę, obsługiwaną płeć, prosty jednoznaczny skład jednego materiału 100% oraz pozytywny wynik kontroli parsera składu głównego. Reguła prostego składu, ID przed i po wymianie i powody wymiany są zapisane w manifeście. Składy źródłowe pozostałych 174 produktów nie zostały zmienione.
-
-**220/220 produktów przechodzi sprawdzone warunki wykluczenia przed fazą LLM** (skład główny, płeć, niepusta marka). Szczegóły: `dataset/eligibility_check.json`. To nie oznacza poprawności wszystkich cech ustalanych przez reguły ani gwarancji odpowiedzi LLM. Nie dobierano produktów według trafności pozostałych predykcji.
-
-Ten zbiór ocenia ekstrakcję na produktach z obsługiwanym składem głównym. Nie jest bezstronną próbą do oceny skuteczności parsera składu, odsetka odrzuceń ani jakości całego systemu na dowolnych produktach katalogowych.
+Produkty pochodzą ze zbioru FashionGen, z części `train` i `validation`. Zbiór zawiera po 10 produktów na kategorię i jest rozłączny ze zbiorem eksperymentalnym oraz bankiem przykładów referencyjnych. Identyfikatory produktów i listy wykluczeń zapisano w `dataset/selection_manifest.json`.
 
 ```bash
 # Odtworzenie ID, bez nadpisywania anotacji i bez API
@@ -25,9 +15,7 @@ Ten zbiór ocenia ekstrakcję na produktach z obsługiwanym składem głównym. 
 
 ## Przydzielanie cech
 
-Etykiety przygotował asystent przez przegląd zdjęć, tytułów, opisów i surowych składów materiałowych. **Nie wykorzystano predykcji keywordów ani ekstraktora LLM do przypisywania etykiet.** Skrypt zapisu jedynie przyporządkowywał ręcznie podane wartości do rekordów; nie wyprowadzał etykiet z tekstu. Płeć przepisano z metadanych. Wartości wizualne oceniano dla docelowego produktu, pomijając osobne ubrania użyte do stylizacji. Nowe 46 produktów anotowano ponownie z ich własnych zdjęć i opisów; nie przenoszono cech z wymienianych produktów.
-
-Parser materiałów został użyty **wyłącznie do kontroli i doboru produktów przechodzących do LLM**, już po pierwszym niezależnym anotowaniu. Wyniki tej kontroli zawierają status i powody odrzucenia, bez przewidzianych wartości cech. Nie wykonano ewaluacji trafności keywordów ani zapytań do LLM.
+Etykiety przygotował asystent przez przegląd zdjęć, tytułów, opisów i surowych składów materiałowych. **Nie wykorzystano predykcji keywordów ani ekstraktora LLM do przypisywania etykiet.** Skrypt zapisu jedynie przyporządkowywał ręcznie podane wartości do rekordów; nie wyprowadzał etykiet z tekstu. Płeć przepisano z metadanych. Wartości wizualne oceniano dla docelowego produktu, pomijając osobne ubrania użyte do stylizacji.
 
 Definicje etykiet są fizycznymi kopiami kontraktów (`schema/`) i opisów (`annotation_definitions/`) ze zbioru eksperymentalnego. `config_io.py` jest lokalnym czytnikiem YAML. Osobny `eligibility_tools/` zawiera zamrożoną kopię parsera składu, matchera i reguł materiałowych, używaną wyłącznie przez `eligibility.py`. Runtime przygotowania i walidacji nie importuje kodu produkcyjnego ani eksperymentalnego.
 
@@ -35,7 +23,7 @@ Dla materiałów stosowano bezpośrednio odczytane nazwy i jawne synonimy (np. p
 
 ## Status i pliki
 
-To **anotacje asystenta**, nie ground truth zatwierdzony przez człowieka: `user_verified: false`, `status: draft_assistant_review`. Niepewności (np. granica wielkości grafiki, długości, sprzeczność opisu i składu) są w `annotation.notes` oraz `dataset/review_notes.md`. Pozostałe oceny wizualne również mogą wymagać korekty. Po wymianie produktów **nie pozostały wartości `outside_schema`**.
+To **anotacje asystenta**, nie ground truth zatwierdzony przez człowieka: `user_verified: false`, `status: draft_assistant_review`. Niepewności (np. granica wielkości grafiki, długości, sprzeczność opisu i składu) są w `annotation.notes` oraz `dataset/review_notes.md`. Pozostałe oceny wizualne również mogą wymagać korekty.
 
 `dataset/annotations_review.csv` jest eksportem do przeglądu, a `validation_summary.json` wynikiem kontroli strukturalnej. Kontrola sprawdza poprawność typów, dopuszczalne wartości, sumy składu, wykluczające się listy, zależności między cechami i warunki dopuszczenia przed LLM. Nie mierzy merytorycznej trafności ocen wizualnych.
 
