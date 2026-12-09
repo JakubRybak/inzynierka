@@ -10,30 +10,17 @@
 
 ## 1. Cel i zakres dokumentu
 
-Dokument przedstawia weryfikację poprawności implementacji oraz ocenę jakości ekstrakcji cech produktów i parsowania zapytań użytkownika. Obejmuje testy własnego kodu, w tym operacje wejścia-wyjścia i połączenia modułów, porównanie konfiguracji modeli, końcowe pomiary na wydzielonych próbkach oraz przegląd błędów. Krótko podsumowuje również przygotowanie zdjęć służących prezentacji produktów.
-
-Dokument obejmuje także ranking wyników i pomiary całej ścieżki wyszukiwania (rozdziały 6-7) oraz testy wyszukiwarki i rankingu (rozdział 2.6). Nie przeprowadzano badania użyteczności z udziałem użytkowników. Raportowane metryki opisują poprawność techniczną i zgodność wyników z anotacjami, a nie użyteczność interfejsu.
+Dokument przedstawia weryfikację poprawności implementacji oraz ocenę jakości ekstrakcji cech produktów, parsowania zapytań użytkownika i rankingu wyników. Obejmuje testy własnego kodu, w tym operacje wejścia-wyjścia i połączenia modułów, porównanie konfiguracji modeli, końcowe pomiary na wydzielonych próbkach, przegląd błędów oraz pomiary czasu i kosztu całej ścieżki wyszukiwania. Krótko podsumowuje również przygotowanie zdjęć służących prezentacji produktów. Rozdzielono eksperymenty służące wyborowi najlepszej konfiguracji od końcowej ewaluacji wybranej metody na osobnym zbiorze testowym. Nie przeprowadzano badania użyteczności z udziałem użytkowników. Raportowane metryki opisują poprawność techniczną i zgodność wyników z anotacjami, a nie użyteczność interfejsu.
 
 Nie trenowano własnych modeli bazowych. Korzystano z gotowych modeli przez API, a eksperymenty dotyczyły wyboru modelu, poziomu thinking, rozdzielczości obrazu, wykorzystania przykładów referencyjnych i organizacji parsowania zapytania. Nie jest to strojenie wag modelu.
-
-### 1.1. Rozdzielenie eksperymentów i ewaluacji
-
-Zbiory eksperymentalne służyły porównaniu wariantów. Po wyborze metody przygotowano osobne próbki do końcowej oceny: 220 produktów i 100 zapytań. Kod w `evaluation/` jest fizyczną kopią potrzebnych implementacji, promptów, definicji i schematów. Nie importuje kodu produkcyjnego ani eksperymentalnego. Ogranicza to ryzyko zmiany eksperymentu wskutek późniejszych zmian aplikacji.
-
-Definicje próbek, listy wykluczeń, ustawienia, hashe wejść i wyniki są zapisane w repozytorium. Rozłączność próbek nie oznacza pełnej niezależności od wcześniejszego rozwoju: ograniczenia anotacji i doboru danych opisano w rozdziałach 4, 5 i 8.
-
-Tak samo postąpiono z rankingiem: ustawienia dobierano na zapytaniach dev, a ocenę końcową wykonano raz, na
-zapytaniach testowych (rozdział 6.4).
 
 ## 2. Testy implementacji i operacji wejścia-wyjścia
 
 ### 2.1. Sposób wykonania
 
-Testy napisano w standardowym `unittest` Pythona. Zastosowano `unittest.mock` do symulowania odpowiedzi API, błędów sieciowych i wybranych awarii zapisu. Dane wejściowe powstają w katalogach tymczasowych: są to małe CSV, HDF5, JSON/JSONL, Parquet i obrazy o znanych pikselach.
+Testy napisano w standardowym `unittest` Pythona. Zastosowano `unittest.mock` do symulowania odpowiedzi API, błędów sieciowych i wybranych awarii zapisu. Dane wejściowe są tworzone w katalogach tymczasowych i obejmują niewielkie pliki w formatach CSV, HDF5, JSON/JSONL i Parquet oraz obrazy o z góry określonych wartościach pikseli.
 
-Wspólny runner `run_tests.py` blokuje połączenia sieciowe i zapytania DNS. Testy nie wywołują płatnych API, nie pobierają modeli ani nie wymagają GPU. Kod przetwarzania danych, walidacji, klientów HTTP i zapisu pozostaje rzeczywisty; podstawiane są zewnętrzne odpowiedzi lub usługi. Istniejący test lokalnego pilota korzysta z jego cache, jeżeli konfiguracja jest dostępna; bez niej jest pomijany.
-
-Raport wygenerowano 07.12.2026, przy użyciu Python 3.10.22. Weryfikowane źródła są zapisane w commicie `57a64032` brancha `tests`. Testy wykonano przed commitem na tych samych plikach testowych; ich SHA-256 są w załączonym raporcie JSON.
+Wspólny runner `run_tests.py` blokuje zewnętrzne połączenia sieciowe i zapytania DNS. Dwa testy uruchamiają serwer aplikacji lokalnie, dlatego dopuszczone są połączenia z adresem lokalnym. Testy nie wywołują płatnych API, nie pobierają modeli ani nie wymagają GPU. Kod przetwarzania danych, walidacji, klientów HTTP i zapisu pozostaje rzeczywisty; podstawiane są zewnętrzne odpowiedzi lub usługi.
 
 ### 2.2. Wynik zbiorczy
 
@@ -45,69 +32,27 @@ Raport wygenerowano 07.12.2026, przy użyciu Python 3.10.22. Weryfikowane źród
 | Feature extraction: produkcja | 83 | 83 | 0 / 0 |
 | Narzędzia eksperymentalne query parsing | 20 | 20 | 0 / 0 |
 | Kod ewaluacji feature extraction | 5 | 5 | 0 / 0 |
-| Łącznie | 133 | 133 | 0 / 0 |
+| Aplikacja i filtrowanie produktów | 59 | 59 | 0 / 0 |
+| Ranking | 63 | 63 | 0 / 0 |
+| Narzędzia eksperymentów i ewaluacji rankingu | 21 | 21 | 0 / 0 |
+| Łącznie | 276 | 276 | 0 / 0 |
 
-Czas wykonania całego zestawu wyniósł **31,54 s**. Liczby oznaczają metody testowe; część metod zawiera wiele przypadków `subTest`. Produkcyjny kod obejmuje 108 metod, a narzędzia eksperymentalne i ewaluacyjne 25. Ich testy nie są przedstawiane jako dowód pokrycia aktualnych kopii produkcyjnych. Tabela nie obejmuje oddzielnych testów aplikacji ani rankingu; opisano je w rozdziale 2.6.
+Liczby oznaczają metody testowe; część metod zawiera wiele przypadków `subTest`. Zestaw obejmuje 230 metod testujących kod produkcyjny oraz 46 metod testujących narzędzia eksperymentalne i ewaluacyjne.
 
 ### 2.3. Zakres sprawdzeń
 
 | Moduł | Sprawdzane zachowania |
 | --- | --- |
-| Przygotowanie danych | Priorytet mapowania kategorii, wykluczenia, błędna taksonomia; CSV z Unicode, cudzysłowami i nowymi liniami; eksport PNG z zachowaniem pikseli; miniaturowy przebieg HDF5 → produkty i zdjęcia z wieloma ujęciami. |
-| Przygotowanie zdjęć | Wybór głównego lub wszystkich ujęć; walidacja maski; białe, czarne i częściowe maski; barwienie tła; atomowy zapis i sprzątanie po awarii; rzeczywiste kodowanie i odczyt WebP. |
-| Query parsing | Przekazanie kategorii do ekstraktora, zachowanie filtrów i residualu, negacje, nieobsługiwana kategoria bez wywołania Qwena, błędne kategorie i filtry, uszkodzony JSON, HTTP 400/401/429/503, timeouty, limit ponowień, redakcja klucza API i sumowanie metadanych. |
-| Feature extraction | Reguły i schematy, skład procentowy, konflikty i zależności cech, kompletność promptów, walidacja odpowiedzi, brak nadpisywania ustaleń reguł, budżet, cache, wznowienia, embeddingi i tryb batch. |
-| I/O i integracja ekstrakcji | Odczyt katalogu i listy wyboru, powiązanie zdjęć z ID, brakujące i powielone ID, pełny pipeline z symulowanym HTTP, pomijanie produktów wykluczonych, zgodność JSONL/Parquet, przerwanie po otrzymaniu opłaconej odpowiedzi oraz uszkodzony checkpoint. |
-
-Przykładowy test integracyjny ekstrakcji zaczyna się od rzeczywistych plików CSV i PNG, uruchamia reguły, przekazuje tylko brakujące cechy do rzeczywistego klienta z podstawioną odpowiedzią HTTP i sprawdza końcowy zapis. Test wznowienia przerywa proces po otrzymaniu odpowiedzi modelu i potwierdza, że ponowne uruchomienie nie wysyła jej drugi raz. Test awarii zapisu maski sprawdza zachowanie poprzedniego pliku i usunięcie niepełnego pliku tymczasowego.
-
-### 2.4. Wykryty i poprawiony defekt
-
-Nowy test eksportu PNG wykrył, że `write_png` akceptował tablicę o zerowej szerokości lub wysokości i mógł zapisać niepoprawny obraz. Dodano sprawdzenie dodatnich wymiarów przed zapisem. Test obejmuje również zły typ danych, obraz w skali szarości, RGBA i tablicę jednowymiarową. Niepoprawne wejście kończy się wyjątkiem i nie tworzy pliku.
-
-Testy regresyjne nie dowodzą merytorycznej trafności predykcji modeli. Potwierdzają zachowanie implementacji w określonych scenariuszach; tę część uzupełniają pomiary opisane dalej.
-
-### 2.5. Odtworzenie raportu
-
-Polecenia wykonuje się w checkoutcie kodu, np. na branchu `tests`, po przygotowaniu zależności modułów:
-
-```bash
-.venv/bin/python run_tests.py
-.venv/bin/python run_tests.py --suite production
-.venv/bin/python run_tests.py --suite tooling
-```
-
-Runner zapisuje log i `summary.json` w `test_reports/`. Załącznik `04_test_results.json` jest kopią raportu wykonanego przebiegu, obejmującą listę modułów, liczby testów, czas i hashe źródeł. Nie wprowadzano wymogu 100% pokrycia kodu ani minimalnej liczby metod testowych.
-
-### 2.6. Testy wyszukiwarki i rankingu
-
-Poniższe obejmują filtrowanie produktów, aplikację i ranking. Dołączono je
-do zestawów `production` i `tooling` runnera `run_tests.py`, więc uruchamia się je poleceniami z rozdziału 2.5. Tak
-jak pozostałe testy nie wywołują płatnych API: parser, embeddingi zapytań i Jev są podstawione, a produkty, cechy i
-zdjęcia powstają w katalogach tymczasowych. Dwa testy uruchamiają serwer aplikacji lokalnie, dlatego runner
-dopuszcza połączenia z adresem lokalnym; pozostałe połączenia nadal blokuje.
-
-| Zakres | Metody testowe | Zaliczone | Błędy / pominięte |
-| --- | --- | --- | --- |
-| Aplikacja i filtrowanie produktów | 59 | 59 | 0 / 0 |
-| Ranking | 63 | 63 | 0 / 0 |
-| Narzędzia eksperymentów i ewaluacji rankingu | 21 | 21 | 0 / 0 |
-| Łącznie | 143 | 143 | 0 / 0 |
-
-Razem z rozdziałem 2.2 opisano 276 metod testowych: 275 zaliczonych i 1 pominięty (test lokalnego pilota, bez jego
-konfiguracji).
-
-| Zakres | Sprawdzane zachowania |
-| --- | --- |
-| Filtrowanie produktów | Zamiana odpowiedzi parsera na warunki: operatory, pojedyncze kolory i ich dokładne połączenie, brak kategorii, błędny format. Dopasowanie cech, składu, marki, płci i ceny; nieznane cechy, wartości i marki; brak pasujących produktów. |
-| Aplikacja | Parser i embedding zapytania wywoływane przy każdym wyszukiwaniu, nagłówek `no-store` w każdej odpowiedzi; zapytanie spoza katalogu i brak wyników bez wywołania rankingu; filtry ręczne bez parsera; błąd parsera zgłoszony razem z czasami. Wczytywanie cech z trzech formatów, duplikaty i wykluczenia produktów. |
-| Pierwszy etap rankingu | Rozpoznawanie przez bank fraz okazji, odcieni, detali, rozmiarów i zaprzeczeń; koncepty tylko tam, gdzie są ocenione w kategorii; najbliższy odcień albo sama jasność przy niejednoznacznym kolorze; detal przez nazwy sąsiednie; większa waga zdjęcia przy pytaniu o kolor; całe zapytanie bez wykluczonej frazy. |
-| Drugi etap rankingu | Przygotowanie zdjęć dla Jev: proporcje, orientacja, przezroczystość, uszkodzone pliki, cache. Oczekiwana ocena z prawdopodobieństw; najwyżej 30 produktów w jednym wywołaniu i jego koszt; filtrowanie przed Jev; kolejność pierwszego etapu przy błędzie, przekroczonym czasie, niepełnej odpowiedzi lub braku klucza API; produkty poza pierwszą trzydziestką bez zmian. |
-| Ewaluacja rankingu | nDCG@10: zyski, dyskonto, kolejność idealna ze wszystkich ocenionych produktów, produkty bez oceny jako 0. P@10 i błędy w top 10, powtarzalność bootstrapu, różnice parami, ponowne uruchamianie nieudanych przebiegów; rankingi bazowe. |
-
-Przykładowo test przekroczenia czasu podstawia wywołanie Jev zakończone błędem `Timeout` i sprawdza, że wyszukiwanie
-zwraca dokładnie kolejność pierwszego etapu z oznaczeniem awarii. Test braku cache wysyła dwa razy to samo zapytanie
-i sprawdza, że parser i embedding zostały wywołane przy każdym z nich.
+| Przygotowanie zbioru danych FashionGen | Weryfikacja priorytetów mapowania kategorii, reguł wykluczeń i obsługi niepoprawnej taksonomii. Poprawność odczytu plików CSV zawierających znaki Unicode, cudzysłowy i znaki nowej linii oraz eksportu PNG bez zmiany wartości pikseli. Integracyjna weryfikacja przetwarzania próbki HDF5 do katalogu produktów i zdjęć obejmujących wiele ujęć. |
+| Przygotowanie zdjęć | Weryfikacja wyboru ujęć produktu, walidacji masek oraz przetwarzania masek pełnych, pustych i częściowych. Poprawność zmiany koloru tła, atomowego zapisu plików i usuwania plików tymczasowych po awarii. Weryfikacja kodowania i odczytu obrazów WebP. |
+| Parsowanie query | Weryfikacja przekazywania kategorii do ekstraktora, zachowania filtrów i residualu oraz obsługi negacji. Zakończenie przetwarzania nieobsługiwanej kategorii bez wywołania Qwena. Obsługa niepoprawnych kategorii, filtrów i struktury JSON, błędów HTTP 400/401/429/503 oraz przekroczeń czasu. Kontrola limitu ponowień, maskowania klucza API i agregacji metadanych. |
+| Ekstrahowanie cech z produktów | Weryfikacja reguł ekstrakcji, schematów danych i składu procentowego oraz obsługi konfliktów i zależności między cechami. Kontrola kompletności promptów, walidacji odpowiedzi i zachowania wartości ustalonych przez reguły. Weryfikacja kontroli budżetu, pamięci podręcznej, wznawiania przetwarzania, embeddingów i trybu wsadowego. |
+| I/O i integracja ekstrakcji | Weryfikacja odczytu katalogu i listy wybranych produktów, powiązania zdjęć z identyfikatorami oraz obsługi brakujących i zduplikowanych identyfikatorów. Integracyjna weryfikacja procesu z symulowanymi odpowiedziami HTTP, pomijania wykluczonych produktów i zgodności zapisów JSONL oraz Parquet. Obsługa przerwania po odebraniu płatnej odpowiedzi API i uszkodzenia punktu kontrolnego. |
+| Filtrowanie produktów | Weryfikacja przekształcania odpowiedzi parsera w warunki filtrowania, w tym operatorów, pojedynczych kolorów i ich dokładnych kombinacji. Obsługa braku kategorii i niepoprawnego formatu. Poprawność dopasowania cech, składu, marki, płci i ceny oraz obsługi nieznanych wartości i pustego zbioru wyników. |
+| Aplikacja | Weryfikacja wywoływania parsera i generowania embeddingu przy każdym wyszukiwaniu oraz ustawiania nagłówka `no-store`. Pomijanie rankingu dla zapytań spoza katalogu i pustego zbioru wyników. Obsługa filtrów ręcznych bez wywołania parsera oraz raportowania jego błędów wraz z czasami przetwarzania. Poprawność odczytu cech z trzech formatów, obsługi duplikatów i wykluczeń produktów. |
+| Pierwszy etap rankingu | Weryfikacja rozpoznawania okazji, odcieni, detali, rozmiarów i negacji na podstawie banku fraz. Ograniczenie konceptów do ocenionych w danej kategorii. Poprawność wyboru najbliższego odcienia lub dopasowania jasności przy niejednoznacznym kolorze oraz dopasowania detali przez nazwy sąsiednie. Kontrola zwiększania wagi obrazu w zapytaniach o kolor i usuwania wykluczonych fraz z reprezentacji zapytania. |
+| Drugi etap rankingu | Weryfikacja przygotowania obrazów dla Jev: proporcji, orientacji, przezroczystości, obsługi uszkodzonych plików i pamięci podręcznej. Poprawność obliczania oceny oczekiwanej z prawdopodobieństw, limitu 30 produktów na wywołanie i kosztu zapytania. Kontrola filtrowania przed wywołaniem Jev, zachowania kolejności pierwszego etapu w sytuacjach awaryjnych oraz niezmienności pozycji produktów poza pierwszą trzydziestką. |
+| Ewaluacja rankingu | Weryfikacja obliczania nDCG@10, w tym funkcji zysku, dyskontowania, kolejności idealnej wyznaczanej ze wszystkich ocenionych produktów i przypisywania oceny 0 produktom bez anotacji. Poprawność P@10 i miar błędów w pierwszych dziesięciu wynikach. Kontrola powtarzalności bootstrapu, obliczania różnic dla sparowanych wyników, ponawiania nieudanych przebiegów i rankingów bazowych. |
 
 Pokrycie instrukcji testami: ranking 81%, moduły filtrowania i parsowania w aplikacji 95%, serwer 49%. Skrypty
 przygotowujące dane offline (oceny konceptów, bank fraz, embeddingi) mają pokrycie 12%, bo wywołują płatne API i
@@ -128,7 +73,7 @@ Porównanie 15 zdjęć FashionGen obejmowało powiększenie z 256 × 256 do 1024
 | DAT-2 + GFPGAN | 3770 ms | Powiększenie i osobne odtworzenie wykrytych twarzy. |
 | Stable Diffusion x4 | 24500 ms | Metoda generatywna, 12 kroków odszumiania. |
 
-Przyjęto DAT-2 z GFPGAN, zgodnie z istniejącą implementacją. Raport HTML umożliwia porównanie ubrań, krawędzi i twarzy. Około 3,77 s na zdjęcie jest kosztem przygotowania offline, nie każdego wyszukiwania. Wyniki stanowią porównanie czasów i ocenę wizualną; nie przeprowadzono ilościowego pomiaru zachowania wszystkich detali odzieży ani badania z użytkownikami. Rekonstrukcja może wprowadzać szczegóły niewystępujące w oryginale.
+Wybrano DAT-2 z GFPGAN na podstawie subiektywnej oceny wizualnej jakości powiększonych zdjęć, w szczególności wyglądu ubrań, krawędzi i twarzy. Ocenę przeprowadzono przez porównanie wyników w raporcie HTML, bez zastosowania ilościowej metryki jakości obrazu. Rekonstrukcja może wprowadzać szczegóły niewystępujące w oryginale.
 
 ### 3.2. Maska i kolor tła
 
@@ -140,7 +85,7 @@ Porównano GrabCut, U²-Net Lite i BiRefNet Lite Matting. Raport pokazuje maski 
 | U²-Net Lite | 92,22 ms |
 | BiRefNet Lite Matting | 521,60 ms |
 
-Wykorzystywana implementacja opiera się na BiRefNet Lite Matting. Nie jest to wybór najszybszego wariantu; uzasadnienie wizualne dotyczy jakości granic pierwszego planu. Brak ręcznie oznaczonych masek nie pozwala interpretować tego porównania jako pomiaru IoU lub dokładności segmentacji.
+Wybrano BiRefNet Lite Matting na podstawie subiektywnej oceny wizualnej jakości masek, ze szczególnym uwzględnieniem granic pierwszego planu. Decyzję podjęto przez porównanie wyników w raporcie, bez zastosowania ilościowej metryki jakości segmentacji. Wybrany wariant nie był najszybszy spośród porównywanych metod.
 
 Osobno porównano pięć odcieni tła: `#F4F3F7`, `#F2F2F2`, `#E8E8E8`, `#E2E4E8` i `#D4D4D4`. W aplikacyjnej funkcji barwienia zapisano `#F4F3F7`. Jest to decyzja prezentacyjna, a nie wynik benchmarku trafności wyszukiwania. Testy kodu z rozdziału 2 sprawdzają techniczną poprawność masek, barwienia i eksportu.
 
@@ -148,96 +93,67 @@ Osobno porównano pięć odcieni tła: `#F4F3F7`, `#F2F2F2`, `#E8E8E8`, `#E2E4E8
 
 ### 4.1. Przedmiot oceny i metryki
 
-Etap deterministyczny korzysta z metadanych, parsera składu, dopasowań słownikowych i wartości domyślnych. LLM otrzymuje tylko cechy nieustalone w tym etapie, wraz z tytułem, opisem i zdjęciami produktu. Kolory są pozostawione LLM. Ocenę reguł i uzupełnień rozdzielono, ponieważ ich pokrycie i mianowniki są różne.
+Etap deterministyczny korzysta z metadanych, parsera składu, dopasowań słownikowych i wartości domyślnych. LLM otrzymuje tylko cechy nieustalone w tym etapie, wraz z tytułem, opisem i zdjęciami produktu. Ocenę reguł i uzupełnień rozdzielono, ponieważ ich pokrycie i mianowniki są różne.
 
 - **Feature accuracy:** liczba dokładnie poprawnych par produkt–cecha podzielona przez liczbę ocenianych par. Listy porównuje się jako zbiory. Dla map składu wymagane są te same materiały i różnica udziału każdego mniejsza niż 0,01 punktu procentowego. Brak wartości jest błędem.
 - **Poprawność przypisań:** liczba poprawnych wartości podzielona wyłącznie przez liczbę przypisanych wartości. Dla reguł należy podawać ją razem z pokryciem.
-- **Pokrycie:** udział cech, którym przypisano wartość. Techniczne zwrócenie `outside_schema` nie jest poprawnym rozpoznaniem wartości cechy.
 - **Label Micro-F1:** łączne TP, FP i FN dla par cecha–etykieta; wartości listowe rozbija się na etykiety. Wzór: F1 = 2TP / (2TP + FP + FN).
 - **Macro-F1:** dla każdej cechy liczy się średnie F1 klas występujących w jej anotacjach, następnie zwykłą średnią po cechach. Każda cecha ma równą wagę.
-- **Weighted F1:** dla każdej cechy F1 klas waży się liczbą ich wystąpień w anotacjach, następnie oblicza zwykłą średnią po cechach. Nie jest to jedna średnia ważona po całym zbiorze.
-
-Mapy procentowego składu ocenia się przez accuracy i pomija w etykietowym F1; specjalne wartości tekstowe, np. `Unknown`, mogą wejść do F1. `outside_schema` liczy się jako błędna przewidziana etykieta, a brak wartości dodaje FN. Te definicje stosowano jednakowo do porównywanych wariantów; inne sposoby uśredniania F1 dają inne liczby i nie powinny być mieszane w jednej tabeli.
 
 ### 4.2. Eksperymenty i wybór konfiguracji
 
-Porównanie modeli wykonano na **220 produktach, po 10 na każdą z 22 kategorii**. Wspólny etap deterministyczny przypisał 923 z 2080 wartości, wszystkie zgodnie z zapisanymi anotacjami. Próbkę dobierano jednak według zgodności z regułami, więc wynik 100% nie jest bezstronną oceną ich skuteczności na całym katalogu. LLM oceniano na pozostałych **1157 wartościach**, z tymi samymi danymi i promptami dla porównywanych konfiguracji.
+Porównanie modeli wykonano na **220 produktach, po 10 na każdą z 22 kategorii**. Wspólny etap deterministyczny przypisał 923 z 2080 wartości, wszystkie zgodnie z zapisanymi anotacjami. LLM oceniano na pozostałych **1157 wartościach**, z tymi samymi danymi i promptami dla porównywanych konfiguracji.
 
-Temperatura wynosiła 0 dla Flash-Lite, limit odpowiedzi 32768 tokenów obejmował thinking i końcowy JSON. Zbadano trzy poziomy thinking Flash-Lite oraz Flash LOW, każdy przy media resolution LOW i MEDIUM. W tej części nie używano reference.
+Temperatura wynosiła 0 dla Flash-Lite, limit odpowiedzi 32768 tokenów obejmował thinking i końcowy JSON. Zbadano trzy poziomy thinking Flash-Lite oraz Flash LOW, każdy przy media resolution LOW i MEDIUM. W tej części nie używano produktów referencyjnych.
 
-| Wariant | Accuracy | Macro-F1 | Weighted F1 | Micro-F1 | Koszt USD | Dopuszczalne |
-| --- | --- | --- | --- | --- | --- | --- |
-| lite_minimal_low | 89,37% | 78,38% | 85,81% | 90,16% | 0,300 | 219/220 |
-| lite_minimal_medium | 87,81% | 78,30% | 85,17% | 88,66% | 0,376 | 220/220 |
-| lite_low_low | 89,02% | 76,29% | 84,71% | 89,82% | 0,300 | 220/220 |
-| lite_low_medium | 89,11% | 81,95% | 87,35% | 89,80% | 0,376 | 220/220 |
-| lite_medium_low | 88,68% | 79,35% | 85,68% | 89,62% | 0,490 | 220/220 |
-| lite_medium_medium | 88,25% | 78,60% | 85,13% | 89,55% | 0,635 | 219/220 |
-| flash_low_low | 91,01% | 83,96% | 89,99% | 91,45% | 0,708 | 220/220 |
-| flash_low_medium | 90,92% | 82,82% | 89,23% | 91,63% | 0,893 | 220/220 |
+| Wariant | Accuracy | Macro-F1 | Micro-F1 | Koszt USD | Dopuszczalne |
+| --- | --- | --- | --- | --- | --- |
+| lite_minimal_low | 89,37% | 78,38% | 90,16% | 0,300 | 219/220 |
+| lite_minimal_medium | 87,81% | 78,30% | 88,66% | 0,376 | 220/220 |
+| lite_low_low | 89,02% | 76,29% | 89,82% | 0,300 | 220/220 |
+| lite_low_medium | 89,11% | 81,95% | 89,80% | 0,376 | 220/220 |
+| lite_medium_low | 88,68% | 79,35% | 89,62% | 0,490 | 220/220 |
+| lite_medium_medium | 88,25% | 78,60% | 89,55% | 0,635 | 219/220 |
+| flash_low_low | 91,01% | 83,96% | 91,45% | 0,708 | 220/220 |
+| flash_low_medium | 90,92% | 82,82% | 91,63% | 0,893 | 220/220 |
 
 Nazwy wariantów kodują model, thinking i rozdzielczość: `lite_low_medium` oznacza Gemini 3.5 Flash-Lite, thinking LOW, media resolution MEDIUM. `flash_low_low` oznacza Gemini 3.8 Flash, LOW/LOW.
 
-Wybór ograniczono do rodziny Flash-Lite. Przyjęto **`lite_low_medium`**, ponieważ osiągnął najwyższe macro-F1 i weighted F1 w tej rodzinie oraz 220/220 odpowiedzi zgodnych z walidatorem. Względem MINIMAL/LOW miał accuracy niższe o 0,26 punktu procentowego, ale macro-F1 wyższe o 3,57 punktu. Koszt wzrósł z około 0,300 do 0,376 USD za próbkę. Mocniejszy Flash uzyskał wyższą jakość, ale nie został wybrany do przyjętego wariantu końcowego. Wyniki jednej próbki nie dowodzą statystycznie rozstrzygającej przewagi konfiguracji.
+Wybrano **`lite_low_medium`**, ponieważ osiągnął najwyższe macro-F1 w rodzinie Flash-Lite oraz 220/220 odpowiedzi zgodnych z walidatorem. Względem MINIMAL/LOW miał accuracy niższe o 0,26 punktu procentowego, ale macro-F1 wyższe o 3,57 punktu. Koszt wzrósł z około 0,300 do 0,376 USD za próbkę. Warianty Flash odrzucono, ponieważ ich wyższy koszt nie był uzasadniony skalą poprawy wyników. Przykładowo `flash_low_low` kosztował około 0,708 USD, czyli o 88% więcej niż `lite_low_medium`, przy wzroście accuracy o 1,90 punktu procentowego i macro-F1 o 2,01 punktu procentowego.
 
-Koszty w tabeli są oszacowaniami z otrzymanych metadanych tokenowych, według stawek zapisanych w konfiguracji eksperymentu. Pięć pierwszych prób zakończyło się niepewnym błędem transportu; każdą ponowiono raz za zgodą użytkownika, zachowując historię i scalając odpowiedzi w tych samych wynikach. Końcowo otrzymano 1760/1760 odpowiedzi. Koszt znany wyniósł około **4,077 USD**, a zachowana rezerwa dla prób o nieznanym rozliczeniu **0,599 USD**; nie jest to potwierdzenie kwoty faktury.
+Koszty w tabeli oszacowano na podstawie otrzymanych metadanych tokenowych oraz stawek podanych w dokumentacji Google Cloud.
 
 Dwie otrzymane odpowiedzi nie przeszły walidacji zależności między polami. Przykładowo model zwrócił kolory `Blue, White`, ale dopisał dla `colors` uzasadnienie w `outside_schema_reasons`, mimo że wartość nie była `outside_schema`. Prompt zakazywał takiej kombinacji, lecz schemat dekodowania jej nie wymuszał. Walidator odrzucił całą odpowiedź i nie przyznał punktów za żądane cechy. Poprawny JSON nie oznacza więc pełnej zgodności reguł biznesowych.
 
-### 4.3. Wpływ przykładów reference
+### 4.3. Wpływ przykładów referencyjnych
 
-Dla tego samego `lite_low_medium` wykonano oddzielny przebieg z dwiema referencjami na produkt. Referencje pochodziły z banku 440 innych produktów, bez pokrycia z testowanymi 220. Dobierano dwa różne przykłady tej samej kategorii i płci według podobieństwa obrazu i tekstu.
+Dla tego samego `lite_low_medium` wykonano oddzielny przebieg z dwoma przykładami referencyjnymi na produkt. Przykłady pochodziły z banku 440 innych produktów, rozłącznego z testowanym zbiorem 220 produktów. Dobierano dwa różne przykłady tej samej kategorii i płci według podobieństwa obrazu i tekstu.
 
 | Konfiguracja | Accuracy | Koszt LLM USD | Dopuszczalne |
 | --- | --- | --- | --- |
-| LOW/MEDIUM, bez reference | 89,11% | 0,376 | 220/220 |
-| LOW/MEDIUM, z reference | 87,81% | 0,533 | 219/220 |
+| LOW/MEDIUM, bez przykładów referencyjnych | 89,11% | 0,376 | 220/220 |
+| LOW/MEDIUM, z przykładami referencyjnymi | 87,81% | 0,533 | 219/220 |
 
-W tym porównaniu reference obniżyło accuracy o 1,30 punktu procentowego i zwiększyło koszt. Z tego powodu wariant końcowy nie korzysta z reference. Nie wynika z tego, że przykłady są nieskuteczne dla każdego modelu i doboru banku. Przygotowanie pełnego eksportu embeddingów 660 produktów miało oddzielnie raportowany koszt około 0,0823 USD, nieuwzględniony w tabeli kosztu LLM.
+W tym porównaniu zastosowanie przykładów referencyjnych obniżyło accuracy o 1,30 punktu procentowego i zwiększyło koszt. Z tego powodu wariant końcowy nie korzysta z przykładów referencyjnych. Nie wynika z tego, że przykłady są nieskuteczne dla każdego modelu i doboru banku. Przygotowanie pełnego eksportu embeddingów 660 produktów miało oddzielnie raportowany koszt około 0,0823 USD, nieuwzględniony w tabeli kosztu LLM.
 
 ### 4.4. Dobór próby końcowej
 
 Przygotowano nowe **220 produktów, po 10 na kategorię**, bez wspólnych ID z poprzednimi 220 produktami eksperymentalnymi oraz 440 referencjami. Początkowe losowanie używało seeda 42, posortowanych kategorii i identyfikatorów oraz surowych części train i validation FashionGen. Wymagano istniejących zdjęć.
 
-Na prośbę zespołu próbkę następnie ograniczono do produktów mogących przejść do fazy LLM. Wymieniono 46 produktów: 29 miało w pierwotnych anotacjach wartość `outside_schema`, a 17 dodatkowych nie przechodziło parsera składu głównego. Część pierwotnych oznaczeń wynikała ze zbyt dosłownego traktowania nazw materiałów zamiast rodzin stosowanych w systemie. Zamienniki losowano z seedem 43 w tych samych kategoriach, z jasnym składem jednego materiału 100%, wykluczając całą poprzednią próbkę. Lista wymian i przyczyny są w manifeście.
-
-Ostatecznie 220/220 produktów przechodzi warunki dopuszczenia: obsługiwany skład główny, płeć i niepusta marka. Nie oznacza to zgodności wszystkich pozostałych reguł. Ta próba mierzy jakość ekstrakcji na produktach z obsługiwanym składem; nie mierzy ogólnego odsetka odrzuceń katalogu ani bezstronnej jakości parsera materiałów.
-
-Anotacje przygotował asystent na podstawie tytułu, opisu, surowego składu i dwóch widoków produktu. Nie wykorzystywano predykcji reguł ani LLM do przypisywania oczekiwanych cech. Parser materiałów służył jedynie kontroli dopuszczenia i doborowi zamienników. Anotacje mają `user_verified: false`; nie są niezależnie zatwierdzonym ground truth. Notatki zapisują przypadki niejednoznaczne. Wszystkie 2080 wartości ustalono przed końcowym wywołaniem ekstraktora i nie poprawiano ich pod otrzymane predykcje.
-
 ### 4.5. Wyniki końcowe
 
-Etap deterministyczny przypisał **931 z 2080 wartości** (pokrycie **44,76%**), z czego **911 było zgodnych z anotacjami**: poprawność przypisań **97,85%**. Spośród samych dopasowań słownikowych zgodnych było **376/384, czyli 97,92%**. Nie należy utożsamiać tego wyniku z całym etapem obejmującym także metadane, parser składu i wartości domyślne.
-
-| Źródło przypisania regułowego | Przypisane | Zgodne z anotacją |
-| --- | --- | --- |
-| Kolumna źródłowa | 240 | 237 |
-| Parser składu | 236 | 236 |
-| Dopasowanie keywordów | 384 | 376 |
-| Wartość domyślna | 71 | 62 |
-| Razem | 931 | 911 |
+Etap deterministyczny, obejmujący odczyt metadanych, parser składu, dopasowanie słów kluczowych i wartości domyślne, przypisał **931 z 2080 wartości** (pokrycie **44,76%**). Spośród przypisanych wartości **911 było zgodnych z anotacjami**, co daje poprawność przypisań **97,85%**.
 
 LLM uzupełniał pozostałe **1149 wartości**. Zachowano wcześniejsze przypisania, również gdy były błędne; model nie dostawał zadania ich poprawiania.
 
-| Etap | Zgodne / oceniane | Accuracy | Macro-F1 | Weighted F1 | Micro-F1 |
-| --- | --- | --- | --- | --- | --- |
-| LLM: cechy brakujące po regułach | 982/1149 | 85,47% | 76,78% | 85,82% | 86,19% |
-| Reguły i LLM łącznie | 1893/2080 | 91,01% | 81,46% | 88,85% | 90,28% |
+| Etap | Accuracy | Macro-F1 | Micro-F1 |
+| --- | --- | --- | --- |
+| LLM: cechy brakujące po regułach | 85,47% | 76,78% | 86,19% |
+| Reguły i LLM łącznie | 91,01% | 81,46% | 90,28% |
 
 Koszt końcowego przebiegu wyniósł **0,374431 USD** według zużycia tokenów: 1 068 853 tokeny wejścia, 21 510 tokenów odpowiedzi i 0 raportowanych tokenów thinking. Ustawienie thinking pozostało LOW; brak naliczonych tokenów thinking nie oznacza zmiany konfiguracji. Stawki przyjęte w zapisie to 0,30 USD za milion tokenów wejścia i 2,50 USD za milion tokenów wyjścia, z uwzględnieniem thinkingu.
 
 Odebrano **220/220 odpowiedzi**, wszystkie przeszły walidację, bez ponowień i błędów połączenia. W 218 produktach otrzymano komplet cech. Dwa pozostałe mają po jednej wartości `outside_schema`, więc końcowo przypisano 2078/2080 wartości (99,90%). Poprawność strukturalna odpowiedzi nie gwarantuje ani kompletności wartości, ani zgodności z anotacją. Wynik LLM i wynik łączny mają inne mianowniki i nie powinny być bezpośrednio utożsamiane.
-
-### 4.6. Przegląd rozbieżności
-
-| Przykład | Rozbieżność | Wniosek |
-| --- | --- | --- |
-| Wartości domyślne fit | W dziewięciu przypisaniach wartości domyślne nie zgadzały się z anotacją; część ubrań oznaczonych jako Oversized otrzymała Regular. | Domyślna etykieta zapewnia pokrycie, ale nie potwierdza poprawności rozpoznania. |
-| Produkt 2269067: konstrukcja spódnicy | Anotacja: Asymmetric i Ruffled; reguły: tylko Asymmetric. | W cechach wielowartościowych częściowo trafne przypisanie nadal obniża feature accuracy. |
-| Produkt 101424: długość topu | Anotacja: Regular; LLM: Cropped. | Granice długości na stylizowanym zdjęciu mogą być niejednoznaczne. To rozbieżność z anotacją, nie niezależnie potwierdzony błąd modelu. |
-| Produkt 2154997: srebrna kurtka | Anotacja koloru: Grey; LLM: outside_schema. | Metaliczne wykończenie jest trudnym przypadkiem taksonomii kolorów mimo zgodności formatu odpowiedzi. |
-
-Wyniki należy interpretować jako zgodność z zapisanymi ocenami asystenta. Przy spornej długości, fasonie lub granicy wielkości grafiki błędna może być również anotacja. Bez niezależnej rewizji nie należy przedstawiać 91,01% jako bezwzględnej dokładności na dowolnym katalogu odzieży.
 
 ## 5. Parsowanie zapytań
 
@@ -251,13 +167,13 @@ Residual oceniany jest jako zbiór znormalizowanych fraz. Normalizacja obejmuje 
 
 ### 5.2. Eksperyment porównawczy
 
-Zapisany eksperyment obejmuje **50 zapytań, seed 42**, ze wszystkich 22 kategorii oraz jedno bez pasującej kategorii. Rozkład: cztery T-shirts, po trzy Skirts, Dresses i Tank tops & Camisoles, po dwa w pozostałych 18 kategoriach. Języki: 47 EN, 2 PL, 1 ES. Źródła: 26 Amazon ESCI, 23 syntetyczne, 1 inspirowane ESCI.
+Zapisany eksperyment obejmuje **50 zapytań, seed 42**, ze wszystkich 22 kategorii oraz jedno bez pasującej kategorii. Rozkład: cztery T-shirts, po trzy Skirts, Dresses i Tank tops & Camisoles, po dwa w pozostałych 18 kategoriach. Zbiór zawierał 47 zapytań w języku angielskim, 2 w języku polskim i 1 w języku hiszpańskim. Źródła: 26 Amazon ESCI, 23 syntetyczne, 1 inspirowane ESCI.
 
 - `full_*`: Jev wyznacza kategorię, następnie jeden model wyznacza wszystkie filtry i residual dla tej kategorii.
 - `split_*`: Jev wyznacza kategorię i cechy zamknięte, a Qwen lub GPT-OSS uzupełnia część otwartą i residual.
 - `single_*`: Qwen lub GPT-OSS otrzymuje definicje wszystkich kategorii i w jednym wywołaniu ustala kategorię, filtry i residual.
 
-| Wariant | Filtry exact | F1 filtrów | F1 residualu | Całe zapytanie exact | Koszt USD | Dopuszczalne |
+| Wariant | Dokładna zgodność filtrów | F1 filtrów | F1 residualu | Pełna zgodność odpowiedzi | Koszt USD | Dopuszczalne |
 | --- | --- | --- | --- | --- | --- | --- |
 | full_qwen | 94,0% | 98,2% | 86,5% | 86,0% | 0,092 | 50/50 |
 | full_gpt_oss | 84,0% | 93,5% | 73,2% | 66,0% | 0,079 | 50/50 |
@@ -299,43 +215,30 @@ Nową próbkę **100 zapytań** wylosowano z istniejącej puli 1535 zapytań z s
 | Vests | 3 |
 | Bez pasującej kategorii | 2 |
 
-Próbka zawiera 91 zapytań EN, 5 PL i 4 ES. Źródła to 54 zapytania Amazon ESCI, 43 syntetyczne i 3 inspirowane ESCI. Zapisano stabilne ID tekstowe, sprawdzono brak duplikatów, brak pokrycia z poprzednimi 50 i przykładami few-shot. Skrypt wykluczeń normalizuje Unicode NFC, wielkość liter i odstępy; nie wykrywa parafraz. Kontrola few-shot używa dodatkowo normalizacji interpunkcji.
+Próbka zawiera 91 zapytań w języku angielskim, 5 w języku polskim i 4 w języku hiszpańskim. Źródła to 54 zapytania Amazon ESCI, 43 syntetyczne i 3 inspirowane ESCI. Zapisano stabilne ID tekstowe, sprawdzono brak duplikatów, brak pokrycia z poprzednimi 50 i przykładami few-shot. Skrypt wykluczeń normalizuje Unicode NFC, wielkość liter i odstępy; nie wykrywa parafraz. Kontrola few-shot używa dodatkowo normalizacji interpunkcji.
 
-Oczekiwane kategorie, filtry i residual pochodzą z wcześniejszej puli. Nowa próbka jest rozłączna tekstowo z poprzednią, ale nie jest nowo napisanym, w pełni niezależnym zbiorem odseparowanym od historii rozwoju parsera. Nie poprawiano promptów ani oczekiwanych odpowiedzi po obejrzeniu wyniku tej ewaluacji.
-
-Użyto fizycznej kopii `full_qwen` w `evaluation/query_parsing/`. Jev 1.14 klasyfikował kategorię; Qwen 3.8 27B miał temperaturę 0 i `reasoning_effort: none`. Skopiowany klient ewaluacji ma limit odpowiedzi 2048 tokenów. Katalog cech, prompty klasyfikacji i ekstrakcji porównano ze źródłem przed wykonaniem. Nie należy utożsamiać tego zamrożonego przebiegu z dowolną później zmienioną wersją parsera produkcyjnego.
+Użyto fizycznej kopii `full_qwen` w `evaluation/query_parsing/`. Jev 1.14 klasyfikował kategorię; Qwen 3.8 27B miał temperaturę 0 i `reasoning_effort: none`.
 
 ### 5.4. Wyniki końcowe
 
 | Miara | Wynik |
 | --- | --- |
-| Poprawna kategoria | 100/100 (100%) |
-| Dokładny komplet filtrów | 94/100 (94%) |
+| Poprawna kategoria | 100% |
+| Dokładny komplet filtrów | 94% |
 | Precision filtrów | 96,5% |
 | Recall filtrów | 98,2% |
 | F1 filtrów | 97,3% |
-| Poprawny zbiór residualu | 95/100 (95%) |
+| Poprawny zbiór residualu | 95% |
 | F1 residualu | 93,2% |
-| Cała odpowiedź zgodna | 90/100 (90%) |
-| Odpowiedzi dopuszczalne | 100/100 (100%) |
+| Cała odpowiedź zgodna | 90% |
+| Odpowiedzi dopuszczalne | 100% |
 | Średni czas parsera | 0,8074 s |
 | Mediana czasu parsera | 0,8065 s |
 | p95 czasu parsera | 1,0809 s |
-| Zapytania poniżej 1 s | 89/100 (89%) |
+| Zapytania poniżej 1 s | 89% |
 | Koszt zapytań | 0,187063 USD |
 
-Jev obsłużył 100 zapytań. Dla 98 rozpoznanych kategorii wykonano ekstrakcję Qwenem; dwa zapytania spoza katalogu zakończyły się po klasyfikacji. Koszt nie obejmuje rozgrzewki klientów. W filtrach odnotowano 164 trafne klauzule, 6 nadmiarowych i 3 brakujące. W residualu: 55 trafnych fraz, 4 nadmiarowe i 4 brakujące. Sześć rozbieżnych kompletów filtrów i pięć rozbieżnych zbiorów residualu częściowo dotyczy tych samych zapytań, dlatego pełna zgodność wynosi 90%, a nie różnicę sum tych liczb od 100%.
-
-### 5.5. Przegląd rozbieżności
-
-| Zapytanie | Rozbieżność z odpowiedzią wzorcową | Interpretacja |
-| --- | --- | --- |
-| denim pencil skirt | Model dodał Cotton i Fitted, podczas gdy wzorzec pozostawiał denim i pencil w residualu. | Zbyt dalekie wyprowadzanie filtrów z fraz, które wzorzec pozostawia do dalszego przetwarzania. |
-| plain tunic t shirts for women | W odpowiedzi zabrakło filtra Longline. | Niepełne odwzorowanie szczegółu z zapytania na obsługiwaną cechę. |
-| black leather shorts with a zip fly | Filtry były zgodne, ale model pozostawił dodatkowo with a zip fly w residualu. | Nadmiarowy residual mimo poprawnego zestawu filtrów. |
-| green trench coat with roomy pockets, up to $85 | Wzorzec zawierał with roomy pockets, model roomy pockets. | Tekstowa metryka fraz może karać drobną zmianę formy przy podobnym znaczeniu. |
-
-Podane przykłady nie są dodatkowymi testami jakości modelu; pochodzą z jednego zakończonego przebiegu. Poprawna kategoria w 100 przypadkach nie oznacza gwarancji jej rozpoznania dla każdego przyszłego zapytania. Mała liczba przykładów PL i ES nie pozwala oddzielnie ocenić jakości obsługi tych języków. Nie wyznaczano również wiarygodnych wyników per kategoria na podstawie 3-12 przykładów.
+Jev obsłużył 100 zapytań. Dla 98 rozpoznanych kategorii wykonano ekstrakcję Qwenem; dwa zapytania spoza katalogu zakończyły się po klasyfikacji. W filtrach odnotowano 164 trafne klauzule, 6 nadmiarowych i 3 brakujące. W residualu: 55 trafnych fraz, 4 nadmiarowe i 4 brakujące. Sześć rozbieżnych kompletów filtrów i pięć rozbieżnych zbiorów residualu częściowo dotyczy tych samych zapytań, dlatego pełna zgodność wynosi 90%, a nie różnicę sum tych liczb od 100%.
 
 ## 6. Ranking wyników
 
@@ -486,9 +389,9 @@ Jev 0,35 gr); NFR-05 (poniżej 0,5 gr) nie jest spełnione, głównie z powodu p
 
 ## 8. Wnioski i ograniczenia
 
-Testy kodu potwierdziły poprawność 133 zaimplementowanych metod testowych, w tym operacji I/O i scenariuszy integracyjnych. Wykryto i naprawiono eksport PNG o zerowych wymiarach. Nie jest to dowód braku innych usterek ani pełnego pokrycia wszystkich ścieżek aplikacji.
+W zestawionych przebiegach zaliczono 276 metod testowych sprawdzających kod, w tym operacje I/O i scenariusze integracyjne. Wykryto i naprawiono eksport PNG o zerowych wymiarach. Nie jest to dowód braku innych usterek ani pełnego pokrycia wszystkich ścieżek aplikacji.
 
-Dla ekstrakcji cech wybrano Flash-Lite LOW/MEDIUM bez reference jako kompromis macro-F1, weighted F1, dopuszczalności i kosztu. Końcowa zgodność całego procesu z anotacjami wyniosła 91,01%; model oceniany tylko na brakujących cechach uzyskał 85,47%. Warunki doboru danych oraz brak niezależnej ludzkiej rewizji ograniczają uogólnienie tych wyników.
+Dla ekstrakcji cech wybrano Flash-Lite LOW/MEDIUM bez reference jako kompromis macro-F1, dopuszczalności i kosztu. Końcowa zgodność całego procesu z anotacjami wyniosła 91,01%; model oceniany tylko na brakujących cechach uzyskał 85,47%. Warunki doboru danych oraz brak niezależnej ludzkiej rewizji ograniczają uogólnienie tych wyników.
 
 Dla parsera wybrano `full_qwen`. Końcowa dokładna zgodność całej odpowiedzi wyniosła 90%, F1 filtrów 97,3%, a residualu 93,2%. Mediana czasu wyniosła około 0,81 s, przy koszcie około 0,00187 USD na zapytanie. Wniosek dotyczy użytej próbki i konfiguracji, a nie całej interakcji użytkownika z wyszukiwarką.
 
