@@ -49,8 +49,6 @@ def load_keyword_output(folder, rows):
         product = row['product']; pred = result[product['product_id']]
         if (pred['product_id'], pred['category'], pred['section']) != (product['product_id'], product['category'], product['section']):
             raise ValueError('Keyword identity mismatch')
-        if pred['status'] == 'excluded' or pred['exclusion_reasons']:
-            raise ValueError(f'Keyword-excluded product: {pred["product_id"]}; resolve before comparison')
     return result, fingerprint(records)
 
 
@@ -96,7 +94,7 @@ def prepare(args):
         jobs = []
         for row in subset:
             product = row['product']; pid = product['product_id']; original = keywords[pid]
-            if set(original['features']) == set(row['annotation']['features']):
+            if original['status'] == 'excluded' or set(original['features']) == set(row['annotation']['features']):
                 continue
             images = [str((Path(settings['dataset']) / path).resolve()) for path in product['images']]
             examples, neighbors = bank.examples(original) if bank else ([], [])
@@ -116,6 +114,7 @@ def prepare(args):
     manifest = dict(dataset_sha256=fingerprint(rows), keywords_sha256=keyword_hash,
                     code_sha256=code_fingerprint(), references=args.references,
                     product_ids=[r['product']['product_id'] for r in subset],
+                    llm_product_ids=[original['product_id'] for _, original, _, _ in plan[0][2]] if plan else [],
                     budget_usd=args.budget_usd, matrix=matrix,
                     configurations=[{'name': n, 'config': c} for n, c, _ in plan],
                     image_hashes=image_hashes,
@@ -126,6 +125,7 @@ def prepare(args):
             write_json(args.output / name / 'prompts' / (row['product']['product_id'] + '.json'),
                        dict(prompt=prompt, context=context))
     write_json(args.output / 'plan.json', dict(configurations=len(plan), products=len(subset),
+               keyword_excluded_products=sum(keywords[r['product']['product_id']]['status'] == 'excluded' for r in subset),
                calls=sum(len(jobs) for _, _, jobs in plan), references=args.references,
                budget_usd=args.budget_usd))
     return plan

@@ -1,4 +1,5 @@
 """Offline evaluation tests: real preparation, fake transport, and scoring cases."""
+import copy
 import json
 from pathlib import Path
 import tempfile
@@ -7,7 +8,7 @@ from unittest.mock import patch
 
 from evaluation.feature_extraction import run
 from evaluation.feature_extraction.metrics import summarize
-from evaluation.feature_extraction.shared.common import checks
+from evaluation.feature_extraction.shared.common import checks, load_dataset
 from evaluation.feature_extraction.shared.storage import write_json
 
 
@@ -41,6 +42,34 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(cfg['media_resolution'],'MEDIA_RESOLUTION_MEDIUM')
             # Persistent resume cannot silently change inputs or budget.
             with self.assertRaises(ValueError):run.prepare(Path(tmp),3.)
+
+    def test_unparseable_composition_is_recorded_without_dataset_rejection(self):
+        rows = copy.deepcopy(load_dataset())
+        rows[0]['product']['composition'] = 'bad composition'
+        pid = rows[0]['product']['product_id']
+        with tempfile.TemporaryDirectory() as tmp:
+            dataset = Path(tmp) / 'products.json'
+            write_json(dataset, rows)
+            loaded = load_dataset(dataset)
+            output = Path(tmp) / 'results'
+            with patch.object(run, 'load_dataset', return_value=loaded), patch(
+                    'evaluation.feature_extraction.llm.client.VertexSession',
+                    side_effect=AssertionError('Network forbidden')):
+                _, keywords, jobs, _ = run.prepare(output, 2.)
+            saved = json.loads((output / 'keywords/products.json').read_text())
+            prediction = next(r['prediction'] for r in saved if r['product_id'] == pid)
+            self.assertEqual(prediction['status'], 'excluded')
+            self.assertIn(dict(feature='main_composition', reason='unparsed_composition'),
+                          prediction['exclusion_reasons'])
+            self.assertEqual(len(saved), 220)
+            self.assertNotIn(pid, [original['product_id'] for _, original, _ in jobs])
+            summary = json.loads((output / 'keywords/summary.json').read_text())
+            self.assertEqual(summary['excluded'], 1)
+            final = run.final_results(loaded, keywords, [])
+            rejected = next(r for r in final if r['product_id'] == pid)
+            self.assertEqual(len(final), 220)
+            self.assertEqual(rejected['status'], 'excluded')
+            self.assertTrue(all(not c['correct'] for c in rejected['checks']))
 
     def test_success_and_resume_reuses_saved_request(self):
         from evaluation.feature_extraction.llm.client import ExtractionClient

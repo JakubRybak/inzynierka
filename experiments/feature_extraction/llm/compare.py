@@ -35,7 +35,7 @@ def verify_run(folder, manifest, summary):
     for variant, values in summary['variants'].items():
         rows = read_json(folder / variant / 'products.json')
         ids = [row['product_id'] for row in rows]
-        if len(ids) != len(set(ids)) or set(ids) != set(manifest['product_ids']):
+        if len(ids) != len(set(ids)) or set(ids) != set(manifest.get('llm_product_ids', manifest['product_ids'])):
             raise ValueError(f'Product coverage mismatch: {folder}/{variant}')
         for row in rows:
             for check in row['checks']:

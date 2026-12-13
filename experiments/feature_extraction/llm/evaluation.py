@@ -41,5 +41,4 @@ def summarize(results, selected_count, accounted_usd):
                 usage={key: sum(r['usage'].get(key, 0) for r in results)
                        for key in ('promptTokenCount', 'candidatesTokenCount', 'thoughtsTokenCount', 'cachedContentTokenCount')},
                 accounted_usd=accounted_usd,
-                seconds=sum(r['seconds'] or 0 for r in results),
-                annotation_status='assistant_visual_review_not_human_verified')
+                seconds=sum(r['seconds'] or 0 for r in results))

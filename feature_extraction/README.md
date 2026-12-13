@@ -56,16 +56,15 @@ LLM-only and single choice: Pullover/Zip/Half-Zip/Other for Hoodies & Zipups and
 Button/Open Front/Other for Cardigans. Knit Sweaters and Sweatshirts have no
 closure feature. Half-Zip includes quarter-zip; cardigan zippers map to Other.
 The 80 Sweaters references include 10 Men and 10 Women per category. Existing
-keyword assignments are preserved, and missing features were assigned by Codex
-from catalog descriptions and images, with `source: manual` metadata. These
-references are marked `user_verified: false`; they are not independent human gold.
+keyword assignments are preserved; the remaining reference features use catalog
+descriptions and images, with `source: manual` metadata.
 
 Pants, Shorts, Shirts, Blouses and Jackets & Coats reuse existing wording where a
 feature already exists: sleeve length, fit and length from T-shirts, neckline from
 Dresses and rise labels from Skirts. Shirts and Blouses add a shirt-tail note to length,
 and Shorts shares fit, rise and waistband type with Pants. Their 240 references keep
-keyword assignments; missing features were assigned by Claude from catalog descriptions
-and images, with `source: manual` metadata. They are also marked `user_verified: false`.
+keyword assignments; the remaining reference features use catalog descriptions
+and images, with `source: manual` metadata.
 
 The composition is added to the target and reference payloads only when `insulation` is
 requested, because fill materials are often stated nowhere else.

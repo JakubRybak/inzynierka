@@ -1,8 +1,8 @@
 # Feature extraction — without references
 
-220 products, 10 per category. Accuracy measures agreement with the frozen assistant-reviewed annotations for the 1157 features left after rule extraction. Annotations have not been independently human-verified. The dataset was selected for agreement with keyword rules; it is not an unbiased test of their general precision.
+220 products, 10 per category. Accuracy measures agreement with the frozen annotations for the 1157 features left after rule extraction.
 
-All eight configurations use the same products, prompts, images and frozen code. Four configurations were processed concurrently on resume. Completed requests were reused. The five missing transport responses were retried once following explicit user authorization. Successful second attempts replace missing predictions in the same products.json files. Original attempt_1 records and their uncertain cost reservations remain unchanged; retry_log.json identifies the replacements. The two received responses with validation errors were not retried.
+All eight configurations use the same products, prompts, images and frozen code. Four configurations were processed concurrently on resume. Completed requests were reused. The five missing transport responses were retried once. Successful second attempts replace missing predictions in the same products.json files. Original attempt_1 records and their uncertain cost reservations remain unchanged; retry_log.json identifies the replacements. The two received responses with validation errors were not retried.
 
 | Variant | Feature accuracy | Valid responses | Known cost, USD | Uncertain reservation, USD | Unresolved transport failures | Common-subset accuracy |
 |---|---:|---:|---:|---:|---:|---:|

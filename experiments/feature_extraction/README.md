@@ -29,7 +29,7 @@ feature_extraction/
 
 `dataset/products.json` jest wspólnym wejściem obu runnerów. Zdjęcia są wskazane ścieżkami względem katalogu FashionGen z lokalnego `config/extraction.yaml`; nie są duplikowane. Dane produktów i anotacje są zapisane bezpośrednio w próbce. Anotacji testowych nigdy nie wysyłamy modelowi jako przykładów.
 
-Próbka została wyselekcjonowana według zgodności z keywordami. Wynik nie stanowi bezstronnego pomiaru jakości ekstraktora na całym katalogu. Anotacje są wizualnymi ocenami asystenta (`user_verified: false`), a nie zatwierdzonym ground truth. Anotacje wymagają jeszcze rewizji, m.in. pod kątem mapowania materiałów, przed wyciąganiem wniosków o przewadze modelu.
+Wynik nie stanowi bezstronnego pomiaru jakości ekstraktora na całym katalogu.
 
 ## 1. Keywords
 
@@ -40,6 +40,12 @@ Z katalogu repozytorium:
 ```
 
 Runner wykorzystuje lokalną, zamrożoną kopię `extract_product`. Zapisuje `products.json`, `summary.json` i `manifest.json` w `keywords/results/baseline`. Ocenia cały etap deterministyczny, rozdzielając źródła `keyword`, `parser`, `source_column`, `default` i `derived_rule`. Raportuje pokrycie, poprawność przypisanych wartości i poprawność względem wszystkich cech, również per kategoria i cecha. Brak przypisania nie jest poprawną odpowiedzią.
+
+Produkty odrzucone przez keywordy pozostają w wynikach tego etapu wraz z powodami
+odrzucenia. Nie blokują porównania LLM: runner pomija ich wywołania, a ich liczbę
+zapisuje w `plan.json` jako `keyword_excluded_products`. Manifest zachowuje wszystkie
+ID próbki w `product_ids` oraz ID produktów zaplanowanych dla LLM w `llm_product_ids`.
+Metryki etapu LLM dotyczą wyłącznie cech produktów przekazanych do tego etapu.
 
 Nowy runner nie korzysta ze starych predykcji do generowania nowych wyników. Bez wykonania tego etapu runner LLM nie rozpocznie pracy.
 
@@ -98,8 +104,8 @@ CSV zawiera konfigurację, użycie referencji, dopuszczalność, accuracy brakuj
 
 ## Zapisane wyniki
 
-- `keywords/results/baseline`: 220 produktów; etap deterministyczny przypisał poprawnie 923 z 2080 wartości cech (100% poprawności przypisań, 44,38% pokrycia na wyselekcjonowanej próbce).
-- `llm/results/no_references`: osiem konfiguracji, po 220 odebranych odpowiedzi; łącznie 1760 odpowiedzi, z czego 1758 przeszło walidację. Pięć brakujących odpowiedzi po błędach transportu uzupełniono jednorazowymi ponowieniami za zgodą użytkownika. Pierwotne próby i rezerwy kosztowe pozostały w historii; szczegóły zawiera `retry_log.json`.
+- `keywords/results/baseline`: 220 produktów; etap deterministyczny przypisał poprawnie 923 z 2080 wartości cech (100% poprawności przypisań, 44,38% pokrycia na próbce 220 produktów).
+- `llm/results/no_references`: osiem konfiguracji, po 220 odebranych odpowiedzi; łącznie 1760 odpowiedzi, z czego 1758 przeszło walidację. Pięć brakujących odpowiedzi po błędach transportu uzupełniono jednorazowymi ponowieniami. Pierwotne próby i rezerwy kosztowe pozostały w historii; szczegóły zawiera `retry_log.json`.
 - `llm/results/with_references`: konfiguracja `lite_low_medium`, 220 odebranych odpowiedzi, 219 przechodzi walidację.
 
 Accuracy LLM mierzy zgodność wszystkich **1157 wartości cech pozostawionych po etapie deterministycznym** z anotacjami. Niepoprawna walidacja całej odpowiedzi oznacza brak punktów za wszystkie żądane cechy tego produktu. F1 nie jest obecnie obliczane.

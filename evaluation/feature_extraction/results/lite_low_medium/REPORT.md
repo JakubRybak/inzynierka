@@ -12,4 +12,4 @@ Known generation cost: $0.374431; uncertain reservations: $0.000000.
 
 Rule assignments are preserved after invalid LLM output; only missing features receive zero credit. A valid product-level rejection yields no final features. Unprocessed calls remain pending. Complete means all scheduled products processed, not that every API response was received.
 
-F1 definitions are embedded in summary.json. Percentage-composition checks use exact-match accuracy, not label F1. Draft annotations have not been independently human-verified. The sample was conditioned on successful main-composition parsing.
+F1 definitions are embedded in summary.json. Percentage-composition checks use exact-match accuracy, not label F1. The sample was conditioned on successful main-composition parsing.

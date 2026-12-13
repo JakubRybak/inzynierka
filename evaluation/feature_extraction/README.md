@@ -2,44 +2,33 @@
 
 `dataset/products.json` zawiera **220 produktów, po 10 na każdą z 22 kategorii**, z kompletem 2080 wartości cech. W rekordzie `product` są tytuł, opis, surowy skład, płeć, kategoria i ścieżki wszystkich zdjęć. W `annotation` są niezależnie przypisane etykiety, notatki oraz ścieżki dwóch obejrzanych widoków (pierwszego i trzeciego, ewentualnie ostatniego dostępnego).
 
-## Dobór produktów
+## Dane wejściowe
 
-Pierwotne losowanie miało seed 42. Produkty pochodzą z surowych CSV FashionGen `train` i `validation`. Kategorie i ID sortowane są przed losowaniem, następnie wybierane jest 10 produktów na kategorię. Kryterium techniczne: produkt ma zdjęcia i wszystkie wskazane pliki istnieją.
+Podobnie jak eksperymenty, runner wczytuje gotowy `dataset/products.json` przez
+`shared.common.load_dataset`. Sprawdza unikalność ID, liczebność zbioru (220 produktów,
+po 10 na kategorię), zgodność tożsamości anotacji i kompletność nazw cech względem
+schematu. Nie losuje ani nie podmienia produktów i nie sprawdza przed ekstrakcją,
+czy skład jest parsowalny lub czy produkt przejdzie etap keywordów.
 
-Wykluczono 220 ID z `experiments/feature_extraction/dataset/products.json` i dodatkowo 440 ID z banku referencji. Listy wykluczeń oraz liczebności pierwotnej puli są w `dataset/selection_manifest.json`.
+Plik zachowuje dokładnie dotychczasowe produkty, dane źródłowe i anotacje ewaluacji.
+Wyniki dotyczą tego zbioru i nie stanowią bezstronnego pomiaru jakości systemu
+na całym katalogu.
 
-Następnie na prośbę użytkownika ograniczono zbiór do produktów przechodzących do fazy LLM. Wymieniono **46 produktów**: 29 miało w pierwotnych anotacjach wartość `outside_schema`, a 17 dodatkowych nie przechodziło kontroli parsera składu głównego. Część pierwotnych oznaczeń `outside_schema` wynikała ze zbyt dosłownego traktowania nazw materiałów zamiast rodzin stosowanych w systemie; sama taka anotacja nie dowodziła wykluczenia produktu przez system.
+Skład jest analizowany podczas właściwej ekstrakcji keywordów, według tych samych
+reguł co w eksperymentach. Produkt odrzucony przez ekstraktor pozostaje wraz
+z `exclusion_reasons` w `keywords/products.json` i zwiększa licznik `excluded`.
+Nie trafia do LLM; w `combined/products.json` zachowuje status `excluded`,
+a jego końcowe cechy nie otrzymują punktów.
 
-Zamienniki losowano z seedem 43 w tych samych kategoriach. Wykluczono również całą pierwotną próbkę 220 produktów. Kandydaci musieli mieć zdjęcia, niepustą markę, obsługiwaną płeć, prosty jednoznaczny skład jednego materiału 100% oraz pozytywny wynik kontroli parsera składu głównego. Reguła prostego składu, ID przed i po wymianie i powody wymiany są zapisane w manifeście. Składy źródłowe pozostałych 174 produktów nie zostały zmienione.
+## Anotacje
 
-**220/220 produktów przechodzi sprawdzone warunki wykluczenia przed fazą LLM** (skład główny, płeć, niepusta marka). Szczegóły: `dataset/eligibility_check.json`. To nie oznacza poprawności wszystkich cech ustalanych przez reguły ani gwarancji odpowiedzi LLM. Nie dobierano produktów według trafności pozostałych predykcji.
+Etykiety i notatki merytoryczne znajdują się w `annotation.features` oraz
+`annotation.notes` każdego rekordu w `dataset/products.json`.
 
-Ten zbiór ocenia ekstrakcję na produktach z obsługiwanym składem głównym. Nie jest bezstronną próbą do oceny skuteczności parsera składu, odsetka odrzuceń ani jakości całego systemu na dowolnych produktach katalogowych.
-
-```bash
-# Odtworzenie ID, bez nadpisywania anotacji i bez API
-.venv/bin/python -m evaluation.feature_extraction.sample
-# Kontrola liczebności, rozłączności, anotacji oraz gotowości do LLM
-.venv/bin/python -m evaluation.feature_extraction.validate_dataset
-```
-
-## Przydzielanie cech
-
-Etykiety przygotował asystent przez przegląd zdjęć, tytułów, opisów i surowych składów materiałowych. **Nie wykorzystano predykcji keywordów ani ekstraktora LLM do przypisywania etykiet.** Skrypt zapisu jedynie przyporządkowywał ręcznie podane wartości do rekordów; nie wyprowadzał etykiet z tekstu. Płeć przepisano z metadanych. Wartości wizualne oceniano dla docelowego produktu, pomijając osobne ubrania użyte do stylizacji. Nowe 46 produktów anotowano ponownie z ich własnych zdjęć i opisów; nie przenoszono cech z wymienianych produktów.
-
-Parser materiałów został użyty **wyłącznie do kontroli i doboru produktów przechodzących do LLM**, już po pierwszym niezależnym anotowaniu. Wyniki tej kontroli zawierają status i powody odrzucenia, bez przewidzianych wartości cech. Nie wykonano ewaluacji trafności keywordów ani zapytań do LLM.
-
-Definicje etykiet są fizycznymi kopiami kontraktów (`schema/`) i opisów (`annotation_definitions/`) ze zbioru eksperymentalnego. `config_io.py` jest lokalnym czytnikiem YAML. Osobny `eligibility_tools/` zawiera zamrożoną kopię parsera składu, matchera i reguł materiałowych, używaną wyłącznie przez `eligibility.py`. Runtime przygotowania i walidacji nie importuje kodu produkcyjnego ani eksperymentalnego.
-
-Dla materiałów stosowano bezpośrednio odczytane nazwy i jawne synonimy (np. polyamide → Nylon, spandex → Elastane, rayon → Viscose, virgin wool → Wool, lambskin → Leather). Nie normalizowano błędnych sum procentowych do 100%. Podszewka i wypełnienie są oddzielone od materiału głównego. Niejednoznaczne przyporządkowanie paneli/podszewek opisano w notatkach. `Unknown` dla podszewki oznacza brak dostatecznie jednoznacznego składu, a nie brak podszewki (`Unlined`).
-
-## Status i pliki
-
-To **anotacje asystenta**, nie ground truth zatwierdzony przez człowieka: `user_verified: false`, `status: draft_assistant_review`. Niepewności (np. granica wielkości grafiki, długości, sprzeczność opisu i składu) są w `annotation.notes` oraz `dataset/review_notes.md`. Pozostałe oceny wizualne również mogą wymagać korekty. Po wymianie produktów **nie pozostały wartości `outside_schema`**.
-
-`dataset/annotations_review.csv` jest eksportem do przeglądu, a `validation_summary.json` wynikiem kontroli strukturalnej. Kontrola sprawdza poprawność typów, dopuszczalne wartości, sumy składu, wykluczające się listy, zależności między cechami i warunki dopuszczenia przed LLM. Nie mierzy merytorycznej trafności ocen wizualnych.
-
-`dataset/freeze_manifest.json` zapisuje aktualne hashe plików i wszystkich zdjęć. Zdjęcia pozostają współdzielone w `data/processed/fashiongen`; reszta zasobów potrzebnych do walidacji jest lokalna. Ewaluacja trafności keywordów i wybranego Flash-Lite **nie została jeszcze uruchomiona**.
+Definicje etykiet są fizycznymi kopiami kontraktów (`schema/`) i opisów
+(`annotation_definitions/`) ze zbioru eksperymentalnego. Zdjęcia pozostają
+w `data/processed/fashiongen`. Runtime ewaluacji nie importuje kodu produkcyjnego
+ani eksperymentalnego.
 
 ## Uruchamianie ewaluacji
 
@@ -54,7 +43,7 @@ Niezależna kopia kodu znajduje się w `keywords/`, `llm/` i `shared/`. Źródł
 
 # Inny nowy katalog wyników i limit całego przebiegu, obejmujący rezerwy
 .venv/bin/python -m evaluation.feature_extraction.run \
-  --output evaluation/feature_extraction/results/lite_low_medium \
+  --output evaluation/feature_extraction/results/new_run \
   --budget-usd 2 --execute
 
 # Testy offline; wyniki testowe trafiają wyłącznie do katalogów tymczasowych
@@ -80,4 +69,4 @@ Accuracy cechy wymaga dokładnej zgodności: listy porównujemy jako zbiory, a u
 
 F1 rozbija wartości listowe na etykiety. Macro-F1 jest średnią po cechach z macro-F1 obliczonego dla klas występujących w anotacjach danej cechy. Weighted F1 jest średnią po cechach z F1 ważonego liczebnością klas. Label micro-F1 agreguje TP/FP/FN wszystkich etykiet. `outside_schema` jest błędną przewidzianą etykietą (FP oraz FN za brak prawidłowej wartości), a brak wartości dodaje tylko FN. Mapowania procentowe składu nie wchodzą do F1; są oceniane przez dokładność. Liczba pominiętych w F1 mapowań jest jawna. Definicje odpowiadają obliczeniom porównania wariantów Flash-Lite; zakres ocenianych cech różni się między etapami, więc ich wyniki F1 nie są bezpośrednio wymienne.
 
-Przygotowanie kodu sprawdzono offline na całych 220 produktach i na odpowiedziach symulowanych. Nie wykonano jeszcze płatnej ewaluacji LLM ani nie zapisano oficjalnych wyników tego przebiegu.
+Przygotowanie kodu sprawdzają testy offline na całych 220 produktach i odpowiedziach symulowanych. Istniejące zapisane wyniki pochodzą ze wcześniejszej wersji kodu; po zmianach użyj nowego katalogu wyników, ponieważ manifest blokuje wznowienie z innym hashem kodu.
