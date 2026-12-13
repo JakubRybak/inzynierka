@@ -1,6 +1,6 @@
-# Wyniki ewaluacji full_qwen
+# full_qwen evaluation results
 
-100 zapytań z test_100_seed42.csv; metoda i prompty zamrożone przed wykonaniem. Zbiór jest rozłączny z poprzednią próbką 50, ale pochodzi z istniejącej puli eksperymentalnej.
+100 queries from test_100_seed42.csv; the method and prompts were frozen before execution. The dataset is disjoint from the previous sample of 50 but comes from the existing experimental pool.
 
 - Category accuracy: 100.0%
 - Complete filter set accuracy: 94.0%
@@ -10,4 +10,4 @@
 - Full query exact match: 90.0%
 - Reported query cost: $0.187063
 
-Koszt dotyczy zapytań testowych; pomija rozgrzewkę klientów. Pełne wyniki, czasy i statusy są w evaluation_100.json.
+Cost covers test queries and excludes client warmup. Full results, timings, and statuses are in evaluation_100.json.

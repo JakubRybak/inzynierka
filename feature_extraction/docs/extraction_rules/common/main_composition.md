@@ -1,28 +1,28 @@
 # `main_composition`
 
 ```text
-Kolumna `composition`
-├─ brak wartości                               → undefined
-├─ brak nazwanych sekcji                        → parsuj całą wartość
-├─ dokładnie jedna sekcja Main, Body albo Shell → parsuj wybraną sekcję
-└─ else                                         → ambiguous_main_section
+Column `composition`
+├─ no value                                 → undefined
+├─ no named sections                        → parse the entire value
+├─ exactly one Main, Body, or Shell section → parse the selected section
+└─ else                                     → ambiguous_main_section
 ```
 
 ```text
-Wybrany fragment kolumny `composition`
-├─ nie można odczytać składników lub procentów → unparsed_composition
-├─ materiał bez jednoznacznego mapowania       → unmapped_material
-├─ suma udziałów ≠ 100%                        → sum_not_100
-└─ else                                       → zapisz skład
+Selected portion of column `composition`
+├─ unable to parse components or percentages → unparsed_composition
+├─ material without an unambiguous mapping   → unmapped_material
+├─ sum of percentages ≠ 100%                 → sum_not_100
+└─ else                                      → save composition
 ```
 
-Jeśli wybrano nazwaną sekcję, fragment przed pierwszą nazwaną sekcją jest pomijany.
+If a named section is selected, the text before the first named section is ignored.
 
-**Dalsze postępowanie:** `undefined`, `unparsed_composition`, `ambiguous_main_section`, `unmapped_material` lub `sum_not_100` → wykluczenie produktu ze zbioru. Nie ustalamy składu przez LLM.
+**Next steps:** `undefined`, `unparsed_composition`, `ambiguous_main_section`, `unmapped_material` or `sum_not_100` → exclude the product from the dataset. Composition is not determined by the LLM.
 
-## Keywordy
+## Keywords
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Cotton` | `cotton`, `coton`, `cototn` |
 | `Polyester` | `polyester`, `poylester`, `polyurethane`, `polyethylene`, `polypropylene`, `pvc`, `polyvinyl chloride` |

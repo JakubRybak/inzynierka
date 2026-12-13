@@ -1,10 +1,10 @@
-# Kategorie i Cechy (Categories & Features)
+# Categories & Features
 
-Kolory produktów są przypisywane wyłącznie przez LLM na podstawie tekstu i wszystkich
-zdjęć produktu. Reguły słownikowe pozostawiają `colors` nierozstrzygnięte. Na jednokolorowej
-bazie pomijane są kolory małego lokalnego logo, napisu lub grafiki. Duże nadruki,
-powtarzające się wzory i kontrastowe panele wnoszą dodatkowe kolory. Po zastosowaniu
-tych zasad więcej niż dwie rodziny kolorów oznaczają samo `Multicolor`.
+Product colors are assigned exclusively by the LLM using the text and all
+product images. Dictionary rules leave `colors` unresolved. For a solid-colored
+base, colors from a small, localized logo, text, or graphic are ignored. Large prints,
+repeated patterns, and contrasting panels contribute additional colors. After applying
+these rules, more than two color families are represented as `Multicolor` alone.
 
 
 ## 1. Tops
@@ -48,18 +48,18 @@ tych zasad więcej niż dwie rodziny kolorów oznaczają samo `Multicolor`.
 - **`strap_style`**: `Standard`, `Standard Sleeved`, `Racerback`, `Halter`, `One-Shoulder`, `Strapless`, `Off-Shoulder`, `Other`
 - **`strap_width`**: `Wide`, `Spaghetti`, `Other`, `Not Applicable`
 
-### Zasady
+### Rules
 
 - **`gender`**: single choice.
-- **`colors`**: multi choice — 1 lub 2 różne kolory albo samo `Multicolor`, bez koloru dominującego.
-- **`main_composition`**: jeden skład głównej części ubrania z udziałami procentowymi sumującymi się do 100%.
+- **`colors`**: multi choice — 1 or 2 distinct colors, or `Multicolor` alone, with no dominant color.
+- **`main_composition`**: one composition for the main part of the garment, with percentages totaling 100%.
 - **`pattern`**: single choice.
 - **`sleeve_length`**: single choice.
 - **`neckline`**: single choice.
 - **`fit`**: single choice.
 - **`length`**: single choice.
 - **`strap_style`**: single choice.
-- **`strap_width`**: single choice; w Tank tops & Camisoles wartość `Not Applicable` wtedy i tylko wtedy, gdy cecha `strap_style` ma wartość `Strapless`; w Bodysuits wartość `Not Applicable` wtedy i tylko wtedy, gdy cecha `strap_style` ma wartość `Strapless` lub `Standard Sleeved`.
+- **`strap_width`**: single choice; for Tank tops & Camisoles, `Not Applicable` if and only if `strap_style` is `Strapless`; for Bodysuits, `Not Applicable` if and only if `strap_style` is `Strapless` or `Standard Sleeved`.
 
 ---
 
@@ -85,11 +85,11 @@ tych zasad więcej niż dwie rodziny kolorów oznaczają samo `Multicolor`.
 - **`length`**: `Cropped`, `Regular`, `Longline`
 - **`neckline`**: `Crewneck`, `Scoop Neck`, `V-Neck`, `High Neck`, `Collared`, `Other`
 
-### Zasady
+### Rules
 
 - **`gender`**: single choice.
-- **`colors`**: multi choice — 1 lub 2 różne kolory albo samo `Multicolor`, bez koloru dominującego.
-- **`main_composition`**: jeden skład głównej części ubrania z udziałami procentowymi sumującymi się do 100%.
+- **`colors`**: multi choice — 1 or 2 distinct colors, or `Multicolor` alone, with no dominant color.
+- **`main_composition`**: one composition for the main part of the garment, with percentages totaling 100%.
 - **`pattern`**: single choice.
 - **`sleeve_length`**: single choice.
 - **`fit`**: single choice.
@@ -146,11 +146,11 @@ tych zasad więcej niż dwie rodziny kolorów oznaczają samo `Multicolor`.
 - **`closure_type`**: `Button`, `Open Front`, `Other`
 - **`neckline`**: `Crewneck`, `V-Neck`, `High Neck`, `Collared`, `Other`
 
-### Zasady
+### Rules
 
 - **`gender`**: single choice.
-- **`colors`**: multi choice — 1 lub 2 różne kolory albo samo `Multicolor`, bez koloru dominującego.
-- **`main_composition`**: jeden skład głównej części ubrania z udziałami procentowymi sumującymi się do 100%.
+- **`colors`**: multi choice — 1 or 2 distinct colors, or `Multicolor` alone, with no dominant color.
+- **`main_composition`**: one composition for the main part of the garment, with percentages totaling 100%.
 - **`pattern`**: single choice.
 - **`sleeve_length`**: single choice.
 - **`fit`**: single choice.
@@ -228,17 +228,17 @@ tych zasad więcej niż dwie rodziny kolorów oznaczają samo `Multicolor`.
 - **`length`**: `Cropped`, `Regular`, `Longline`
 - **`fit`**: `Oversized`, `Regular`
 
-### Zasady
+### Rules
 
 - **`gender`**: single choice.
-- **`colors`**: multi choice — 1 lub 2 różne kolory albo samo `Multicolor`, bez koloru dominującego.
-- **`main_composition`**: jeden skład z udziałami procentowymi sumującymi się do 100%.
-- **`lining_composition`**: skład z udziałami procentowymi sumującymi się do 100% albo samodzielne `Unlined` lub `Unknown`.
+- **`colors`**: multi choice — 1 or 2 distinct colors, or `Multicolor` alone, with no dominant color.
+- **`main_composition`**: one composition with percentages totaling 100%.
+- **`lining_composition`**: a composition with percentages totaling 100%, or `Unlined` or `Unknown` alone.
 - **`pattern`**: single choice.
 - **`hood`**: single choice.
 - **`coat_style`**: single choice.
 - **`jacket_style`**: single choice.
-- **`closure_type`**: multi choice, bez powtórzeń; `Other` i `Open Front` występują samodzielnie.
+- **`closure_type`**: multi choice, no duplicates; `Other` and `Open Front` must each appear alone.
 - **`collar_type`**: single choice.
 - **`insulation`**: single choice.
 - **`length`**: single choice.
@@ -297,11 +297,11 @@ tych zasad więcej niż dwie rodziny kolorów oznaczają samo `Multicolor`.
 - **`cuff_style`**: `Open Hem`, `Elasticized Cuff`, `Zippered Cuff`, `Other`
 - **`distressing`**: `Clean`, `Faded`, `Distressed`
 
-### Zasady
+### Rules
 
 - **`gender`**: single choice.
-- **`colors`**: multi choice — 1 lub 2 różne kolory albo samo `Multicolor`, bez koloru dominującego.
-- **`main_composition`**: jeden skład głównej części ubrania z udziałami procentowymi sumującymi się do 100%.
+- **`colors`**: multi choice — 1 or 2 distinct colors, or `Multicolor` alone, with no dominant color.
+- **`main_composition`**: one composition for the main part of the garment, with percentages totaling 100%.
 - **`pattern`**: single choice.
 - **`fit`**: single choice.
 - **`leg_shape`**: single choice.
@@ -309,7 +309,7 @@ tych zasad więcej niż dwie rodziny kolorów oznaczają samo `Multicolor`.
 - **`rise`**: single choice.
 - **`waistband_type`**: single choice.
 - **`cuff_style`**: single choice.
-- **`distressing`**: multi choice, bez powtórzeń; `Clean` występuje samodzielnie.
+- **`distressing`**: multi choice, no duplicates; `Clean` must appear alone.
 
 ---
 
@@ -326,11 +326,11 @@ tych zasad więcej niż dwie rodziny kolorów oznaczają samo `Multicolor`.
 - **`rise`**: `High-Rise`, `Mid-Rise`, `Low-Rise`
 - **`shorts_type`**: `Denim`, `Cargo`, `Sweatshorts`, `Athletic`, `Tailored`, `Other`
 
-### Zasady
+### Rules
 
 - **`gender`**: single choice.
-- **`colors`**: multi choice — 1 lub 2 różne kolory albo samo `Multicolor`, bez koloru dominującego.
-- **`main_composition`**: jeden skład głównej części ubrania z udziałami procentowymi sumującymi się do 100%.
+- **`colors`**: multi choice — 1 or 2 distinct colors, or `Multicolor` alone, with no dominant color.
+- **`main_composition`**: one composition for the main part of the garment, with percentages totaling 100%.
 - **`pattern`**: single choice.
 - **`fit`**: single choice.
 - **`waistband_type`**: single choice.
@@ -352,15 +352,15 @@ tych zasad więcej niż dwie rodziny kolorów oznaczają samo `Multicolor`.
 - **`skirt_type`**: `Pleated`, `Wrap`, `Asymmetric`, `Tiered`, `Ruffled`, `Other`
 - **`rise`**: `High-Rise`, `Mid-Rise`, `Low-Rise`
 
-### Zasady
+### Rules
 
 - **`gender`**: single choice.
-- **`colors`**: multi choice — 1 lub 2 różne kolory albo samo `Multicolor`, bez koloru dominującego.
-- **`main_composition`**: jeden skład głównej części ubrania z udziałami procentowymi sumującymi się do 100%.
+- **`colors`**: multi choice — 1 or 2 distinct colors, or `Multicolor` alone, with no dominant color.
+- **`main_composition`**: one composition for the main part of the garment, with percentages totaling 100%.
 - **`pattern`**: single choice.
 - **`length`**: single choice.
 - **`skirt_silhouette`**: single choice.
-- **`skirt_type`**: multi choice, bez powtórzeń; `Other` występuje samodzielnie.
+- **`skirt_type`**: multi choice, no duplicates; `Other` must appear alone.
 - **`rise`**: single choice.
 
 ---
@@ -380,16 +380,16 @@ tych zasad więcej niż dwie rodziny kolorów oznaczają samo `Multicolor`.
 - **`strap_style`**: `Standard`, `Standard Sleeved`, `Racerback`, `Halter`, `One-Shoulder`, `Strapless`, `Off-Shoulder`, `Other`
 - **`strap_width`**: `Wide`, `Spaghetti`, `Other`, `Not Applicable`
 
-### Zasady
+### Rules
 
 - **`gender`**: single choice.
-- **`colors`**: multi choice — 1 lub 2 różne kolory albo samo `Multicolor`, bez koloru dominującego.
-- **`main_composition`**: jeden skład głównej części ubrania z udziałami procentowymi sumującymi się do 100%.
+- **`colors`**: multi choice — 1 or 2 distinct colors, or `Multicolor` alone, with no dominant color.
+- **`main_composition`**: one composition for the main part of the garment, with percentages totaling 100%.
 - **`pattern`**: single choice.
 - **`length`**: single choice.
 - **`sleeve_length`**: single choice.
 - **`neckline`**: single choice.
 - **`dress_silhouette`**: single choice.
-- **`dress_type`**: multi choice, bez powtórzeń; `Other` występuje samodzielnie.
+- **`dress_type`**: multi choice, no duplicates; `Other` must appear alone.
 - **`strap_style`**: single choice.
-- **`strap_width`**: single choice; wartość `Not Applicable` wtedy i tylko wtedy, gdy cecha `strap_style` ma wartość `Strapless` lub `Standard Sleeved`.
+- **`strap_width`**: single choice; `Not Applicable` if and only if `strap_style` is `Strapless` or `Standard Sleeved`.

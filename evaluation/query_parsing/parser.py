@@ -24,7 +24,7 @@ CONFIGS: Dict[str, Dict[str, Any]] = {
         "stage_key": "full_qwen",
         "required_stages": ("category", "full_qwen"),
         "label": "Full · Jev (Category) → Qwen 3.8 27B (Full Extraction)",
-        "stage_description": "Full Extraction (cechy zamknięte + brand + price + residual)",
+        "stage_description": "Full Extraction (closed features + brand + price + residual)",
         "model_description": "`qwen-3.8-27b` (Cerebras, `none`)",
     },
     "full_gpt_oss": {
@@ -36,7 +36,7 @@ CONFIGS: Dict[str, Dict[str, Any]] = {
         "stage_key": "full_gpt_oss",
         "required_stages": ("category", "full_gpt_oss"),
         "label": "Full · Jev (Category) → GPT-OSS-120B (Full Extraction)",
-        "stage_description": "Full Extraction (cechy zamknięte + brand + price + residual)",
+        "stage_description": "Full Extraction (closed features + brand + price + residual)",
         "model_description": "`gpt-oss-120b` (Cerebras, `low`)",
     },
     "full_gemini": {
@@ -48,7 +48,7 @@ CONFIGS: Dict[str, Dict[str, Any]] = {
         "stage_key": "full_gemini",
         "required_stages": ("category", "full_gemini"),
         "label": "Full · Jev (Category) → Gemini 3.5 Flash-Lite (Full Extraction)",
-        "stage_description": "Full Extraction (cechy zamknięte + brand + price + residual)",
+        "stage_description": "Full Extraction (closed features + brand + price + residual)",
         "model_description": "`gemini-3.5-flash-lite` (Vertex AI)",
     },
     "split_qwen": {
@@ -60,7 +60,7 @@ CONFIGS: Dict[str, Dict[str, Any]] = {
         "stage_key": "open_qwen",
         "required_stages": ("category", "closed_features", "open_qwen"),
         "label": "Split · Jev (Category) → Jev (Closed Features) → Qwen 3.8 27B (Open Extraction)",
-        "stage_description": "Open Extraction (brand + price + residual po Jev Closed Features)",
+        "stage_description": "Open Extraction (brand + price + residual after Jev Closed Features)",
         "model_description": "`qwen-3.8-27b` (Cerebras, `none`)",
     },
     "split_gpt_oss": {
@@ -72,7 +72,7 @@ CONFIGS: Dict[str, Dict[str, Any]] = {
         "stage_key": "open_gpt_oss",
         "required_stages": ("category", "closed_features", "open_gpt_oss"),
         "label": "Split · Jev (Category) → Jev (Closed Features) → GPT-OSS-120B (Open Extraction)",
-        "stage_description": "Open Extraction (brand + price + residual po Jev Closed Features)",
+        "stage_description": "Open Extraction (brand + price + residual after Jev Closed Features)",
         "model_description": "`gpt-oss-120b` (Cerebras, `low`)",
     },
 }
@@ -398,7 +398,7 @@ def main() -> None:
                 val = f.get("value") if f.get("feature") == "price" else f.get("values")
                 print(f"  • {f['feature']} {f['operator']} {val}")
         else:
-            print("  (brak)")
+            print("  (none)")
         print(f"Residual:  {result.get('residual') or '[]'}")
         print(
             f"Latency:   {meta.get('total_latency_seconds', 0):.3f}s "

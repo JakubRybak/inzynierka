@@ -1,176 +1,180 @@
 # Query Parsing Engine
 
-Kompleksowy moduł semantycznej ekstrakcji intencji, kategorii, cech katalogowych (zamkniętych i otwartych) oraz pojęć residualnych z zapytań wyszukiwarkowych dla platformy e-commerce modowej.
+A comprehensive module for semantic extraction of intent, categories, catalog features (closed and open), and residual concepts from search queries for a fashion e-commerce platform.
 
 ---
 
-## 📌 Spis treści
-1. [Przegląd możliwości](#-przegląd-możliwości)
-2. [Struktura modułu (Co gdzie jest)](#-struktura-modułu-co-gdzie-jest)
-3. [Dostępne konfiguracje pipeline'u](#-dostępne-konfiguracje-pipelineu)
-4. [Dostępne skrypty i CLI](#-dostępne-skrypty-i-cli)
-   - [1. Parsowanie zapytań (parser.py)](#1-parsowanie-pojedynczych-zapytań-parserpy)
-   - [2. Runner benchmarku (benchmark/run.py)](#2-uruchamianie-benchmarku-benchmarkrunpy)
-   - [3. Próbkowanie zapytań (benchmark/dataset.py)](#3-próbkowanie-zbioru-testowego-benchmarkdatasetpy)
-   - [4. Testy jednostkowe](#4-uruchamianie-testów-jednostkowych)
-5. [Użycie jako biblioteka Python (API)](#-użycie-jako-biblioteka-python-api)
-6. [Wyniki benchmarku](#wyniki-benchmarku)
-7. [Zmienne środowiskowe i wymagania](#-zmienne-środowiskowe-i-wymagania)
+## Table of contents
+
+1. [Feature overview](#feature-overview)
+2. [Module structure (Where things are)](#module-structure-where-things-are)
+3. [Available pipeline configurations](#available-pipeline-configurations)
+4. [Available scripts and CLI](#available-scripts-and-cli)
+   - [1. Query parsing (parser.py)](#1-parsing-individual-queries-parserpy)
+   - [2. Benchmark runner (benchmark/run.py)](#2-running-the-benchmark-benchmarkrunpy)
+   - [3. Query sampling (benchmark/dataset.py)](#3-sampling-the-test-dataset-benchmarkdatasetpy)
+   - [4. Unit tests](#4-running-unit-tests)
+5. [Using the Python library (API)](#using-the-python-library-api)
+6. [Benchmark results](#benchmark-results)
+7. [Environment variables and requirements](#environment-variables-and-requirements)
 
 ---
 
-## 🚀 Przegląd możliwości
+## Feature overview
 
-Moduł przetwarza surowe zapytanie użytkownika (np. *"czarna dopasowana sukienka na wesele do 250 zł"*, *"men's white cotton tee without elastane"*) na ustrukturyzowany obiekt filtrów wyszukiwarki:
+The module transforms a raw user query (e.g. *"czarna dopasowana sukienka na wesele do 250 zł"*, *"men's white cotton tee without elastane"*) into a structured search filter object:
 
-- **Pełne pokrycie 22 kategorii modowych** oraz detekcja zapytań spoza katalogu (`category: null`).
-- **Ekstrakcja cech zamkniętych**: kolory, wzory, długość, fason, dekolt, skład materiałowy, rodzaj zapięcia, ocieplenie itp. (zgodnie z restrykcyjnym słownikiem dozwolonych wartości katalogu).
-- **Ekstrakcja cech otwartych**:
-  - `brand`: nazwa marki (`in`).
-  - `price`: cena numeryczna z precyzyjną relacją (`around`, `lte`, `gte`, `lt`, `gt`).
-- **Pojęcia residualne (`residual`)**: słowa i frazy wykraczające poza sztywny schemat bazy (styl, okazja, specyficzne detale, np. *"na wesele"*, *"for gym"*, *"oversized"*, *"vintage"*), przekazywane do rankera wektorowego / wyszukiwania semantycznego.
-- **Wsparcie wielojęzyczne**: poprawne rozpoznawanie zapytań w języku polskim, angielskim, hiszpańskim oraz tolerancja na literówki.
+- **Full coverage of 22 fashion categories** and detection of queries outside the catalog (`category: null`).
+- **Closed feature extraction**: colors, patterns, length, fit, neckline, material composition, closure type, insulation, etc. (according to the catalog's strict vocabulary of allowed values).
+- **Open feature extraction**:
+  - `brand`: brand name (`in`).
+  - `price`: numeric price with a precise relation (`around`, `lte`, `gte`, `lt`, `gt`).
+- **Residual concepts (`residual`)**: words and phrases outside the fixed database schema (style, occasion, specific details, e.g. *"na wesele"*, *"for gym"*, *"oversized"*, *"vintage"*), passed to the vector ranker / semantic search.
+- **Multilingual support**: recognition of queries in Polish, English, and Spanish, with typo tolerance.
 
 ---
 
-## 📁 Struktura modułu (Co gdzie jest)
+## Module structure (Where things are)
 
 ```
 experiments/query_parsing/
-├── README.md                  # Niniejsza dokumentacja
-├── __init__.py                # Eksport publicznego API (parse_query, QueryParser, CONFIGS)
-├── parser.py                  # Główny rejestr konfiguracji, assembler wyników, klasa QueryParser i CLI
+├── README.md                  # This documentation
+├── __init__.py                # Public API exports (parse_query, QueryParser, CONFIGS)
+├── parser.py                  # Main configuration registry, result assembler, QueryParser class, and CLI
 │
-├── core/                      # Rdzeń domeny, schematy i logika promptów
-│   ├── catalog.py             # Definicje 22 kategorii, cech, wartości, reguł walidacji i schematów JSON
-│   ├── few_shots.py           # Zbiory przykładów: 15 dla kategoryzacji + po 5 dla każdej kategorii (110 łącznie)
-│   └── prompts_loader.py      # Moduł wczytujący modularne pliki YAML z cache'owaniem
+├── core/                      # Domain core, schemas, and prompt logic
+│   ├── catalog.py             # Definitions of 22 categories, features, values, validation rules, and JSON schemas
+│   ├── few_shots.py           # Example sets: 15 for categorization + 5 per category (110 in total)
+│   └── prompts_loader.py      # Loader for modular YAML files with caching
 │
-├── clients/                   # Klienci zewnętrznych modeli z obsługą retry i connection poolingu
-│   ├── jev.py                 # Klient Jev 1.14 (OpenRouter Decisions API) do kategoryzacji i cech zamkniętych
-│   └── llm.py                 # Klient Cerebras (Qwen 3.8 27B, GPT-OSS-120B) oraz Vertex AI (Gemini 3.5 Flash-Lite)
+├── clients/                   # External model clients with retries and connection pooling
+│   ├── jev.py                 # Jev 1.14 client (OpenRouter Decisions API) for categorization and closed features
+│   └── llm.py                 # Cerebras client (Qwen 3.8 27B, GPT-OSS-120B) and Vertex AI (Gemini 3.5 Flash-Lite)
 │
-├── prompts/                   # Modularne definicje promptów w formacie YAML
-│   ├── category_classification.yaml # Instrukcje i kryteria etapu 1 (klasyfikacja kategorii w Jev)
-│   ├── closed_features.yaml         # Pytania i kryteria wyboru cech zamkniętych w Jev (dla architektury split)
-│   ├── feature_definitions.yaml     # Reguły cech wspólnych i specyfiki residual
-│   ├── full_extraction.yaml         # Szablon promptu pełnej ekstrakcji 2-etapowej (LLM)
-│   ├── open_extraction.yaml         # Szablon promptu ekstrakcji cech otwartych (brand, price, residual)
-│   └── categories/                  # 22 pliki YAML ze specyficznymi regułami per kategoria
+├── prompts/                   # Modular prompt definitions in YAML format
+│   ├── category_classification.yaml # Stage 1 instructions and criteria (category classification in Jev)
+│   ├── closed_features.yaml         # Questions and selection criteria for closed features in Jev (split architecture)
+│   ├── feature_definitions.yaml     # Rules for shared features and residual handling
+│   ├── full_extraction.yaml         # Full extraction prompt template for the two-stage pipeline (LLM)
+│   ├── open_extraction.yaml         # Open feature extraction prompt template (brand, price, residual)
+│   └── categories/                  # 22 YAML files with category-specific rules
 │       ├── dresses.yaml
 │       ├── t-shirts.yaml
 │       ├── jeans.yaml
 │       └── ...
 │
-├── benchmark/                 # Środowisko testowe i ewaluacyjne
-│   ├── run.py                 # Główny runner benchmarku z inkrementalnym zapisem JSON (checkpoint)
-│   ├── dataset.py             # Wczytywanie i warstwowe próbkowanie (stratified sampling) zbioru testowego
-│   ├── evaluate.py            # Obliczanie metryk: F1, Precision, Recall, Exact Match, percentyle latencji, koszty
-│   ├── queries/               # Zbiór 1535 zapytań testowych podzielonych na foldery tematyczne
-│   └── results/               # Pliki JSON z wynikami benchmarków (np. benchmark_100_seed42.json)
+├── benchmark/                 # Testing and evaluation environment
+│   ├── run.py                 # Main benchmark runner with incremental JSON saving (checkpoint)
+│   ├── dataset.py             # Loading and stratified sampling of the test dataset
+│   ├── evaluate.py            # Metric calculation: F1, Precision, Recall, Exact Match, latency percentiles, costs
+│   ├── queries/               # Dataset of 1535 test queries split into thematic folders
+│   └── results/               # Benchmark result JSON files (e.g. benchmark_100_seed42.json)
 │
-└── tests/                     # Testy jednostkowe offline
-    ├── test_query_parsing.py    # 9 testów offline (schematy, pokrycie 22 kategorii, walidacja, brak wycieku)
-    └── test_query_schema.py     # Walidacja poprawności wartości etykiet w zapytaniach benchmarkowych
+└── tests/                     # Offline unit tests
+    ├── test_query_parsing.py    # 9 offline tests (schemas, 22-category coverage, validation, no leakage)
+    └── test_query_schema.py     # Validation of label values in benchmark queries
 ```
 
 ---
 
-## ⚙️ Dostępne konfiguracje pipeline'u
+## Available pipeline configurations
 
-Wszystkie konfiguracje są zdefiniowane w słowniku `CONFIGS` w [`parser.py`](parser.py):
+All configurations are defined in the `CONFIGS` dictionary in [`parser.py`](parser.py):
 
-| Klucz konfiguracji | Architektura | Model LLM / Dostawca | Etapy pipeline'u |
+| Configuration key | Architecture | LLM model / Provider | Pipeline stages |
 | :--- | :---: | :--- | :--- |
-| **`full_qwen`** *(domyślna)* | **2-step (Full)** | **Qwen 3.8 27B** (Cerebras, `reasoning: none`) | Jev 1.14 (Kategoria) → Qwen 3.8 27B (Pełna ekstrakcja) |
-| **`full_gpt_oss`** | **2-step (Full)** | **GPT-OSS-120B** (Cerebras, `reasoning: low`) | Jev 1.14 (Kategoria) → GPT-OSS-120B (Pełna ekstrakcja) |
-| **`full_gemini`** | **2-step (Full)** | **Gemini 3.5 Flash-Lite** (Vertex AI) | Jev 1.14 (Kategoria) → Gemini 3.5 Flash-Lite |
-| **`split_qwen`** | **3-step (Split)** | **Qwen 3.8 27B** (Cerebras, `reasoning: none`) | Jev (Kategoria) → Jev (Cechy zamknięte) → Qwen (Brand/Price/Residual) |
-| **`split_gpt_oss`** | **3-step (Split)** | **GPT-OSS-120B** (Cerebras, `reasoning: low`) | Jev (Kategoria) → Jev (Cechy zamknięte) → GPT-OSS (Brand/Price/Residual) |
-| `single_qwen` | 1-step | Qwen 3.8 27B | Kategoria, filtry i residual w jednym wywołaniu |
-| `single_gpt_oss` | 1-step | GPT-OSS-120B | Kategoria, filtry i residual w jednym wywołaniu |
+| **`full_qwen`** *(default)* | **2-step (Full)** | **Qwen 3.8 27B** (Cerebras, `reasoning: none`) | Jev 1.14 (Category) → Qwen 3.8 27B (Full extraction) |
+| **`full_gpt_oss`** | **2-step (Full)** | **GPT-OSS-120B** (Cerebras, `reasoning: low`) | Jev 1.14 (Category) → GPT-OSS-120B (Full extraction) |
+| **`full_gemini`** | **2-step (Full)** | **Gemini 3.5 Flash-Lite** (Vertex AI) | Jev 1.14 (Category) → Gemini 3.5 Flash-Lite |
+| **`split_qwen`** | **3-step (Split)** | **Qwen 3.8 27B** (Cerebras, `reasoning: none`) | Jev (Category) → Jev (Closed features) → Qwen (Brand/Price/Residual) |
+| **`split_gpt_oss`** | **3-step (Split)** | **GPT-OSS-120B** (Cerebras, `reasoning: low`) | Jev (Category) → Jev (Closed features) → GPT-OSS (Brand/Price/Residual) |
+| `single_qwen` | 1-step | Qwen 3.8 27B | Category, filters, and residual in one call |
+| `single_gpt_oss` | 1-step | GPT-OSS-120B | Category, filters, and residual in one call |
 
-Oba warianty jednoetapowe korzystają z tych samych instrukcji klasyfikacji, reguł ekstrakcji i definicji cech wszystkich 22 kategorii.
+Both single-stage variants use the same classification instructions, extraction rules, and feature definitions for all 22 categories.
 
 ---
 
-## 🛠️ Dostępne skrypty i CLI
+## Available scripts and CLI
 
-### 1. Parsowanie pojedynczych zapytań (`parser.py`)
+### 1. Parsing individual queries (`parser.py`)
 
-Umożliwia szybkie przetestowanie parsowania zapytania bezpośrednio z wiersza poleceń:
+Quickly test query parsing directly from the command line:
 
 ```bash
-# Podstawowe parsowanie (używa domyślnej konfiguracji full_qwen)
+# Basic parsing (uses the default full_qwen configuration)
 .venv/bin/python -m experiments.query_parsing.parser "czarna skórzana kurtka z zamkiem do 300 zł"
 
-# Parsowanie inną konfiguracją (np. full_gemini lub split_qwen)
+# Parse with another configuration (e.g. full_gemini or split_qwen)
 .venv/bin/python -m experiments.query_parsing.parser "orange trench coat with hood" --config full_gemini
 
-# Wyświetlenie pełnego JSON-a z metadanymi czasów i kosztu
+# Display full JSON with timing and cost metadata
 .venv/bin/python -m experiments.query_parsing.parser "damska koszula w paski zara" --json
 ```
 
-**Dostępne opcje:**
-- `query`: Zapytanie tekstowe do sparsowania.
-- `--config`: Wybór pipeline'u (`full_qwen`, `full_gpt_oss`, `full_gemini`, `split_qwen`, `split_gpt_oss`). Domyślnie: `full_qwen`.
-- `--json`: Format wyjściowy w czystym JSON (zawiera predykcje, czasy etapów i koszt).
+**Available options:**
+
+- `query`: Text query to parse.
+- `--config`: Pipeline selection (`full_qwen`, `full_gpt_oss`, `full_gemini`, `split_qwen`, `split_gpt_oss`). Default: `full_qwen`.
+- `--json`: Pure JSON output (includes predictions, stage timings, and cost).
 
 ---
 
-## 2. Uruchamianie benchmarku (`benchmark/run.py`)
+## 2. Running the benchmark (`benchmark/run.py`)
 
-Uruchamia wsadową ewaluację modeli na wybranym zbiorze danych testowych:
+Run batch model evaluation on a selected test dataset:
 
 ```bash
-# Szybki benchmark dla N=30 zapytań (wszystkie 5 konfiguracji)
+# Quick benchmark for N=30 queries (all 5 configurations)
 .venv/bin/python -m experiments.query_parsing.benchmark.run --size 30
 
-# Większy benchmark dla N=250 zapytań z losowaniem warstwowym
+# Larger benchmark for N=250 queries with stratified sampling
 .venv/bin/python -m experiments.query_parsing.benchmark.run --size 250 --seed 42
 
-# Benchmark tylko dla wybranej konfiguracji (np. full_qwen)
+# Benchmark only the selected configuration (e.g. full_qwen)
 .venv/bin/python -m experiments.query_parsing.benchmark.run --configs full_qwen --size 100
 
-# Pełny benchmark na całym dostępnym zbiorze (1535 zapytań)
+# Full benchmark on the entire available dataset (1535 queries)
 .venv/bin/python -m experiments.query_parsing.benchmark.run --all-queries
 
-# Ograniczenie benchmarku tylko do wybranych kategorii
+# Restrict the benchmark to selected categories
 .venv/bin/python -m experiments.query_parsing.benchmark.run --category Dresses --category Shirts --size 50
 ```
 
-**Dostępne opcje:**
-- `--configs`: Konfiguracje do uruchomienia (np. `full_qwen`, `split_qwen` lub `all`). Domyślnie: `all`.
-- `--size`: Wielkość próby (liczba całkowita) lub `all`. Wybiera próbę warstwową ze wszystkich 22 kategorii. Domyślnie: `30`.
-- `--all-queries`: Flaga równoznaczna z `--size all` (uruchamia wszystkie 1535 zapytań).
-- `--seed`: Ziarno losowości dla powtarzalnego próbkowania. Domyślnie: `42`.
-- `--category`: Ograniczenie benchmarku do określonej kategorii (można powtarzać flagę).
-- `--budget-usd`: Limit budżetu API Jev w USD (domyślnie skalowany automatycznie na podstawie wielkości próby).
-- `--output`: Własna ścieżka do pliku wynikowego JSON. Domyślnie: `experiments/query_parsing/benchmark/results/benchmark_<size>_seed<seed>.json`.
-- `--fresh`: Wymuszenie ponownego przeliczenia zapytań od zera (ignoruje istniejący checkpoint).
+**Available options:**
+
+- `--configs`: Configurations to run (e.g. `full_qwen`, `split_qwen`, or `all`). Default: `all`.
+- `--size`: Sample size (integer) or `all`. Selects a stratified sample across all 22 categories. Default: `30`.
+- `--all-queries`: Equivalent to `--size all` (runs all 1535 queries).
+- `--seed`: Random seed for reproducible sampling. Default: `42`.
+- `--category`: Restrict the benchmark to a specific category (the flag can be repeated).
+- `--budget-usd`: Jev API budget limit in USD (automatically scaled by sample size by default).
+- `--output`: Custom path to the output JSON file. Default: `experiments/query_parsing/benchmark/results/benchmark_<size>_seed<seed>.json`.
+- `--fresh`: Force query processing from scratch (ignores the existing checkpoint).
 
 > [!TIP]
-> Runner benchmarku zapisuje stan do pliku JSON po **każdym pojedynczym zapytaniu**. Jeśli przerwiesz proces (np. `Ctrl+C`), ponowne uruchomienie z tą samą ścieżką wznowi pracę dokładnie od miejsca przerwania!
+> The benchmark runner saves its state to a JSON file after **every single query**. If the process is interrupted (e.g. with `Ctrl+C`), running it again with the same path resumes exactly where it stopped!
 
 ---
 
-### 3. Próbkowanie zbioru testowego (`benchmark/dataset.py`)
+### 3. Sampling the test dataset (`benchmark/dataset.py`)
 
-Narzędzie pomocnicze do inspekcji i eksportu próbek zapytań testowych:
+A utility for inspecting and exporting test query samples:
 
 ```bash
-# Wygenerowanie losowej próby 50 zapytań do pliku CSV
+# Generate a random sample of 50 queries as a CSV file
 .venv/bin/python -m experiments.query_parsing.benchmark.dataset --size 50 --seed 42 > sample_50.csv
 ```
 
-**Dostępne opcje:**
-- `--size`: Liczba zapytań lub `all`.
-- `--seed`: Ziarno losowości (domyślnie `42`).
-- `--category`: Ograniczenie do wybranej kategorii.
+**Available options:**
 
-- `--exclude`: Plik lub katalog zapytań do wykluczenia; opcję można powtarzać. Obsługuje CSV, JSON, JSONL, wyniki benchmarku z polem `queries`, katalogi CSV oraz TXT z jednym `query_id` na wiersz.
+- `--size`: Number of queries or `all`.
+- `--seed`: Random seed (default: `42`).
+- `--category`: Restrict to a selected category.
 
-Przykład losowania 100 zapytań bez powtórzeń z wcześniejszego benchmarku:
+- `--exclude`: File or directory of queries to exclude; the option can be repeated. Supports CSV, JSON, JSONL, benchmark results with a `queries` field, CSV directories, and TXT with one `query_id` per line.
+
+Example of sampling 100 queries without duplicates from an earlier benchmark:
 
 ```bash
 .venv/bin/python -m experiments.query_parsing.benchmark.dataset \
@@ -179,40 +183,41 @@ Przykład losowania 100 zapytań bez powtórzeń z wcześniejszego benchmarku:
   > sample_100.csv
 ```
 
-Eksport zawiera `query_id`: SHA-256 tekstu po normalizacji Unicode NFC, ujednoliceniu wielkości liter i białych znaków. Gdy plik wykluczeń zawiera tekst `query`, identyfikator jest obliczany z niego; wystarczy też samo pole `query_id` albo lista identyfikatorów w JSON/TXT. Wykluczenia stosowane są przed losowaniem i rozdziałem miejsc między kategorie. W tym trybie usuwane są również duplikaty z puli kandydatów. Liczby wykluczonych i pozostałych zapytań trafiają na stderr, a stdout zawiera wyłącznie CSV. Za mała pula po wykluczeniach powoduje błąd.
+The export includes `query_id`: the SHA-256 of the text after Unicode NFC normalization, case normalization, and whitespace normalization. When the exclusion file contains `query` text, the ID is calculated from it; a `query_id` field alone or a list of IDs in JSON/TXT is also sufficient. Exclusions are applied before sampling and allocation of sample slots across categories. This mode also removes duplicates from the candidate pool. Counts of excluded and remaining queries are written to stderr, while stdout contains only CSV. An insufficient pool after exclusions causes an error.
 
-API `load_dataset_rows(..., exclude=[Path(...)])` obsługuje te same wykluczenia. Runner benchmarku może odczytać wyeksportowany plik CSV jako własny dataset. Wykluczanie nie wykrywa parafraz i nie gwarantuje niezależności od przykładów wcześniej użytych do dopracowywania parsera. Losowanie nadal korzysta z istniejącej puli; nie generuje nowych treści.
+The `load_dataset_rows(..., exclude=[Path(...)])` API supports the same exclusions. The benchmark runner can read the exported CSV file as a custom dataset. Exclusion does not detect paraphrases or guarantee independence from examples previously used to refine the parser. Sampling still uses the existing pool; it does not generate new content.
 
 
 ---
 
-### 4. Uruchamianie testów jednostkowych
+### 4. Running unit tests
 
-Wszystkie testy w `experiments/query_parsing/tests/` są testami offline – wykonują się błyskawicznie bez konieczności połączenia z płatnymi API:
+All tests in `experiments/query_parsing/tests/` are offline tests — they run quickly without connecting to paid APIs:
 
 ```bash
 .venv/bin/python -m unittest discover -s experiments/query_parsing/tests -v
 ```
 
-Testy sprawdzają m.in.:
-- Pokrycie wszystkich 22 kategorii i integralność kryteriów katalogu.
-- Poprawność schematów JSON dla Vertex AI i Cerebras.
-- Brak wycieku danych (*zero data leakage*) między 110 przykładami few-shot a bazą zapytań benchmarkowych.
-- Poprawność mapowania reguł, operatorów i walidatora odpowiedzi.
-- Działanie parsera w trybie offline przy użyciu mocków.
+Tests cover, among other things:
+
+- Coverage of all 22 categories and integrity of catalog criteria.
+- Validity of JSON schemas for Vertex AI and Cerebras.
+- Zero data leakage between the 110 few-shot examples and the benchmark query dataset.
+- Correct mapping of rules and operators, and response validator behavior.
+- Offline parser behavior using mocks.
 
 ---
 
-## 💻 Użycie jako biblioteka Python (API)
+## Using the Python library (API)
 
-### Proste wywołanie funkcyjne (`parse_query`)
+### Simple function call (`parse_query`)
 
-Najprostszy sposób na sparsowanie zapytania w aplikacji:
+The simplest way to parse a query in an application:
 
 ```python
 from experiments.query_parsing import parse_query
 
-# Podstawowe parsowanie (domyślnie full_qwen)
+# Basic parsing (full_qwen by default)
 result = parse_query("czarna sukienka na wesele do 200 zł")
 
 print(result)
@@ -225,38 +230,38 @@ print(result)
 #   "residual": ["na wesele"]
 # }
 
-# Parsowanie z dołączeniem metadanych o czasie i kosztach
+# Parse with timing and cost metadata included
 result_with_meta = parse_query("polo big and tall", config="full_qwen", include_meta=True)
-print(result_with_meta["_meta"]["total_latency_seconds"])  # np. 0.684
-print(result_with_meta["_meta"]["total_cost_usd"])        # np. 0.0017
+print(result_with_meta["_meta"]["total_latency_seconds"])  # e.g. 0.684
+print(result_with_meta["_meta"]["total_cost_usd"])        # e.g. 0.0017
 ```
 
-### Zaawansowane: Klasa `QueryParser` (Thread-safe singleton)
+### Advanced: `QueryParser` class (Thread-safe singleton)
 
-Dla serwisów webowych, mikroserwisów FastAPI/Flask i workerów zaleca się użycie instancji `QueryParser`, która utrzymuje pulę połączeń HTTP i sesje autoryzacyjne:
+For web services, FastAPI/Flask microservices, and workers, use a `QueryParser` instance, which maintains an HTTP connection pool and authentication sessions:
 
 ```python
 from experiments.query_parsing import QueryParser
 
-# Inicjalizacja parsera (wczytuje katalog i przygotowuje klientów)
+# Initialize the parser (loads the catalog and prepares clients)
 parser = QueryParser()
 
-# Opcjonalny warmup połączeń sieciowych przy starcie aplikacji
+# Optional network connection warmup at application startup
 warmup_times = parser.warmup(["full_qwen"])
-print("Połączenia rozgrzane:", warmup_times)
+print("Connections warmed up:", warmup_times)
 
-# Wydajne parsowanie zapytań w pętli obsługi żądań
+# Efficient query parsing in the request handling loop
 res = parser.parse("white silk blouse with long sleeves", config="full_qwen")
 ```
 
 ---
 
-## Wyniki benchmarku
+## Benchmark results
 
-Po aktualizacji promptów zapisano wynik dla 100 zapytań (seed 42, `full_qwen`).
-Wyniki wcześniejszych przebiegów dla 5, 30 i 250 zapytań są w historii Git.
+After updating the prompts, results were saved for 100 queries (seed 42, `full_qwen`).
+Results from earlier runs with 5, 30, and 250 queries are in Git history.
 
-Porównanie wariantów na tej samej próbie:
+Compare variants on the same sample:
 
 ```sh
 .venv/bin/python -m experiments.query_parsing.benchmark.run --size 100 --seed 42 --configs full_qwen single_qwen single_gpt_oss
@@ -264,20 +269,20 @@ Porównanie wariantów na tej samej próbie:
 
 ---
 
-## 🔑 Zmienne środowiskowe i wymagania
+## Environment variables and requirements
 
-W głównym katalogu projektu powinien znajdować się plik `.env` zawierający klucze do dostawców API:
+The project root should contain a `.env` file with API provider keys:
 
 ```env
-# Klucz API do OpenRouter (dla Jev 1.14: kategoryzacja i cechy zamknięte)
+# OpenRouter API key (for Jev 1.14: categorization and closed features)
 OPENROUTER_API_KEY=sk-or-v1-...
 
-# Klucz API do Cerebras (dla Qwen 3.8 27B oraz GPT-OSS-120B)
+# Cerebras API key (for Qwen 3.8 27B and GPT-OSS-120B)
 CEREBRAS_API_KEY=csk-...
 
-# Opcjonalnie dla Vertex AI (Gemini 3.5 Flash-Lite):
+# Optional for Vertex AI (Gemini 3.5 Flash-Lite):
 GOOGLE_CLOUD_PROJECT=project-3a86f100-1aae-4780-84b
 GOOGLE_CLOUD_LOCATION=global
 ```
 
-W przypadku korzystania z Vertex AI wymagane jest aktywne uwierzytelnienie Google Cloud Application Default Credentials (`gcloud auth application-default login`).
+Using Vertex AI requires active Google Cloud Application Default Credentials (`gcloud auth application-default login`).

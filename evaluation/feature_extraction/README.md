@@ -1,72 +1,72 @@
-# Zbiór ewaluacyjny ekstrakcji cech
+# Feature extraction evaluation dataset
 
-`dataset/products.json` zawiera **220 produktów, po 10 na każdą z 22 kategorii**, z kompletem 2080 wartości cech. W rekordzie `product` są tytuł, opis, surowy skład, płeć, kategoria i ścieżki wszystkich zdjęć. W `annotation` są niezależnie przypisane etykiety, notatki oraz ścieżki dwóch obejrzanych widoków (pierwszego i trzeciego, ewentualnie ostatniego dostępnego).
+`dataset/products.json` contains **220 products, 10 for each of the 22 categories**, with a complete set of 2080 feature values. The `product` record contains the title, description, raw composition, gender, category, and paths to all images. The `annotation` record contains independently assigned labels, notes, and paths to the two views inspected (the first and third, or the last available view).
 
-## Dane wejściowe
+## Input data
 
-Podobnie jak eksperymenty, runner wczytuje gotowy `dataset/products.json` przez
-`shared.common.load_dataset`. Sprawdza unikalność ID, liczebność zbioru (220 produktów,
-po 10 na kategorię), zgodność tożsamości anotacji i kompletność nazw cech względem
-schematu. Nie losuje ani nie podmienia produktów i nie sprawdza przed ekstrakcją,
-czy skład jest parsowalny lub czy produkt przejdzie etap keywordów.
+Like the experiments, the runner loads the existing `dataset/products.json` through
+`shared.common.load_dataset`. It checks ID uniqueness, dataset size (220 products,
+10 per category), annotation identity consistency, and completeness of feature names against
+the schema. It does not sample or replace products, nor does it check before extraction
+whether composition is parseable or a product will pass the keyword stage.
 
-Plik zachowuje dokładnie dotychczasowe produkty, dane źródłowe i anotacje ewaluacji.
-Wyniki dotyczą tego zbioru i nie stanowią bezstronnego pomiaru jakości systemu
-na całym katalogu.
+The file preserves exactly the existing evaluation products, source data, and annotations.
+Results apply to this dataset and are not an unbiased measure of system quality
+across the entire catalog.
 
-Skład jest analizowany podczas właściwej ekstrakcji keywordów, według tych samych
-reguł co w eksperymentach. Produkt odrzucony przez ekstraktor pozostaje wraz
-z `exclusion_reasons` w `keywords/products.json` i zwiększa licznik `excluded`.
-Nie trafia do LLM; w `combined/products.json` zachowuje status `excluded`,
-a jego końcowe cechy nie otrzymują punktów.
+Composition is analyzed during actual keyword extraction, using the same
+rules as in the experiments. A product rejected by the extractor remains in
+`keywords/products.json` with `exclusion_reasons` and increments the `excluded` count.
+It is not passed to the LLM; in `combined/products.json`, it retains the `excluded` status,
+and its final features receive no credit.
 
-## Anotacje
+## Annotations
 
-Etykiety i notatki merytoryczne znajdują się w `annotation.features` oraz
-`annotation.notes` każdego rekordu w `dataset/products.json`.
+Labels and substantive notes are in `annotation.features` and
+`annotation.notes` of each record in `dataset/products.json`.
 
-Definicje etykiet są fizycznymi kopiami kontraktów (`schema/`) i opisów
-(`annotation_definitions/`) ze zbioru eksperymentalnego. Zdjęcia pozostają
-w `data/processed/fashiongen`. Runtime ewaluacji nie importuje kodu produkcyjnego
-ani eksperymentalnego.
+Label definitions are physical copies of the contracts (`schema/`) and descriptions
+(`annotation_definitions/`) from the experimental dataset. Images remain
+in `data/processed/fashiongen`. The evaluation runtime does not import production
+or experimental code.
 
-## Uruchamianie ewaluacji
+## Running the evaluation
 
-Niezależna kopia kodu znajduje się w `keywords/`, `llm/` i `shared/`. Źródłowe hashe plików i commit zapisuje `code_snapshot.json`. Konfiguracja w `config/extraction.json` została skopiowana z zapisanego eksperymentu `lite_low_medium`: Gemini 3.5 Flash-Lite, thinking LOW, media resolution MEDIUM, temperature 0, bez reference, maksymalnie 32768 tokenów wyjściowych (łącznie z thinkingiem). Klient, reguły, prompty, schemat odpowiedzi i walidacja są skopiowane fizycznie; zmiana produkcji lub eksperymentów nie zmieni ewaluacji.
+An independent copy of the code is in `keywords/`, `llm/`, and `shared/`. Source file hashes and the commit are recorded in `code_snapshot.json`. The configuration in `config/extraction.json` was copied from the saved `lite_low_medium` experiment: Gemini 3.5 Flash-Lite, thinking LOW, media resolution MEDIUM, temperature 0, no references, and a maximum of 32768 output tokens (including thinking). The client, rules, prompts, response schema, and validation are physical copies; changes to production or experiments do not change the evaluation.
 
 ```bash
-# Wykonuje i ocenia keywords, zapisuje prompty LLM; bez połączenia z API
+# Run and evaluate keywords, save LLM prompts; no API connection
 .venv/bin/python -m evaluation.feature_extraction.run
 
-# Keywords i następnie płatne uzupełnianie wyłącznie brakujących cech
+# Keywords followed by paid completion of missing features only
 .venv/bin/python -m evaluation.feature_extraction.run --execute
 
-# Inny nowy katalog wyników i limit całego przebiegu, obejmujący rezerwy
+# A different new results directory and a limit for the entire run, including reservations
 .venv/bin/python -m evaluation.feature_extraction.run \
   --output evaluation/feature_extraction/results/new_run \
   --budget-usd 2 --execute
 
-# Testy offline; wyniki testowe trafiają wyłącznie do katalogów tymczasowych
+# Offline tests; test results are written only to temporary directories
 .venv/bin/python -m unittest evaluation.feature_extraction.tests.test_pipeline
 ```
 
-Domyślny katalog to `results/lite_low_medium`. Zawiera:
+The default directory is `results/lite_low_medium`. It contains:
 
-- `manifest.json`: hash datasetu, anotacji, kodu, promptów, zdjęć, predykcji reguł i konfigurację z budżetem. Zmiana tych wejść blokuje wznowienie; należy wtedy zachować stary przebieg i wybrać nowy katalog.
-- `keywords/products.json` i `keywords/summary.json`: predykcje, źródła przypisań, poprawność i pokrycie reguł. Wyniki nie służą zmianie anotacji.
-- `llm/prompts/` i `llm/requests/`: dokładne prompty oraz trwały zapis każdej próby API, odpowiedzi, tokenów i kosztu.
-- `llm/products.json` i `llm/summary.json`: ocena tylko cech brakujących po keywordach; liczba odebranych i dopuszczalnych odpowiedzi, accuracy, F1 i koszty.
-- `combined/products.json` i `combined/summary.json`: cechy po obu etapach oraz ocena wszystkich cech, łącznie z błędami keywordów. LLM nie nadpisuje wcześniej ustalonych wartości.
-- `summary.json` i `REPORT.md`: wspólne podsumowanie, generowane po wykonaniu fazy LLM również przy przerwaniu lub błędzie. Niepełny przebieg ma `complete: false`.
+- `manifest.json`: hashes of the dataset, annotations, code, prompts, images, and rule predictions, plus configuration and budget. Changes to these inputs block resuming; retain the old run and select a new directory.
+- `keywords/products.json` and `keywords/summary.json`: predictions, assignment sources, rule accuracy, and coverage. Results are not used to change annotations.
+- `llm/prompts/` and `llm/requests/`: exact prompts and a persistent record of every API attempt, response, tokens, and cost.
+- `llm/products.json` and `llm/summary.json`: evaluation of only the features missing after keywords; counts of received and valid responses, accuracy, F1, and costs.
+- `combined/products.json` and `combined/summary.json`: features after both stages and evaluation of all features, including keyword errors. The LLM does not overwrite previously determined values.
+- `summary.json` and `REPORT.md`: a combined summary, generated after the LLM phase runs, including on interruption or error. An incomplete run has `complete: false`.
 
-Po niedopuszczalnej odpowiedzi LLM zachowujemy przypisania reguł, a za brakujące cechy nie przyznajemy punktów. Poprawna strukturalnie odmowa na poziomie produktu (`out_of_category`, `unusable_product`) oznacza brak końcowych cech produktu. Nierozstrzygnięte wywołania pozostają w historii z rezerwą kosztową. Nie ma automatycznych płatnych napraw ani ponowień błędów transportu lub niedopuszczalnych odpowiedzi. Przy wznowieniu poprawnie zakończone wywołania są wykorzystywane z dysku bez ponownego opłacania. `complete` oznacza przetworzenie wszystkich zaplanowanych produktów, a nie otrzymanie poprawnej odpowiedzi dla każdego; osobne liczniki pokazują braki i błędy walidacji.
+After an invalid LLM response, rule assignments are retained and missing features receive no credit. A structurally valid product-level refusal (`out_of_category`, `unusable_product`) means the product has no final features. Calls with unresolved outcomes remain in the history with a cost reservation. There are no automatic paid repairs or retries for transport errors or invalid responses. When resuming, successfully completed calls are reused from disk without additional charges. `complete` means all scheduled products have been processed, rather than a valid response having been received for each; separate counters show missing responses and validation errors.
 
-Limit domyślnie wynosi 2 USD. Rezerwa uwzględnia maksymalne wyjście; dlatego może zatrzymać przebieg przed osiągnięciem 2 USD rzeczywistego zużycia. Koszt znany z tokenów jest raportowany oddzielnie od rezerw wywołań o niepewnym koszcie. Ceny pochodzą z zamrożonej konfiguracji eksperymentu i nie są odczytem faktury.
+The default limit is USD 2. Reservations account for maximum output, so they may stop a run before actual usage reaches USD 2. Cost known from tokens is reported separately from reservations for calls with uncertain costs. Prices come from the frozen experiment configuration and are not read from an invoice.
 
-### Definicje metryk
+### Metric definitions
 
-Accuracy cechy wymaga dokładnej zgodności: listy porównujemy jako zbiory, a udziały składu materiałowego z tolerancją poniżej 0,01 punktu procentowego dla każdej wartości. Raport pokazuje poprawność względem wszystkich żądanych cech oraz poprawność warunkową na przypisaniu i pokrycie.
+Feature accuracy requires an exact match: lists are compared as sets, and material composition percentages have a tolerance of less than 0.01 percentage points for each value. The report shows accuracy across all requested features, accuracy conditional on assignment, and coverage.
 
-F1 rozbija wartości listowe na etykiety. Macro-F1 jest średnią po cechach z macro-F1 obliczonego dla klas występujących w anotacjach danej cechy. Weighted F1 jest średnią po cechach z F1 ważonego liczebnością klas. Label micro-F1 agreguje TP/FP/FN wszystkich etykiet. `outside_schema` jest błędną przewidzianą etykietą (FP oraz FN za brak prawidłowej wartości), a brak wartości dodaje tylko FN. Mapowania procentowe składu nie wchodzą do F1; są oceniane przez dokładność. Liczba pominiętych w F1 mapowań jest jawna. Definicje odpowiadają obliczeniom porównania wariantów Flash-Lite; zakres ocenianych cech różni się między etapami, więc ich wyniki F1 nie są bezpośrednio wymienne.
+F1 splits list values into labels. Macro-F1 is the mean across features of the macro-F1 calculated for classes present in each feature's annotations. Weighted F1 is the mean across features of the F1 weighted by class frequency. Label micro-F1 aggregates TP/FP/FN across all labels. `outside_schema` is an incorrect predicted label (FP and FN for the missing correct value), while a missing value adds only FN. Composition percentage mappings are excluded from F1 and evaluated using accuracy. The number of mappings omitted from F1 is explicitly reported. These definitions match the Flash-Lite variant comparison calculations; the scope of evaluated features differs between stages, so their F1 results are not directly interchangeable.
 
-Przygotowanie kodu sprawdzają testy offline na całych 220 produktach i odpowiedziach symulowanych. Istniejące zapisane wyniki pochodzą ze wcześniejszej wersji kodu; po zmianach użyj nowego katalogu wyników, ponieważ manifest blokuje wznowienie z innym hashem kodu.
+Offline tests verify the code using all 220 products and simulated responses. Existing saved results come from an earlier code version; after changes, use a new results directory because the manifest blocks resuming with a different code hash.

@@ -1,14 +1,14 @@
 # `gender`
 
 ```text
-Kolumna `gender`
-├─ wartość = Men   → Men
-├─ wartość = Women → Women
-└─ else           → undefined
+Column `gender`
+├─ value = Men   → Men
+├─ value = Women → Women
+└─ else          → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → wykluczenie produktu ze zbioru.
+**Next steps:** `undefined` → exclude the product from the dataset.
 
-## Keywordy
+## Keywords
 
-Bez keywordów — odczyt wartości `Men` lub `Women` bezpośrednio z kolumny `gender`.
+No keywords — read `Men` or `Women` directly from the `gender` column.

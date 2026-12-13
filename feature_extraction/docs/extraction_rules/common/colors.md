@@ -1,17 +1,17 @@
 # `colors`
 
-Kolory przypisuje wyłącznie LLM na podstawie tekstu i wszystkich zdjęć produktu.
-Etap reguł pozostawia tę cechę jako `undefined`, także gdy nazwa produktu zawiera kolor.
-Instrukcje i definicje rodzin kolorów znajdują się w `feature_extraction/llm/prompts/common.json`,
-a dopuszczalne wartości i ograniczenia listy w `feature_extraction/schema/common.yaml`.
+Colors are assigned exclusively by the LLM using the text and all product images.
+The rule-based stage leaves this feature as `undefined`, even if the product name contains a color.
+Instructions and color family definitions are in `feature_extraction/llm/prompts/common.json`,
+and the allowed values and list constraints are in `feature_extraction/schema/common.yaml`.
 
-Model zwraca jedną lub dwie rodziny kolorów albo samo `Multicolor`.
-Dla jednokolorowej bazy pomija dodatkowe kolory niewielkiego, lokalnego logo,
-napisu lub grafiki. Uwzględnia duże nadruki, wzory powtarzające się na powierzchni
-ubrania i kontrastowe panele materiału. Po zastosowaniu tych reguł więcej niż
-dwie rodziny kolorów oznaczają `Multicolor`. Kolory nie są porządkowane według dominacji.
-Oświetlenie, skóra, tło i osobne elementy stylizacji są pomijane.
+The model returns one or two color families, or `Multicolor` alone.
+For a solid-colored base, it ignores additional colors from a small, localized logo,
+text, or graphic. It includes large prints, patterns repeated across the garment,
+and contrasting fabric panels. After applying these rules, more than
+two color families are represented as `Multicolor`. Colors are not ordered by dominance.
+Lighting, skin, the background, and separate styling items are ignored.
 
-Wcześniejsze wyniki mogły zawierać kolory z keywordów. Nowy przebieg wymaga nowej
-nazwy uruchomienia, ponieważ pipeline sprawdza zgodność kodu i konfiguracji z zapisanym
-stanem. Historyczne wyniki zachowują swoje rzeczywiste pochodzenie.
+Earlier results may contain colors assigned by keywords. A new run requires a new
+run name because the pipeline checks that the code and configuration match the saved
+state. Historical results retain their actual provenance.

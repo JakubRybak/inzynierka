@@ -1,68 +1,68 @@
-# Eksperymenty ekstrakcji cech
+# Feature extraction experiments
 
-Kod eksperymentów jest samodzielną kopią implementacji, zamrożoną 6 grudnia 2026, następnie rozszerzoną o samodzielny moduł budowania embeddingów. Nie importuje kodu z produkcyjnego `feature_extraction/` ani nie odczytuje jego konfiguracji, słowników, promptów, referencji lub embeddingów. Plik `config/snapshot.json` zapisuje źródłowy commit i hashe kopiowanych plików.
+The experiment code is a standalone copy of the implementation, frozen on December 6, 2026, and later extended with a standalone embedding builder. It does not import code from the production `feature_extraction/` package or read its configuration, dictionaries, prompts, references, or embeddings. The `config/snapshot.json` file records the source commit and hashes of the copied files.
 
-Dwa etapy korzystają z jednej zamrożonej próbki: **220 produktów, po 10 na każdą z 22 kategorii**.
+Both stages use the same frozen sample: **220 products, 10 for each of the 22 categories**.
 
 ```text
 feature_extraction/
 ├── dataset/
-│   ├── products.json       # dane wejściowe, ścieżki zdjęć i anotacje
-│   └── references/         # lokalny bank, metadane i dostępne embeddingi
+│   ├── products.json       # input data, image paths, and annotations
+│   └── references/         # local reference bank, metadata, and available embeddings
 ├── keywords/
-│   ├── run.py             # poprawność i pokrycie
-│   ├── engine.py          # zamrożona kopia ekstraktora
-│   └── definitions/       # lokalne reguły
+│   ├── run.py             # accuracy and coverage
+│   ├── engine.py          # frozen copy of the extractor
+│   └── definitions/       # local rules
 ├── llm/
-│   ├── run.py             # domyślnie bez referencji i bez płatnych wywołań
-│   ├── evaluation.py      # walidacja i ocena tylko brakujących cech
-│   ├── compare.py         # zestawienie zakończonych przebiegów do CSV
-│   └── results/           # osobne katalogi wyników
-├── embeddings/            # samodzielne budowanie embeddingów obrazu i tekstu
-├── schema/                # lokalne kontrakty cech
+│   ├── run.py             # no references or paid calls by default
+│   ├── evaluation.py      # validation and evaluation of missing features only
+│   ├── compare.py         # CSV comparison of completed runs
+│   └── results/           # separate result directories
+├── embeddings/            # standalone image and text embedding generation
+├── schema/                # local feature contracts
 ├── config/                # extraction.yaml, variants.json, snapshot.json
-├── requirements.txt       # zależności bibliotek
-└── shared/                # dane, konfiguracja, walidacja, zapis i metryki
+├── requirements.txt       # library dependencies
+└── shared/                # data, configuration, validation, storage, and metrics
 ```
 
-## Dane i ograniczenia
+## Data and limitations
 
-`dataset/products.json` jest wspólnym wejściem obu runnerów. Zdjęcia są wskazane ścieżkami względem katalogu FashionGen z lokalnego `config/extraction.yaml`; nie są duplikowane. Dane produktów i anotacje są zapisane bezpośrednio w próbce. Anotacji testowych nigdy nie wysyłamy modelowi jako przykładów.
+`dataset/products.json` is the shared input for both runners. Image paths are relative to the FashionGen directory specified in the local `config/extraction.yaml`; images are not duplicated. Product data and annotations are stored directly in the sample. Test annotations are never sent to the model as examples.
 
-Wynik nie stanowi bezstronnego pomiaru jakości ekstraktora na całym katalogu.
+The result is not an unbiased measure of extractor quality across the entire catalog.
 
 ## 1. Keywords
 
-Z katalogu repozytorium:
+From the repository root:
 
 ```bash
 .venv/bin/python -m experiments.feature_extraction.keywords.run
 ```
 
-Runner wykorzystuje lokalną, zamrożoną kopię `extract_product`. Zapisuje `products.json`, `summary.json` i `manifest.json` w `keywords/results/baseline`. Ocenia cały etap deterministyczny, rozdzielając źródła `keyword`, `parser`, `source_column`, `default` i `derived_rule`. Raportuje pokrycie, poprawność przypisanych wartości i poprawność względem wszystkich cech, również per kategoria i cecha. Brak przypisania nie jest poprawną odpowiedzią.
+The runner uses a local, frozen copy of `extract_product`. It saves `products.json`, `summary.json`, and `manifest.json` in `keywords/results/baseline`. It evaluates the entire deterministic stage, separating the `keyword`, `parser`, `source_column`, `default`, and `derived_rule` sources. It reports coverage, accuracy of assigned values, and accuracy across all features, including breakdowns by category and feature. An unassigned value is not a correct answer.
 
-Produkty odrzucone przez keywordy pozostają w wynikach tego etapu wraz z powodami
-odrzucenia. Nie blokują porównania LLM: runner pomija ich wywołania, a ich liczbę
-zapisuje w `plan.json` jako `keyword_excluded_products`. Manifest zachowuje wszystkie
-ID próbki w `product_ids` oraz ID produktów zaplanowanych dla LLM w `llm_product_ids`.
-Metryki etapu LLM dotyczą wyłącznie cech produktów przekazanych do tego etapu.
+Products excluded by keywords remain in the results of this stage with their reasons
+for exclusion. They do not block the LLM comparison: the runner skips their calls and
+records their count in `plan.json` as `keyword_excluded_products`. The manifest retains all
+sample IDs in `product_ids` and the IDs of products scheduled for the LLM in `llm_product_ids`.
+LLM stage metrics apply only to features of products passed to that stage.
 
-Nowy runner nie korzysta ze starych predykcji do generowania nowych wyników. Bez wykonania tego etapu runner LLM nie rozpocznie pracy.
+The new runner does not use old predictions to generate new results. The LLM runner will not start until this stage has been completed.
 
-## 2. LLM bez referencji
+## 2. LLM without references
 
-Konfiguracje: Flash-Lite 3.5 MINIMAL, LOW, MEDIUM oraz Flash 3.8 LOW, każda z media resolution LOW i MEDIUM. LLM dostaje tylko cechy nieustalone w zapisanym wyniku keywordów. Zachowujemy skopiowane definicje, schemat odpowiedzi, instrukcję systemową i wszystkie zdjęcia produktu. W wariancie bez referencji usuwamy wyłącznie przykłady referencyjne i ich wprowadzenie. Nie potrzeba embeddingów.
+Configurations: Flash-Lite 3.5 MINIMAL, LOW, MEDIUM, and Flash 3.8 LOW, each with LOW and MEDIUM media resolution. The LLM receives only features left unresolved in the saved keyword results. The copied definitions, response schema, system instruction, and all product images are retained. The variant without references removes only the reference examples and their introduction. Embeddings are not required.
 
-Poniższe polecenia pokazują sposób przygotowania i wykonania przebiegu. Dla nowego eksperymentu należy użyć nowego katalogu wynikowego i zgodnego z aktualnym kodem wyniku keywordów. Zapisany `no_references` ma historyczny hash kodu sprzed dodania modułu embeddingów, więc obecny runner odmówi jego wznowienia.
+The commands below show how to prepare and execute a run. A new experiment requires a new output directory and keyword results compatible with the current code. The saved `no_references` run has a historical code hash from before the embedding module was added, so the current runner will refuse to resume it.
 
-Przygotowanie wszystkich promptów **bez połączenia z API**:
+Prepare all prompts **without connecting to the API**:
 
 ```bash
 .venv/bin/python -m experiments.feature_extraction.llm.run \
   --output experiments/feature_extraction/llm/results/no_references
 ```
 
-Późniejsze płatne wykonanie wymaga jawnego `--execute`:
+Subsequent paid execution requires an explicit `--execute`:
 
 ```bash
 .venv/bin/python -m experiments.feature_extraction.llm.run \
@@ -70,13 +70,13 @@ Późniejsze płatne wykonanie wymaga jawnego `--execute`:
   --budget-usd 10 --execute
 ```
 
-Domyślnie 1760 zapytań, jeśli każdy produkt ma brakujące cechy. `--limit-per-category 1` przygotowuje tę samą deterministyczną próbkę 22 produktów we wszystkich konfiguracjach. Dla pilotażu należy podać osobny katalog wynikowy. `--variants lite_medium` i `--resolutions MEDIUM` ograniczają porównanie. Nazwy dostępnych wariantów są w `config/variants.json`.
+The default is 1760 requests if every product has missing features. `--limit-per-category 1` prepares the same deterministic sample of 22 products across all configurations. Use a separate output directory for a pilot run. `--variants lite_medium` and `--resolutions MEDIUM` restrict the comparison. Available variant names are listed in `config/variants.json`.
 
-Wyniki zawierają surowe odpowiedzi API, prompty, zużycie tokenów odpowiedzi i thinkingu, koszt, czas, walidację, przypisania i porównania z anotacjami. Wszystkie odpowiedzi, także niedopuszczalne, liczą się do mianownika oceny brakujących cech. `unusable_product` i `out_of_category` mogą być strukturalnie dopuszczalne, ale nie otrzymują punktów za cechy. Przypisania keywordów pozostają nienaruszone. Pełne produkty są zapisywane tylko po poprawnej walidacji odpowiedzi.
+Results include raw API responses, prompts, response and thinking token usage, cost, time, validation, assignments, and comparisons with annotations. All responses, including invalid ones, count toward the denominator when evaluating missing features. `unusable_product` and `out_of_category` may be structurally valid but receive no credit for features. Keyword assignments remain intact. Complete products are saved only after successful response validation.
 
-## 3. Wpływ referencji
+## 3. Effect of references
 
-Po wyborze konfiguracji można wykonać ją ponownie z **dwoma niezależnymi referencjami**, zachowując dataset, ustawienia i wynik keywordów. Zapisany eksperyment wykorzystuje Flash-Lite 3.5 LOW / media MEDIUM (`lite_low_medium`):
+After selecting a configuration, it can be run again with **two independent references**, retaining the dataset, settings, and keyword results. The saved experiment uses Flash-Lite 3.5 LOW / media MEDIUM (`lite_low_medium`):
 
 ```bash
 .venv/bin/python -m experiments.feature_extraction.llm.run \
@@ -85,9 +85,9 @@ Po wyborze konfiguracji można wykonać ją ponownie z **dwoma niezależnymi ref
   --budget-usd 10 --execute
 ```
 
-Referencje pobierane są lokalną kopią mechanizmu podobieństwa obraz/tekst z banku w `dataset/references`. Także metadane katalogowe referencji i dostępny eksport embeddingów zostały skopiowane do tego katalogu. Bank nie rośnie o testowane produkty ani ich predykcje. Runner odrzuca nakładanie się banku i próbki testowej. Brakujące lub nieaktualne embeddingi powodują błąd przed zapytaniami; nie generujemy ich automatycznie. Lokalny eksport jest kompletny: zawiera embeddingi obrazu i tekstu dla 660 produktów (220 testowych i 440 referencyjnych), po 660 wektorów na modalność. Przygotowuje je samodzielny moduł `embeddings/`. Koszt zapisany w manifeście eksportu wynosi około 0,0823 USD i jest oddzielony od kosztów LLM.
+References are retrieved from the bank in `dataset/references` using a local copy of the image/text similarity mechanism. Reference catalog metadata and the available embedding export were also copied to this directory. The bank does not grow to include tested products or their predictions. The runner rejects any overlap between the bank and the test sample. Missing or outdated embeddings cause an error before any requests; they are not generated automatically. The local export is complete: it contains image and text embeddings for 660 products (220 test products and 440 references), with 660 vectors per modality. They are generated by the standalone `embeddings/` module. The cost recorded in the export manifest is approximately USD 0.0823 and is separate from LLM costs.
 
-Dla przebiegów ze zgodnymi manifestami porównanie wykonuje się następująco:
+Runs with compatible manifests can be compared as follows:
 
 ```bash
 .venv/bin/python -m experiments.feature_extraction.llm.compare \
@@ -96,37 +96,37 @@ Dla przebiegów ze zgodnymi manifestami porównanie wykonuje się następująco:
   --output experiments/feature_extraction/llm/results/comparison.csv
 ```
 
-Porównanie wymaga zgodnych hashy datasetu i wyników keywordów oraz identycznych identyfikatorów produktów. Skrypt przelicza zapisane metryki i sprawdza poprawność punktacji cech. Dla tej samej nazwy wariantu wymaga identycznej konfiguracji modelu oraz promptów docelowych: instrukcji systemowej, definicji, schematu odpowiedzi, danych produktu i zawartości zdjęć. W porównaniu z referencjami pomija wyłącznie jawny blok przykładów referencyjnych. Różnica hasha całego kodu powoduje ostrzeżenie, a nie blokadę eksportu. Historyczne manifesty pozostają niezmienione.
+The comparison requires matching dataset and keyword result hashes and identical product IDs. The script recalculates the saved metrics and checks feature scoring. For the same variant name, it requires identical model configuration and target prompts: the system instruction, definitions, response schema, product data, and image contents. When comparing runs with references, it ignores only the explicit reference example block. A difference in the hash of the entire code produces a warning but does not block the export. Historical manifests remain unchanged.
 
-Wspólne zestawienie zapisanych przebiegów znajduje się w `llm/results/comparison.csv`.
+A combined comparison of the saved runs is available in `llm/results/comparison.csv`.
 
-CSV zawiera konfigurację, użycie referencji, dopuszczalność, accuracy brakujących cech, pokrycie, średnią accuracy kategorii, koszt, czas i tokeny. Wpływ referencji porównujemy wyłącznie między wierszami o tej samej konfiguracji.
+The CSV includes configuration, reference usage, validity, missing-feature accuracy, coverage, mean category accuracy, cost, time, and tokens. The effect of references is compared only between rows with the same configuration.
 
-## Zapisane wyniki
+## Saved results
 
-- `keywords/results/baseline`: 220 produktów; etap deterministyczny przypisał poprawnie 923 z 2080 wartości cech (100% poprawności przypisań, 44,38% pokrycia na próbce 220 produktów).
-- `llm/results/no_references`: osiem konfiguracji, po 220 odebranych odpowiedzi; łącznie 1760 odpowiedzi, z czego 1758 przeszło walidację. Pięć brakujących odpowiedzi po błędach transportu uzupełniono jednorazowymi ponowieniami. Pierwotne próby i rezerwy kosztowe pozostały w historii; szczegóły zawiera `retry_log.json`.
-- `llm/results/with_references`: konfiguracja `lite_low_medium`, 220 odebranych odpowiedzi, 219 przechodzi walidację.
+- `keywords/results/baseline`: 220 products; the deterministic stage correctly assigned 923 of 2080 feature values (100% assignment accuracy, 44.38% coverage on the sample of 220 products).
+- `llm/results/no_references`: eight configurations, each with 220 received responses; 1760 responses in total, of which 1758 passed validation. Five missing responses after transport errors were recovered through one-time retries. The original attempts and cost reservations remain in the history; see `retry_log.json` for details.
+- `llm/results/with_references`: configuration `lite_low_medium`, 220 received responses, 219 pass validation.
 
-Accuracy LLM mierzy zgodność wszystkich **1157 wartości cech pozostawionych po etapie deterministycznym** z anotacjami. Niepoprawna walidacja całej odpowiedzi oznacza brak punktów za wszystkie żądane cechy tego produktu. F1 nie jest obecnie obliczane.
+LLM accuracy measures agreement with annotations across all **1157 feature values left unresolved after the deterministic stage**. If the entire response fails validation, all requested features for that product receive no credit. F1 is not currently calculated.
 
-| Flash-Lite 3.5 LOW / media MEDIUM | Accuracy | Koszt LLM z tokenów |
+| Flash-Lite 3.5 LOW / media MEDIUM | Accuracy | LLM cost based on tokens |
 |---|---:|---:|
-| Bez referencji | 89,11% | 0,376134 USD |
-| Z referencjami | 87,81% | 0,532626 USD |
+| Without references | 89.11% | USD 0.376134 |
+| With references | 87.81% | USD 0.532626 |
 
-W tej konfiguracji referencje obniżyły accuracy o 1,30 punktu procentowego. Wynik nie dowodzi poprawy dzięki referencjom. Najwyższe accuracy bez referencji uzyskał Flash 3.8 LOW / media LOW: 91,01%. Szczegółowe wyniki bez referencji są w `llm/results/no_references/REPORT.md`, `comparison.csv` i `cost_breakdown.json`; wyniki z referencjami są w odpowiednich plikach `summary.json` i `products.json` w `with_references`.
+In this configuration, references reduced accuracy by 1.30 percentage points. The result does not demonstrate an improvement from references. Flash 3.8 LOW / media LOW achieved the highest accuracy without references: 91.01%. Detailed results without references are in `llm/results/no_references/REPORT.md`, `comparison.csv`, and `cost_breakdown.json`; results with references are in the corresponding `summary.json` and `products.json` files in `with_references`.
 
-## Koszty, wznawianie i wersjonowanie
+## Costs, resuming, and versioning
 
-- Standardowy runner wykonuje zapytania sekwencyjnie. Podczas wznowienia zapisanego benchmarku bez referencji przetwarzano do czterech konfiguracji równolegle. Domyślnie jedna próba na produkt/konfigurację; bez automatycznych płatnych napraw odpowiedzi.
-- `--budget-usd` to wspólny limit dla wszystkich konfiguracji w katalogu przebiegu, obejmujący zachowane rezerwacje. Przed zapytaniem rezerwowany jest koszt maksymalnego wyjścia. Limit może zatrzymać przebieg wcześniej niż osiągnięcie go rzeczywistym kosztem.
-- Cennik jest jawny w `config/variants.json`; należy go aktualizować przed nowym przebiegiem. Stawka Flash 3.8 jest promocyjna do 31.12.2026. Koszt to obliczenie z metadanych tokenowych, bez VAT i embeddingów, nie odczyt faktury.
-- Manifest blokuje zmianę datasetu, anotacji, kodu, ustawień, promptów lub zdjęć podczas wznowienia. Zmiany wymagają nowego katalogu. Po zmianie kodu eksperymentalnego należy także odtworzyć wynik keywordów w nowym katalogu. Zmiany kodu produkcyjnego nie wpływają na fingerprint eksperymentu.
-- Zakończone odpowiedzi są wczytywane z dysku bez ponownego opłacania. Błędny JSON jest zachowany i punktowany jako niepoprawny. Błędy transportu, autoryzacji lub budżetu zatrzymują pracę; niepewne wywołania wymagają inspekcji przed wznowieniem.
+- The standard runner executes requests sequentially. When resuming the saved benchmark without references, up to four configurations were processed in parallel. The default is one attempt per product/configuration, with no automatic paid response repairs.
+- `--budget-usd` is a shared limit for all configurations in the run directory, including retained reservations. The cost of the maximum output is reserved before each request. The limit may stop a run before its actual cost reaches the limit.
+- Pricing is explicitly listed in `config/variants.json`; update it before a new run. The Flash 3.8 rate is promotional through December 31, 2026. Cost is calculated from token metadata, excluding VAT and embeddings; it is not read from an invoice.
+- The manifest prevents changes to the dataset, annotations, code, settings, prompts, or images when resuming. Changes require a new directory. After changing the experiment code, regenerate the keyword results in a new directory as well. Changes to production code do not affect the experiment fingerprint.
+- Completed responses are loaded from disk without additional charges. Invalid JSON is retained and scored as incorrect. Transport, authentication, or budget errors stop processing; calls with uncertain outcomes require inspection before resuming.
 
-## Granice samodzielności
+## Standalone scope
 
-Algorytmy i zasoby konfiguracyjne są kopiami plików, nie symlinkami. Kopia buildera promptów zachowuje tryb bez referencji. Zmodyfikowano jedynie połączenia importów, lokalizację konfiguracji i wczytywanie zamrożonych metadanych. Kod produkcyjny pozostaje bez zmian.
+Algorithms and configuration resources are file copies, not symlinks. The copied prompt builder retains the mode without references. Only import connections, configuration locations, and loading of frozen metadata were modified. Production code remains unchanged.
 
-Współdzielone są wyłącznie surowe zdjęcia wskazane w datasetach. Nie kopiujemy całego FashionGen; do przeniesienia eksperymentu potrzebne są te pliki i ustawienie `dataset` w lokalnej konfiguracji. Pozostałe wymagania to biblioteki z `requirements.txt` i uwierzytelnienie Google Cloud przy `--execute`. Brak referencji nie wymaga embeddingów. Lokalny eksport embeddingów obejmuje całą próbkę testową i cały bank referencji.
+Only the raw images referenced in the datasets are shared. The entire FashionGen dataset is not copied; moving the experiment requires these files and the `dataset` setting in the local configuration. Other requirements are the libraries in `requirements.txt` and Google Cloud authentication when using `--execute`. Running without references does not require embeddings. The local embedding export covers the entire test sample and reference bank.
