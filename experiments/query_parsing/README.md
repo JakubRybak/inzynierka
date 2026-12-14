@@ -258,13 +258,13 @@ res = parser.parse("white silk blouse with long sleeves", config="full_qwen")
 
 ## Benchmark results
 
-After updating the prompts, results were saved for 100 queries (seed 42, `full_qwen`).
-Results from earlier runs with 5, 30, and 250 queries are in Git history.
+[`benchmark_50_seed42.json`](benchmark/results/benchmark_50_seed42.json) contains results for all seven configurations on 50 queries (seed 42).
+Results from earlier runs with 5, 30, 100, and 250 queries are in Git history.
 
 Compare variants on the same sample:
 
 ```sh
-.venv/bin/python -m experiments.query_parsing.benchmark.run --size 100 --seed 42 --configs full_qwen single_qwen single_gpt_oss
+.venv/bin/python -m experiments.query_parsing.benchmark.run --size 50 --seed 42 --configs all
 ```
 
 ---
