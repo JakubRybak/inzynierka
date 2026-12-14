@@ -1,8 +1,8 @@
 # Query parsing
 
-Jev 1.14 via OpenRouter selects one of 22 categories. For a supported category, Qwen 3.8 27B via Cerebras returns filters, including brand and price, and a list of query fragments for ranking in a single call. Qwen uses a strict JSON schema, and the parser validates the response against the catalog.
+Jev 1.14 via the TypeSafe System One API with zstd compression selects one of 22 categories. For a supported category, Qwen 3.8 27B via Cerebras returns filters, including brand and price, and a list of query fragments for ranking in a single call. Qwen uses a strict JSON schema, and the parser validates the response against the catalog.
 
-Set `OPENROUTER_API_KEY` and `CEREBRAS_API_KEY` as environment variables or in a local `.env` file at the repository root. The package requires Python 3.10+, `requests`, and `PyYAML`.
+Set `TYPESAFE_API_KEY` and `CEREBRAS_API_KEY` as environment variables or in a local `.env` file at the repository root. The package requires Python 3.10+, `requests`, `PyYAML`, and `typesafe-sdk[zstd]`.
 
 ```bash
 python -m query_parsing "black Nike T-shirt under 40 for travel"

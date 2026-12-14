@@ -1,9 +1,8 @@
-"""Jev 1.14 (OpenRouter Decisions API) client and payloads for category_classification and closed_features."""
+"""Jev 1.14 (TypeSafe System One API) client and payloads for category_classification and closed_features."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-import math
 import os
 from pathlib import Path
 import re
@@ -12,7 +11,8 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 import unicodedata
 
-import requests
+from typesafe_sdk import TypeSafeClient, RetryPolicy, TypeSafeAPIError, TypeSafeAPIConnectionError
+import httpx2
 
 from ..core.catalog import CATEGORY_CRITERIA
 from ..core.few_shots import (
@@ -26,8 +26,8 @@ from ..core.prompts_loader import (
 )
 
 ROOT = Path(__file__).resolve().parents[3]
-ENDPOINT = "https://openrouter.ai/api/alpha/decisions"
-MODEL = "typesafe/jev-1.14"
+ENDPOINT = "https://api.typesafe.ai/v1/systemone"
+MODEL = "jev-1.14.0"
 
 
 def build_closed_features_rules(category: str, catalog: Dict[str, Dict[str, Dict[str, Any]]]) -> str:
@@ -60,15 +60,15 @@ def normalize_query(query: str) -> str:
     return " ".join(re.findall(r"\w+", unicodedata.normalize("NFKC", query).casefold()))
 
 
-def load_openrouter_key() -> str:
-    if os.environ.get("OPENROUTER_API_KEY"):
-        return os.environ["OPENROUTER_API_KEY"].strip()
+def load_typesafe_key() -> str:
+    if os.environ.get("TYPESAFE_API_KEY"):
+        return os.environ["TYPESAFE_API_KEY"].strip()
     env_path = ROOT / ".env"
     if env_path.exists():
         for line in env_path.read_text(encoding="utf-8").splitlines():
-            if line.startswith("OPENROUTER_API_KEY="):
+            if line.startswith("TYPESAFE_API_KEY="):
                 return line.split("=", 1)[1].strip()
-    raise RuntimeError("Missing OPENROUTER_API_KEY in environment or .env")
+    raise RuntimeError("Missing TYPESAFE_API_KEY in environment or .env")
 
 
 def category_payload(query: str) -> Dict[str, Any]:
@@ -200,19 +200,20 @@ class JevCallResult:
 
 
 class JevClient:
-    """Thread-safe OpenRouter Jev 1.14 client with connection pooling and budget tracking."""
+    """Thread-safe TypeSafe Jev 1.14 client with connection pooling and budget tracking."""
 
     def __init__(self, api_key: Optional[str] = None, budget_usd: float = 0.50, timeout: float = 30.0):
-        self.api_key = api_key or load_openrouter_key()
+        self.api_key = api_key or load_typesafe_key()
         self.budget_usd = budget_usd
         self.total_cost_usd = 0.0
         self.timeout = timeout
-        self.session = requests.Session()
-        self.session.headers.update(
-            {
-                "Authorization": f"Bearer {self.api_key}",
-                "Content-Type": "application/json",
-            }
+        self.session = TypeSafeClient(
+            api_key=self.api_key,
+            base_url="https://api.typesafe.ai",
+            model=MODEL,
+            compression="zstd",
+            timeout=httpx2.Timeout(self.timeout, connect=10.0),
+            retry=RetryPolicy(max_retries=2),
         )
         self.lock = threading.Lock()
 
@@ -220,29 +221,17 @@ class JevClient:
         with self.lock:
             if self.total_cost_usd >= self.budget_usd:
                 raise RuntimeError(f"Jev budget exceeded: ${self.total_cost_usd:.6f} >= ${self.budget_usd:.6f}")
-            for attempt in range(3):
-                t0 = time.perf_counter()
-                try:
-                    response = self.session.post(
-                        ENDPOINT,
-                        json=payload,
-                        timeout=(10.0, self.timeout),
-                        allow_redirects=False,
-                    )
-                    elapsed = time.perf_counter() - t0
-                    if response.status_code in (429, 500, 502, 503, 504) and attempt < 2:
-                        time.sleep(2.0 * (attempt + 1))
-                        continue
-                    if not response.ok:
-                        safe_text = response.text.replace(self.api_key, "[REDACTED]")
-                        raise RuntimeError(f"Jev HTTP {response.status_code}: {safe_text[:400]}")
-                    data = response.json()
-                    break
-                except requests.RequestException as e:
-                    if attempt < 2:
-                        time.sleep(2.0 * (attempt + 1))
-                        continue
-                    raise RuntimeError(f"Jev network error: {e}") from e
+            t0 = time.perf_counter()
+            try:
+                response = self.session.system_one(
+                    state=payload["state"], questions=payload["questions"], model=MODEL,
+                )
+            except TypeSafeAPIError as error:
+                safe_text = str(error).replace(self.api_key, "[REDACTED]")
+                raise RuntimeError(f"Jev HTTP {error.status}: {safe_text[:400]}") from None
+            except TypeSafeAPIConnectionError:
+                raise RuntimeError("Jev network error") from None
+            data = response.model_dump()
 
             answers = data.get("answers", {})
             if set(answers.keys()) != set(payload["questions"].keys()):
@@ -252,13 +241,14 @@ class JevClient:
                     raise ValueError(f"Jev returned invalid choice for {qid}: {answers.get(qid)!r}")
 
             usage = data.get("usage", {})
-            cost = usage.get("cost", 0.0)
-            if not isinstance(cost, (int, float)) or not math.isfinite(cost) or cost < 0:
-                cost = 0.0
+            tokens = usage.get("input_tokens")
+            if not isinstance(tokens, int) or isinstance(tokens, bool) or tokens < 0:
+                raise ValueError("Jev response is missing valid input_tokens")
+            cost = tokens * (0.042 / 1_000_000)
             self.total_cost_usd += float(cost)
             return JevCallResult(
                 answers=answers,
-                latency_seconds=elapsed,
+                latency_seconds=time.perf_counter() - t0,
                 cost_usd=float(cost),
                 usage=usage,
             )

@@ -48,7 +48,7 @@ experiments/query_parsing/
 │   └── prompts_loader.py      # Loader for modular YAML files with caching
 │
 ├── clients/                   # External model clients with retries and connection pooling
-│   ├── jev.py                 # Jev 1.14 client (OpenRouter Decisions API) for categorization and closed features
+│   ├── jev.py                 # Jev 1.14 client (TypeSafe System One API with zstd) for categorization and closed features
 │   └── llm.py                 # Cerebras client (Qwen 3.8 27B, GPT-OSS-120B) and Vertex AI (Gemini 3.5 Flash-Lite)
 │
 ├── prompts/                   # Modular prompt definitions in YAML format
@@ -274,8 +274,8 @@ Compare variants on the same sample:
 The project root should contain a `.env` file with API provider keys:
 
 ```env
-# OpenRouter API key (for Jev 1.14: categorization and closed features)
-OPENROUTER_API_KEY=sk-or-v1-...
+# TypeSafe API key (for Jev 1.14: categorization and closed features)
+TYPESAFE_API_KEY=...
 
 # Cerebras API key (for Qwen 3.8 27B and GPT-OSS-120B)
 CEREBRAS_API_KEY=csk-...
