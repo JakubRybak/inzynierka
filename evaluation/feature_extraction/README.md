@@ -69,4 +69,4 @@ Feature accuracy requires an exact match: lists are compared as sets, and materi
 
 F1 splits list values into labels. Macro-F1 is the mean across features of the macro-F1 calculated for classes present in each feature's annotations. Weighted F1 is the mean across features of the F1 weighted by class frequency. Label micro-F1 aggregates TP/FP/FN across all labels. `outside_schema` is an incorrect predicted label (FP and FN for the missing correct value), while a missing value adds only FN. Composition percentage mappings are excluded from F1 and evaluated using accuracy. The number of mappings omitted from F1 is explicitly reported. These definitions match the Flash-Lite variant comparison calculations; the scope of evaluated features differs between stages, so their F1 results are not directly interchangeable.
 
-Offline tests verify the code using all 220 products and simulated responses. Existing saved results come from an earlier code version; after changes, use a new results directory because the manifest blocks resuming with a different code hash.
+Offline tests verify the code using all 220 products and simulated responses.
