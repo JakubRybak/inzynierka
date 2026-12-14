@@ -8,6 +8,7 @@ executes the included architecture code.
 """
 
 import torch
+from reproducibility import configure
 from PIL import Image
 from torchvision import transforms
 from transformers import AutoModelForImageSegmentation
@@ -21,6 +22,7 @@ PREPROCESS = transforms.Compose([
 
 def load_model(weights, device="cpu"):
     """Load the local checkpoint and its custom architecture."""
+    configure()
     if device == "mps" and not torch.backends.mps.is_available():
         raise RuntimeError("PyTorch MPS is unavailable in this environment")
     return AutoModelForImageSegmentation.from_pretrained(

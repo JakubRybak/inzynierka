@@ -4,9 +4,12 @@ import cv2
 import numpy as np
 from PIL import Image
 
+from reproducibility import seed_image
+
 
 def grabcut_mask(image):
     """Seed GrabCut with the studio background color sampled from the side edges."""
+    seed_image(image)
     width, height = image.size
     scale = 512 / max(width, height)
     size = (round(width * scale), round(height * scale))

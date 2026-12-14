@@ -18,6 +18,8 @@ import torch
 import torchvision.transforms.functional as TF
 from PIL import Image
 
+from image_processing.reproducibility import configure, seed_image
+
 from .weights import DAT2_WEIGHTS, GFPGAN_WEIGHTS, get_checkpoint
 
 FACE_CROP_SIZE = 512
@@ -40,6 +42,7 @@ class FaceRestorer:
         import spandrel
         from facexlib.utils.face_restoration_helper import FaceRestoreHelper
 
+        configure()
         self.device = device
         model_path = get_checkpoint(weights_dir, GFPGAN_WEIGHTS)
         self.gfpgan = spandrel.ModelLoader().load_from_file(str(model_path)).to(device).eval()
@@ -102,11 +105,13 @@ class Dat2Gfpgan:
     def __init__(self, device: torch.device, weights_dir: Path) -> None:
         from spandrel import ModelLoader
 
+        configure()
         self.device = device
         self.dat2 = ModelLoader().load_from_file(str(get_checkpoint(weights_dir, DAT2_WEIGHTS))).to(device).eval()
         self.faces = FaceRestorer(device, weights_dir)
 
     def upscale(self, image: Image.Image) -> Image.Image:
+        seed_image(image)
         tensor = TF.to_tensor(image).unsqueeze(0).to(self.device)
         with torch.inference_mode():
             output = self.dat2(tensor).squeeze(0).clamp(0, 1)

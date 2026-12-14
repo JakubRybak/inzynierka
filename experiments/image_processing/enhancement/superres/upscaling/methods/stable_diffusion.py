@@ -4,6 +4,7 @@ import torch
 from PIL import Image
 
 from ..device import empty_cache
+from ..reproducibility import seed_image
 from .base import Upscaler
 
 HF_REPO = "stabilityai/stable-diffusion-x4-upscaler"
@@ -31,11 +32,13 @@ class StableDiffusionUpscaler(Upscaler):
         pass  # a full diffusion pass takes ~25 s; not worth it just for warmup
 
     def upscale(self, image: Image.Image) -> Image.Image:
+        generator = torch.Generator(device="cpu").manual_seed(seed_image(image))
         with torch.inference_mode():
             result = self.pipeline(
                 prompt=PROMPT,
                 negative_prompt=NEGATIVE_PROMPT,
                 image=image,
+                generator=generator,
                 num_inference_steps=INFERENCE_STEPS,
                 guidance_scale=GUIDANCE_SCALE,
             ).images[0]
