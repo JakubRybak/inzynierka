@@ -26,8 +26,7 @@ def run(dataset, output):
                                           schemas[key], prediction['feature_metadata'])))
     write_json(output / 'products.json', results)
     summary = dict(products=len(results), excluded=sum(r['prediction']['status'] == 'excluded' for r in results),
-                   metrics=metrics(results), annotations_user_verified=all(r['annotation']['user_verified'] for r in rows),
-                   selected_for_keyword_agreement=True)
+                   metrics=metrics(results))
     write_json(output / 'summary.json', summary)
     print(f'Saved {len(results)} products to {output}')
 

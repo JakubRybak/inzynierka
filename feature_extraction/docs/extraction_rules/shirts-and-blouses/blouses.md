@@ -1,32 +1,32 @@
-# Reguły ekstrakcji cech Blouses
+# Feature extraction rules for Blouses
 
-Statystyki dla **1,002 Blouses** (train + validation). „Przypisane” oznacza wynik zgodny z regułami, nie ręcznie potwierdzoną poprawność.
+Statistics for **1,002 Blouses** (train + validation). “Assigned” indicates a result consistent with the rules, rather than manually verified correctness.
 
 ## `gender`
 
-Reguły i keywordy: [common/gender.md](../common/gender.md).
+Rules and keywords: [common/gender.md](../common/gender.md).
 
 <!-- results:gender -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 1,002 | 100,00% |
+| Assigned | 1,002 | 100,00% |
 | `undefined` | 0 | 0,00% |
 <!-- /results -->
 
 ## `colors`
 
-Ekstrakcja wyłącznie przez LLM: [zasady kolorów](../common/colors.md).
+Extraction exclusively by the LLM: [color rules](../common/colors.md).
 
-Kolor pozostaje `undefined` po etapie reguł i jest przypisywany przez LLM na podstawie tekstu oraz wszystkich zdjęć produktu.
+Color remains `undefined` after the rule-based stage and is assigned by the LLM using the text and all product images.
 
 ## `main_composition`
 
-Reguły i keywordy: [common/main_composition.md](../common/main_composition.md).
+Rules and keywords: [common/main_composition.md](../common/main_composition.md).
 
 <!-- results:main_composition -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 932 | 93,01% |
+| Assigned | 932 | 93,01% |
 | `undefined` | 0 | 0,00% |
 | `unparsed_composition` | 5 | 0,50% |
 | `ambiguous_main_section` | 45 | 4,49% |
@@ -36,89 +36,89 @@ Reguły i keywordy: [common/main_composition.md](../common/main_composition.md).
 
 ## `pattern`
 
-Reguły: [common/pattern.md](../common/pattern.md). Cecha single choice, przypisywana wyłącznie przez LLM.
+Rules: [common/pattern.md](../common/pattern.md). A single-choice feature assigned exclusively by the LLM.
 
 <!-- results:pattern -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 0 | 0,00% |
+| Assigned | 0 | 0,00% |
 | `undefined` | 1,002 | 100,00% |
 <!-- /results -->
 
 ## `sleeve_length`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else               → undefined
+Columns `name` and `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:sleeve_length -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 921 | 91,92% |
+| Assigned | 921 | 91,92% |
 | `undefined` | 81 | 8,08% |
 <!-- /results -->
 
 ## `fit`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else               → undefined
+Columns `name` and `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:fit -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 114 | 11,38% |
+| Assigned | 114 | 11,38% |
 | `undefined` | 888 | 88,62% |
 <!-- /results -->
 
 ## `length`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else               → undefined
+Columns `name` and `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:length -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 60 | 5,99% |
+| Assigned | 60 | 5,99% |
 | `undefined` | 942 | 94,01% |
 <!-- /results -->
 
 ## `neckline`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości ≥ 2 → Other
-├─ liczba wartości = 1 → wykryta wartość
-└─ else               → undefined
+Columns `name` and `description`
+├─ number of values ≥ 2 → Other
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:neckline -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 931 | 92,91% |
+| Assigned | 931 | 92,91% |
 | `undefined` | 71 | 7,09% |
 <!-- /results -->
 
-## Keywordy
+## Keywords
 
 ### `sleeve_length`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Sleeveless` | `sleeveless` |
 | `Short Sleeve` | `short sleeve`, `short sleeves`, `short-sleeved`, `short-sleeve`, `cap sleeve`, `cap sleeves`, `cap-sleeve` |
@@ -127,23 +127,23 @@ Kolumny `name` i `description`
 
 ### `fit`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Slim` | `slim fit`, `slim-fit`, `slim-fitting`, `close-fitting`, `form-fitting`, `body-hugging`, `fitted shirt`, `fitted blouse` |
 | `Regular` | `regular fit`, `regular-fit`, `standard fit`, `classic fit` |
-| `Oversized` | `relaxed fit`, `relaxed-fit`, `loose fit`, `loose-fitting`, `oversized`, `oversize`, `boxy`, `boxy fit`, `boxy-fit`; `oversized`, `oversize`, `boxy` nie uwzględniamy, gdy zaraz po nich stoi część ubrania: `lapel(s)`, `collar(s)`, `pull-tab(s)`, `hood(s)`, `zip(s)`, `zipper(s)`, `pocket(s)`, `button(s)`, `patch(es)`, `cuff(s)`, `logo(s)`, `buckle(s)`, `hardware`, `tab(s)`, `sleeves`, `shoulders`, `hem` |
+| `Oversized` | `relaxed fit`, `relaxed-fit`, `loose fit`, `loose-fitting`, `oversized`, `oversize`, `boxy`, `boxy fit`, `boxy-fit`; `oversized`, `oversize`, `boxy` are ignored when immediately followed by a garment part: `lapel(s)`, `collar(s)`, `pull-tab(s)`, `hood(s)`, `zip(s)`, `zipper(s)`, `pocket(s)`, `button(s)`, `patch(es)`, `cuff(s)`, `logo(s)`, `buckle(s)`, `hardware`, `tab(s)`, `sleeves`, `shoulders`, `hem` |
 
 ### `length`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Cropped` | `cropped shirt`, `cropped blouse`, `cropped top`, `crop top`, `cropped fit`, `cropped length` |
 | `Regular` | `regular length`, `standard length` |
-| `Longline` | `longline`, `long-line`, `long length`, `elongated body`, `extended length`, `extended-length`, `tunic`, `overlong fit`, `overlong shirt`, `overlong blouse`; `tunic` nie uwzględniamy we frazie `tunic collar` |
+| `Longline` | `longline`, `long-line`, `long length`, `elongated body`, `extended length`, `extended-length`, `tunic`, `overlong fit`, `overlong shirt`, `overlong blouse`; `tunic` is ignored in the phrase `tunic collar` |
 
 ### `neckline`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Crewneck` | `crewneck`, `crew neck`, `crew-neck`, `round neck`, `round-neck` |
 | `Scoop Neck` | `scoop neck`, `scoop-neck`, `scoop neckline`, `scoopneck` |

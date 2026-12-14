@@ -48,7 +48,7 @@ def main() -> None:
             mask = source.copy()
         read_ms = (perf_counter() - start) * 1000
 
-        variants = [("Oryginał", image)]
+        variants = [("Original", image)]
         tint_ms = {}
         for shade in SHADES:
             start = perf_counter()

@@ -1,12 +1,12 @@
 # `pattern`
 
-Cecha single choice, przypisywana wyłącznie przez LLM na podstawie zdjęć, nazwy i opisu produktu.
+A single-choice feature assigned exclusively by the LLM using the product images, name, and description.
 
-Wartości: `Solid`, `Striped`, `Plaid`, `Floral`, `Camo`, `Animal Print`, `Polka Dot`, `Other`.
+Values: `Solid`, `Striped`, `Plaid`, `Floral`, `Camo`, `Animal Print`, `Polka Dot`, `Other`.
 
 ```text
-Każdy produkt
+Every product
 └─ pattern → undefined
 ```
 
-**Dalsze postępowanie:** ekstrakcja tej cechy przez LLM dla każdego produktu pozostającego w zbiorze.
+**Next steps:** extract this feature using the LLM for every product remaining in the dataset.

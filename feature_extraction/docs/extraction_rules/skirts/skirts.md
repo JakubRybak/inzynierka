@@ -1,32 +1,32 @@
-# Reguły ekstrakcji cech Skirts
+# Feature extraction rules for Skirts
 
-Statystyki dla **1,913 Skirts** (train + validation). „Przypisane” oznacza wynik zgodny z regułami, nie ręcznie potwierdzoną poprawność.
+Statistics for **1,913 Skirts** (train + validation). “Assigned” indicates a result consistent with the rules, rather than manually verified correctness.
 
 ## `gender`
 
-Reguły i keywordy: [common/gender.md](../common/gender.md).
+Rules and keywords: [common/gender.md](../common/gender.md).
 
 <!-- results:gender -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 1 913 | 100,00% |
+| Assigned | 1 913 | 100,00% |
 | `undefined` | 0 | 0,00% |
 <!-- /results -->
 
 ## `colors`
 
-Ekstrakcja wyłącznie przez LLM: [zasady kolorów](../common/colors.md).
+Extraction exclusively by the LLM: [color rules](../common/colors.md).
 
-Kolor pozostaje `undefined` po etapie reguł i jest przypisywany przez LLM na podstawie tekstu oraz wszystkich zdjęć produktu.
+Color remains `undefined` after the rule-based stage and is assigned by the LLM using the text and all product images.
 
 ## `main_composition`
 
-Reguły i keywordy: [common/main_composition.md](../common/main_composition.md).
+Rules and keywords: [common/main_composition.md](../common/main_composition.md).
 
 <!-- results:main_composition -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 1 741 | 91,01% |
+| Assigned | 1 741 | 91,01% |
 | `undefined` | 0 | 0,00% |
 | `unparsed_composition` | 17 | 0,89% |
 | `ambiguous_main_section` | 74 | 3,87% |
@@ -36,110 +36,110 @@ Reguły i keywordy: [common/main_composition.md](../common/main_composition.md).
 
 ## `pattern`
 
-Reguły: [common/pattern.md](../common/pattern.md). Cecha single choice, przypisywana wyłącznie przez LLM.
+Rules: [common/pattern.md](../common/pattern.md). A single-choice feature assigned exclusively by the LLM.
 
 <!-- results:pattern -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 0 | 0,00% |
+| Assigned | 0 | 0,00% |
 | `undefined` | 1 913 | 100,00% |
 <!-- /results -->
 
 ## `length`
 
 ```text
-Kolumna `original_category`
+Column `original_category`
 ├─ SHORT SKIRTS      → Mini
 ├─ MID LENGTH SKIRTS → Midi
 ├─ LONG SKIRTS       → Maxi
-└─ else             → wykluczenie produktu ze zbioru
+└─ else              → exclude the product from the dataset
 ```
 
-`length` przypisujemy wyłącznie z `original_category`, bez keywordów i LLM.
+`length` is assigned exclusively from `original_category`, without keywords or LLM extraction.
 
 <!-- results:length -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 1 913 | 100,00% |
+| Assigned | 1 913 | 100,00% |
 <!-- /results -->
 
 ## `skirt_silhouette`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else               → undefined
+Columns `name` and `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:skirt_silhouette -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 168 | 8,78% |
+| Assigned | 168 | 8,78% |
 | `undefined` | 1 745 | 91,22% |
 <!-- /results -->
 
 ## `skirt_type`
 
 ```text
-Kolumny `name` i `description`
-├─ wykryto Other      → lista zawierająca tylko Other
-├─ liczba wartości ≥ 1 → lista wykrytych wartości bez powtórzeń
-└─ else               → undefined
+Columns `name` and `description`
+├─ Other detected       → list containing only Other
+├─ number of values ≥ 1 → list of detected values without duplicates
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:skirt_type -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 450 | 23,52% |
+| Assigned | 450 | 23,52% |
 | `undefined` | 1 463 | 76,48% |
 <!-- /results -->
 
 ## `rise`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else               → undefined
+Columns `name` and `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:rise -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 161 | 8,42% |
+| Assigned | 161 | 8,42% |
 | `undefined` | 1 752 | 91,58% |
 <!-- /results -->
 
-## Keywordy
+## Keywords
 
 ### `skirt_silhouette`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Fitted` | `bodycon`, `body-con`, `figure-hugging`, `body-hugging`, `fitted silhouette`, `fitted skirt` |
 | `Straight` | `straight-cut`, `straight cut`, `straight silhouette`, `straight skirt` |
 | `A-Line` | `a-line`, `a line`, `fit-and-flare`, `fit and flare` |
-| `Other` | Brak — rozstrzyga LLM |
+| `Other` | None — determined by the LLM |
 
 ### `skirt_type`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Pleated` | `pleated skirt`, `pleated construction`, `pleated throughout`, `accordion pleats`, `accordion pleated`, `knife pleats`, `knife-pleated`, `box pleats`, `box-pleated`, `sunray pleats`, `sunray-pleated` |
 | `Wrap` | `wrap skirt`, `wrap-front skirt`, `wrap-style skirt`, `wrap front`, `wrap-front construction`, `wrap construction` |
 | `Asymmetric` | `asymmetric skirt`, `asymmetrical skirt`, `asymmetric hem`, `asymmetrical hem`, `asymmetric hemline`, `asymmetrical hemline`, `asymmetric construction`, `asymmetrical construction`, `high-low hem`, `handkerchief hem` |
 | `Tiered` | `tiered skirt`, `tiered construction`, `tiered design`, `tiered hem` |
 | `Ruffled` | `ruffled skirt`, `ruffled construction`, `ruffled hem`, `ruffle hem`, `ruffled trim`, `ruffle trim`, `frilled skirt`, `frilled hem`, `frilled trim`, `flounced skirt`, `flounced hem`, `flounce hem` |
-| `Other` | Brak — rozstrzyga LLM |
+| `Other` | None — determined by the LLM |
 
 ### `rise`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `High-Rise` | `high-rise`, `high rise`, `high-waisted`, `high waisted`, `high-waist`, `high waist` |
 | `Mid-Rise` | `mid-rise`, `mid rise`, `medium rise`, `regular rise` |

@@ -1,32 +1,32 @@
-# Reguły ekstrakcji cech Hoodies & Zipups
+# Feature extraction rules for Hoodies & Zipups
 
-Statystyki dla **2,779 Hoodies & Zipups** (train + validation). „Przypisane” oznacza wynik zgodny z regułami, nie ręcznie potwierdzoną poprawność.
+Statistics for **2,779 Hoodies & Zipups** (train + validation). “Assigned” indicates a result consistent with the rules, rather than manually verified correctness.
 
 ## `gender`
 
-Reguły i keywordy: [common/gender.md](../common/gender.md).
+Rules and keywords: [common/gender.md](../common/gender.md).
 
 <!-- results:gender -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 2 779 | 100,00% |
+| Assigned | 2 779 | 100,00% |
 | `undefined` | 0 | 0,00% |
 <!-- /results -->
 
 ## `colors`
 
-Ekstrakcja wyłącznie przez LLM: [zasady kolorów](../common/colors.md).
+Extraction exclusively by the LLM: [color rules](../common/colors.md).
 
-Kolor pozostaje `undefined` po etapie reguł i jest przypisywany przez LLM na podstawie tekstu oraz wszystkich zdjęć produktu.
+Color remains `undefined` after the rule-based stage and is assigned by the LLM using the text and all product images.
 
 ## `main_composition`
 
-Reguły i keywordy: [common/main_composition.md](../common/main_composition.md).
+Rules and keywords: [common/main_composition.md](../common/main_composition.md).
 
 <!-- results:main_composition -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 2 616 | 94,13% |
+| Assigned | 2 616 | 94,13% |
 | `undefined` | 0 | 0,00% |
 | `unparsed_composition` | 13 | 0,47% |
 | `ambiguous_main_section` | 99 | 3,56% |
@@ -36,108 +36,108 @@ Reguły i keywordy: [common/main_composition.md](../common/main_composition.md).
 
 ## `pattern`
 
-Reguły: [common/pattern.md](../common/pattern.md). Cecha single choice, przypisywana wyłącznie przez LLM.
+Rules: [common/pattern.md](../common/pattern.md). A single-choice feature assigned exclusively by the LLM.
 
 <!-- results:pattern -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 0 | 0,00% |
+| Assigned | 0 | 0,00% |
 | `undefined` | 2 779 | 100,00% |
 <!-- /results -->
 
 ## `sleeve_length`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else               → undefined
+Columns `name` and `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:sleeve_length -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 2 705 | 97,34% |
+| Assigned | 2 705 | 97,34% |
 | `undefined` | 74 | 2,66% |
 <!-- /results -->
 
 ## `fit`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else               → undefined
+Columns `name` and `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:fit -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 60 | 2,16% |
+| Assigned | 60 | 2,16% |
 | `undefined` | 2 719 | 97,84% |
 <!-- /results -->
 
 ## `length`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else               → undefined
+Columns `name` and `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:length -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 17 | 0,61% |
+| Assigned | 17 | 0,61% |
 | `undefined` | 2 762 | 99,39% |
 <!-- /results -->
 
 ## `hood`
 
 ```text
-Kolumny `name` i `description`
+Columns `name` and `description`
 ├─ keyword With Hood → With Hood
-└─ else             → undefined
+└─ else              → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:hood -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 2 400 | 86,36% |
+| Assigned | 2 400 | 86,36% |
 | `undefined` | 379 | 13,64% |
 <!-- /results -->
 
 ## `closure_type`
 
-Cecha single choice, przypisywana wyłącznie przez LLM.
+A single-choice feature assigned exclusively by the LLM.
 
-Wartości: `Pullover`, `Zip`, `Half-Zip`, `Other`.
+Values: `Pullover`, `Zip`, `Half-Zip`, `Other`.
 
 ```text
-Każdy produkt
+Every product
 └─ closure_type → undefined
 ```
 
-**Dalsze postępowanie:** ekstrakcja tej cechy przez LLM dla każdego produktu pozostającego w zbiorze.
+**Next steps:** extract this feature using the LLM for every product remaining in the dataset.
 
 <!-- results:closure_type -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 0 | 0,00% |
+| Assigned | 0 | 0,00% |
 | `undefined` | 2 779 | 100,00% |
 <!-- /results -->
 
-## Keywordy
+## Keywords
 
 ### `sleeve_length`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Sleeveless` | `sleeveless` |
 | `Short Sleeve` | `short sleeve`, `short sleeves`, `short-sleeved` |
@@ -146,7 +146,7 @@ Każdy produkt
 
 ### `fit`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Slim` | `slim fit`, `slim-fit`, `slim-fitting`, `fitted hoodie`, `fitted sweatshirt`, `fitted pullover`, `fitted zip-up`, `close-fitting`, `form-fitting`, `body-hugging` |
 | `Regular` | `regular fit`, `regular-fit`, `standard fit`, `classic fit` |
@@ -154,7 +154,7 @@ Każdy produkt
 
 ### `length`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Cropped` | `cropped hoodie`, `cropped sweatshirt`, `cropped pullover`, `cropped zip-up`, `cropped fit`, `cropped length`, `crop top` |
 | `Regular` | `regular length`, `standard length` |
@@ -162,7 +162,7 @@ Każdy produkt
 
 ### `hood`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `With Hood` | `hood`, `hoods`, `hooded`, `hoodie` |
-| `Without Hood` | Brak — rozstrzyga LLM. |
+| `Without Hood` | None — determined by the LLM. |

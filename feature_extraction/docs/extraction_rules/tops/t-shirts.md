@@ -1,32 +1,32 @@
-# Reguły ekstrakcji cech T-shirts
+# Feature extraction rules for T-shirts
 
-Statystyki dla **8 961 T-shirts** (train + validation). „Przypisane” oznacza zgodność z regułami, nie ręcznie potwierdzoną poprawność.
+Statistics for **8 961 T-shirts** (train + validation). “Assigned” indicates consistency with the rules, rather than manually verified correctness.
 
 ## `gender`
 
-Reguły i keywordy: [common/gender.md](../common/gender.md).
+Rules and keywords: [common/gender.md](../common/gender.md).
 
 <!-- results:gender -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 8 961 | 100,00% |
+| Assigned | 8 961 | 100,00% |
 | `undefined` | 0 | 0,00% |
 <!-- /results -->
 
 ## `colors`
 
-Ekstrakcja wyłącznie przez LLM: [zasady kolorów](../common/colors.md).
+Extraction exclusively by the LLM: [color rules](../common/colors.md).
 
-Kolor pozostaje `undefined` po etapie reguł i jest przypisywany przez LLM na podstawie tekstu oraz wszystkich zdjęć produktu.
+Color remains `undefined` after the rule-based stage and is assigned by the LLM using the text and all product images.
 
 ## `main_composition`
 
-Reguły i keywordy: [common/main_composition.md](../common/main_composition.md).
+Rules and keywords: [common/main_composition.md](../common/main_composition.md).
 
 <!-- results:main_composition -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 8 748 | 97,62% |
+| Assigned | 8 748 | 97,62% |
 | `undefined` | 0 | 0,00% |
 | `unparsed_composition` | 30 | 0,33% |
 | `ambiguous_main_section` | 103 | 1,15% |
@@ -36,88 +36,88 @@ Reguły i keywordy: [common/main_composition.md](../common/main_composition.md).
 
 ## `pattern`
 
-Reguły: [common/pattern.md](../common/pattern.md). Cecha single choice, przypisywana wyłącznie przez LLM.
+Rules: [common/pattern.md](../common/pattern.md). A single-choice feature assigned exclusively by the LLM.
 
 <!-- results:pattern -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 0 | 0,00% |
+| Assigned | 0 | 0,00% |
 | `undefined` | 8 961 | 100,00% |
 <!-- /results -->
 
 ## `neckline`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else               → undefined
+Columns `name` and `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:neckline -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 8 479 | 94,62% |
+| Assigned | 8 479 | 94,62% |
 | `undefined` | 482 | 5,38% |
 <!-- /results -->
 
 ## `fit`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else               → undefined
+Columns `name` and `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:fit -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 551 | 6,15% |
+| Assigned | 551 | 6,15% |
 | `undefined` | 8 410 | 93,85% |
 <!-- /results -->
 
 ## `length`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else               → undefined
+Columns `name` and `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:length -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 39 | 0,44% |
+| Assigned | 39 | 0,44% |
 | `undefined` | 8 922 | 99,56% |
 <!-- /results -->
 
 ## `sleeve_length`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else               → undefined
+Columns `name` and `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:sleeve_length -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 8 751 | 97,66% |
+| Assigned | 8 751 | 97,66% |
 | `undefined` | 210 | 2,34% |
 <!-- /results -->
 
-## Keywordy
+## Keywords
 
 ### `neckline`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Crewneck` | `crewneck`, `crew neck`, `crew-neck` |
 | `Scoop Neck` | `scoop neck`, `scoop-neck`, `scoop neckline` |
@@ -127,7 +127,7 @@ Kolumny `name` i `description`
 
 ### `fit`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Slim` | `slim fit`, `slim-fit`, `slim-fitting`, `fitted t-shirt`, `fitted tee`, `close-fitting`, `form-fitting`, `body-hugging` |
 | `Regular` | `regular fit`, `regular-fit`, `standard fit`, `classic fit` |
@@ -135,7 +135,7 @@ Kolumny `name` i `description`
 
 ### `length`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Cropped` | `cropped t-shirt`, `cropped tee`, `cropped fit`, `cropped length`, `crop top` |
 | `Regular` | `regular length`, `standard length` |
@@ -143,7 +143,7 @@ Kolumny `name` i `description`
 
 ### `sleeve_length`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Sleeveless` | `sleeveless` |
 | `Short Sleeve` | `short sleeve`, `short sleeves`, `short-sleeved` |

@@ -35,7 +35,7 @@ def render_card(product_id, image, variants):
     product = escape(product_id)
     columns = "".join(
         f'<div>{image_tag(result, label)}'
-        f'{image_tag(outline_overlay(image, mask), f"Kontur {label}")}</div>'
+        f'{image_tag(outline_overlay(image, mask), f"Outline {label}")}</div>'
         for label, mask, result in variants
     )
     return f'<article><h2>{product}</h2><div class="pair">{columns}</div></article>'
@@ -43,10 +43,10 @@ def render_card(product_id, image, variants):
 
 def write_report(output, rows):
     report = """<!doctype html>
-<html lang="pl">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GrabCut, U²-Net Lite i BiRefNet Lite Matting</title>
+<title>GrabCut, U²-Net Lite and BiRefNet Lite Matting</title>
 <style>
 body { margin: 24px; background: #f5f6f8; color: #202328; font: 16px system-ui, sans-serif }
 main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 650px), 1fr)); gap: 16px }
@@ -58,8 +58,8 @@ figure + figure { margin-top: 8px }
 figcaption { margin-bottom: 4px }
 img { display: block; width: 100%; height: auto }
 </style>
-<h1>GrabCut, U²-Net Lite i BiRefNet Lite Matting</h1>
-<p>Różowa linia pokazuje granicę maski na zdjęciu wejściowym.</p>
+<h1>GrabCut, U²-Net Lite and BiRefNet Lite Matting</h1>
+<p>The pink line shows the mask boundary on the input image.</p>
 <main>
 """ + "\n".join(rows) + "\n</main>\n</html>\n"
     output.write_text(report, encoding="utf-8")

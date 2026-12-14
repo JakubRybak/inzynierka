@@ -1,32 +1,32 @@
-# Reguły ekstrakcji cech Jackets
+# Feature extraction rules for Jackets
 
-Statystyki dla **4,045 Jackets** (train + validation). „Przypisane” oznacza wynik zgodny z regułami, nie ręcznie potwierdzoną poprawność.
+Statistics for **4,045 Jackets** (train + validation). “Assigned” indicates a result consistent with the rules, rather than manually verified correctness.
 
 ## `gender`
 
-Reguły i keywordy: [common/gender.md](../common/gender.md).
+Rules and keywords: [common/gender.md](../common/gender.md).
 
 <!-- results:gender -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 4,045 | 100,00% |
+| Assigned | 4,045 | 100,00% |
 | `undefined` | 0 | 0,00% |
 <!-- /results -->
 
 ## `colors`
 
-Ekstrakcja wyłącznie przez LLM: [zasady kolorów](../common/colors.md).
+Extraction exclusively by the LLM: [color rules](../common/colors.md).
 
-Kolor pozostaje `undefined` po etapie reguł i jest przypisywany przez LLM na podstawie tekstu oraz wszystkich zdjęć produktu.
+Color remains `undefined` after the rule-based stage and is assigned by the LLM using the text and all product images.
 
 ## `main_composition`
 
-Reguły i keywordy: [common/main_composition.md](../common/main_composition.md).
+Rules and keywords: [common/main_composition.md](../common/main_composition.md).
 
 <!-- results:main_composition -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 3,241 | 80,12% |
+| Assigned | 3,241 | 80,12% |
 | `undefined` | 0 | 0,00% |
 | `unparsed_composition` | 365 | 9,02% |
 | `ambiguous_main_section` | 328 | 8,11% |
@@ -36,167 +36,167 @@ Reguły i keywordy: [common/main_composition.md](../common/main_composition.md).
 
 ## `pattern`
 
-Reguły: [common/pattern.md](../common/pattern.md). Cecha single choice, przypisywana wyłącznie przez LLM.
+Rules: [common/pattern.md](../common/pattern.md). A single-choice feature assigned exclusively by the LLM.
 
 <!-- results:pattern -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 0 | 0,00% |
+| Assigned | 0 | 0,00% |
 | `undefined` | 4,045 | 100,00% |
 <!-- /results -->
 
 ## `lining_composition`
 
 ```text
-Kolumna `composition` – sekcje Lining, Body lining, Lining N (N to dowolny numer)
-├─ ≥ 2 sekcje → Unknown
-├─ 1 sekcja   → parsuj jak main_composition
-│  ├─ poprawny skład → zapisz skład
-│  └─ else          → Unknown
-└─ brak sekcji → kolumna `description`
-   ├─ keyword Unlined → Unlined
-   └─ else           → Unknown
+Column `composition` – sections Lining, Body lining, Lining N (N is any number)
+├─ ≥ 2 sections         → Unknown
+├─ 1 section            → parse as main_composition
+│  ├─ valid composition → save composition
+│  └─ else              → Unknown
+└─ no sections          → column `description`
+   ├─ keyword Unlined   → Unlined
+   └─ else              → Unknown
 ```
 
-**Dalsze postępowanie:** `Unknown` → wartość końcowa, bez ekstrakcji przez LLM.
+**Next steps:** `Unknown` → final value, with no LLM extraction.
 
 <!-- results:lining_composition -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 1,880 | 46,48% |
+| Assigned | 1,880 | 46,48% |
 | `Unknown` | 2,165 | 53,52% |
 <!-- /results -->
 
 ## `hood`
 
 ```text
-Kolumny `name` i `description`
+Columns `name` and `description`
 ├─ keyword With Hood → With Hood
-└─ else             → undefined
+└─ else              → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:hood -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 948 | 23,44% |
+| Assigned | 948 | 23,44% |
 | `undefined` | 3,097 | 76,56% |
 <!-- /results -->
 
 ## `jacket_style`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else                → undefined
+Columns `name` and `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:jacket_style -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 1,784 | 44,10% |
+| Assigned | 1,784 | 44,10% |
 | `undefined` | 2,261 | 55,90% |
 <!-- /results -->
 
 ## `closure_type`
 
-Cecha multi choice, przypisywana wyłącznie przez LLM. Bez powtórzeń; `Open Front` i `Other` występują samodzielnie.
+A multiple-choice feature assigned exclusively by the LLM. No duplicates; `Open Front` and `Other` must each appear alone.
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:closure_type -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 0 | 0,00% |
+| Assigned | 0 | 0,00% |
 | `undefined` | 4,045 | 100,00% |
 <!-- /results -->
 
 ## `collar_type`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else               → undefined
+Columns `name` and `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:collar_type -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 3,244 | 80,20% |
+| Assigned | 3,244 | 80,20% |
 | `undefined` | 801 | 19,80% |
 <!-- /results -->
 
 ## `insulation`
 
 ```text
-Kolumny `name`, `description` i `composition`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else                → undefined
+Columns `name`, `description`, and `composition`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:insulation -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 1,162 | 28,73% |
+| Assigned | 1,162 | 28,73% |
 | `undefined` | 2,883 | 71,27% |
 <!-- /results -->
 
 ## `length`
 
-Cecha single choice, przypisywana wyłącznie przez LLM (zdjęcie).
+A single-choice feature assigned exclusively by the LLM (image).
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM (zdjęcie).
+**Next steps:** `undefined` → extract this feature using the LLM (image).
 
 <!-- results:length -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 0 | 0,00% |
+| Assigned | 0 | 0,00% |
 | `undefined` | 4,045 | 100,00% |
 <!-- /results -->
 
 ## `fit`
 
 ```text
-Kolumny `name` i `description`
+Columns `name` and `description`
 ├─ keyword Oversized → Oversized
-└─ else             → Regular
+└─ else              → Regular
 ```
 
 <!-- results:fit -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 4,045 | 100,00% |
+| Assigned | 4,045 | 100,00% |
 | `undefined` | 0 | 0,00% |
 <!-- /results -->
 
-## Keywordy
+## Keywords
 
 ### `lining_composition`
 
-Materiały jak w [common/main_composition.md](../common/main_composition.md).
+Materials as listed in [common/main_composition.md](../common/main_composition.md).
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Unlined` | `unlined` |
-| `Unknown` | Bez keywordów. |
+| `Unknown` | No keywords. |
 
 ### `hood`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `With Hood` | `hood`, `hoods`, `hooded`, `hoodie` |
-| `Without Hood` | Brak — rozstrzyga LLM. |
+| `Without Hood` | None — determined by the LLM. |
 
 ### `jacket_style`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Biker` | `biker`, `moto`, `motorcycle` |
 | `Windbreaker` | `windbreaker`, `windbreakers`, `wind breaker`, `anorak` |
@@ -205,7 +205,7 @@ Materiały jak w [common/main_composition.md](../common/main_composition.md).
 
 ### `collar_type`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Lapel Collar` | `lapel`, `lapels`, `shawl collar`, `notched collar` |
 | `Point Collar` | `spread collar`, `point collar`, `pointed collar`, `button-down collar`, `shirt collar`, `classic collar` |
@@ -214,18 +214,18 @@ Materiały jak w [common/main_composition.md](../common/main_composition.md).
 
 ### `insulation`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Down` | `down-filled`, `down-fill`, `down-filling`, `goose down`, `duck down`, `quilted down`, `feather`, `feathers`, `down jacket`, `down coat`, `down vest`, `down bomber`, `down parka`, `down gilet`, `down aviator`, `down blouson`, `down puffer` |
-| `Shearling Lined` | `shearling-lined`, `shearling lining`, `lined in shearling`, `shearling jacket`, `shearling coat`, `shearling vest`, `shearling bomber`, `shearling parka`, `shearling gilet`, `shearling aviator`, `shearling blouson`; nie uwzględniamy dopasowania we frazie `faux shearling`; nie uwzględniamy dopasowania, gdy zaraz po keywordzie z `lined` / `lining` stoi `at hood`, `at collar`, `hood` albo `collar` (np. `fur-lined hood`) |
-| `Fleece Lined` | `fleece-lined`, `fleece lining`, `lined in fleece`, `sherpa-lined`, `sherpa lining`, `teddy-lined`, `teddy lining`, `faux-shearling-lined`, `faux-shearling lining`, `pile-lined`, `pile lining`, `fleece jacket`, `fleece coat`, `fleece vest`, `fleece bomber`, `fleece parka`, `fleece gilet`, `fleece aviator`, `fleece blouson`, `sherpa jacket`, `sherpa coat`, `sherpa vest`, `sherpa bomber`, `sherpa parka`, `sherpa gilet`, `sherpa aviator`, `sherpa blouson`, `faux-shearling jacket`, `faux-shearling coat`, `faux-shearling vest`, `faux-shearling bomber`, `faux-shearling parka`, `faux-shearling gilet`, `faux-shearling aviator`, `faux-shearling blouson`, `pile jacket`, `pile coat`, `pile vest`, `pile bomber`, `pile parka`, `pile gilet`, `pile aviator`, `pile blouson`; nie uwzględniamy dopasowania, gdy zaraz po keywordzie z `lined` / `lining` stoi `at hood`, `at collar`, `hood` albo `collar` (np. `fur-lined hood`) |
-| `Other` | `fur-lined`, `fur lining`, `lined in fur`, `lined in faux fur`, `faux-fur-lined`, `faux-fur lining`; nie uwzględniamy dopasowania, gdy zaraz po keywordzie z `lined` / `lining` stoi `at hood`, `at collar`, `hood` albo `collar` (np. `fur-lined hood`) |
+| `Shearling Lined` | `shearling-lined`, `shearling lining`, `lined in shearling`, `shearling jacket`, `shearling coat`, `shearling vest`, `shearling bomber`, `shearling parka`, `shearling gilet`, `shearling aviator`, `shearling blouson`; ignore matches in the phrase `faux shearling`; ignore matches when a keyword containing `lined` / `lining` is immediately followed by `at hood`, `at collar`, `hood`, or `collar` (e.g. `fur-lined hood`) |
+| `Fleece Lined` | `fleece-lined`, `fleece lining`, `lined in fleece`, `sherpa-lined`, `sherpa lining`, `teddy-lined`, `teddy lining`, `faux-shearling-lined`, `faux-shearling lining`, `pile-lined`, `pile lining`, `fleece jacket`, `fleece coat`, `fleece vest`, `fleece bomber`, `fleece parka`, `fleece gilet`, `fleece aviator`, `fleece blouson`, `sherpa jacket`, `sherpa coat`, `sherpa vest`, `sherpa bomber`, `sherpa parka`, `sherpa gilet`, `sherpa aviator`, `sherpa blouson`, `faux-shearling jacket`, `faux-shearling coat`, `faux-shearling vest`, `faux-shearling bomber`, `faux-shearling parka`, `faux-shearling gilet`, `faux-shearling aviator`, `faux-shearling blouson`, `pile jacket`, `pile coat`, `pile vest`, `pile bomber`, `pile parka`, `pile gilet`, `pile aviator`, `pile blouson`; ignore matches when a keyword containing `lined` / `lining` is immediately followed by `at hood`, `at collar`, `hood`, or `collar` (e.g. `fur-lined hood`) |
+| `Other` | `fur-lined`, `fur lining`, `lined in fur`, `lined in faux fur`, `faux-fur-lined`, `faux-fur lining`; ignore matches when a keyword containing `lined` / `lining` is immediately followed by `at hood`, `at collar`, `hood`, or `collar` (e.g. `fur-lined hood`) |
 | `Synthetic Padding` | `insulated`, `insulation`, `wadding`, `wadded`, `primaloft`, `thinsulate`, `puffer`, `puffy`, `quilted lining`, `padded jacket`, `padded coat`, `padded vest`, `padded bomber`, `padded parka`, `padded gilet`, `padded aviator`, `padded blouson`, `quilted jacket`, `quilted coat`, `quilted vest`, `quilted bomber`, `quilted parka`, `quilted gilet`, `quilted aviator`, `quilted blouson` |
 | `Uninsulated` | `unlined`, `unpadded`, `uninsulated`, `non-insulated` |
 
 ### `fit`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
-| `Oversized` | `relaxed fit`, `relaxed-fit`, `loose fit`, `loose-fit`, `loose-fitting`, `oversized`, `oversize`, `boxy`, `boxy fit`, `boxy-fit`, `cocoon`, `slouchy`; `oversized`, `oversize`, `boxy`, `cocoon`, `slouchy` nie uwzględniamy, gdy zaraz po nich stoi część ubrania: `lapel(s)`, `collar(s)`, `pull-tab(s)`, `hood(s)`, `zip(s)`, `zipper(s)`, `pocket(s)`, `button(s)`, `patch(es)`, `cuff(s)`, `logo(s)`, `buckle(s)`, `hardware`, `tab(s)`, `sleeves`, `shoulders`, `hem`; ani we frazach `oversized notched lapel`, `oversized peak lapel`, `oversized hoop pull-tab`, `oversized textile pull-tab`, `oversized spread collar`, `oversized funnel collar`, `slouchy funnel collar`, `oversized resin buckle` |
-| `Regular` | Bez keywordów — brak `Oversized`. |
+| `Oversized` | `relaxed fit`, `relaxed-fit`, `loose fit`, `loose-fit`, `loose-fitting`, `oversized`, `oversize`, `boxy`, `boxy fit`, `boxy-fit`, `cocoon`, `slouchy`; `oversized`, `oversize`, `boxy`, `cocoon`, `slouchy` are ignored when immediately followed by a garment part: `lapel(s)`, `collar(s)`, `pull-tab(s)`, `hood(s)`, `zip(s)`, `zipper(s)`, `pocket(s)`, `button(s)`, `patch(es)`, `cuff(s)`, `logo(s)`, `buckle(s)`, `hardware`, `tab(s)`, `sleeves`, `shoulders`, `hem`; or in the phrases `oversized notched lapel`, `oversized peak lapel`, `oversized hoop pull-tab`, `oversized textile pull-tab`, `oversized spread collar`, `oversized funnel collar`, `slouchy funnel collar`, `oversized resin buckle` |
+| `Regular` | No keywords — absence of `Oversized`. |

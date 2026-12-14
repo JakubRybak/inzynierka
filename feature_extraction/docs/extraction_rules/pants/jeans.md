@@ -1,32 +1,32 @@
-# Reguły ekstrakcji cech Jeans
+# Feature extraction rules for Jeans
 
-Statystyki dla **3,704 Jeans** (train + validation). „Przypisane” oznacza wynik zgodny z regułami, nie ręcznie potwierdzoną poprawność.
+Statistics for **3,704 Jeans** (train + validation). “Assigned” indicates a result consistent with the rules, rather than manually verified correctness.
 
 ## `gender`
 
-Reguły i keywordy: [common/gender.md](../common/gender.md).
+Rules and keywords: [common/gender.md](../common/gender.md).
 
 <!-- results:gender -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 3,704 | 100,00% |
+| Assigned | 3,704 | 100,00% |
 | `undefined` | 0 | 0,00% |
 <!-- /results -->
 
 ## `colors`
 
-Ekstrakcja wyłącznie przez LLM: [zasady kolorów](../common/colors.md).
+Extraction exclusively by the LLM: [color rules](../common/colors.md).
 
-Kolor pozostaje `undefined` po etapie reguł i jest przypisywany przez LLM na podstawie tekstu oraz wszystkich zdjęć produktu.
+Color remains `undefined` after the rule-based stage and is assigned by the LLM using the text and all product images.
 
 ## `main_composition`
 
-Reguły i keywordy: [common/main_composition.md](../common/main_composition.md).
+Rules and keywords: [common/main_composition.md](../common/main_composition.md).
 
 <!-- results:main_composition -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 3,571 | 96,41% |
+| Assigned | 3,571 | 96,41% |
 | `undefined` | 0 | 0,00% |
 | `unparsed_composition` | 29 | 0,78% |
 | `ambiguous_main_section` | 21 | 0,57% |
@@ -36,140 +36,140 @@ Reguły i keywordy: [common/main_composition.md](../common/main_composition.md).
 
 ## `pattern`
 
-Reguły: [common/pattern.md](../common/pattern.md). Cecha single choice, przypisywana wyłącznie przez LLM.
+Rules: [common/pattern.md](../common/pattern.md). A single-choice feature assigned exclusively by the LLM.
 
 <!-- results:pattern -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 0 | 0,00% |
+| Assigned | 0 | 0,00% |
 | `undefined` | 3,704 | 100,00% |
 <!-- /results -->
 
 ## `fit`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else                → undefined
+Columns `name` and `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:fit -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 2,886 | 77,92% |
+| Assigned | 2,886 | 77,92% |
 | `undefined` | 818 | 22,08% |
 <!-- /results -->
 
 ## `leg_shape`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else               → undefined
+Columns `name` and `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:leg_shape -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 752 | 20,30% |
+| Assigned | 752 | 20,30% |
 | `undefined` | 2,952 | 79,70% |
 <!-- /results -->
 
 ## `length`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else               → undefined
+Columns `name` and `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:length -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 499 | 13,47% |
+| Assigned | 499 | 13,47% |
 | `undefined` | 3,205 | 86,53% |
 <!-- /results -->
 
 ## `rise`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else               → undefined
+Columns `name` and `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:rise -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 1,942 | 52,43% |
+| Assigned | 1,942 | 52,43% |
 | `undefined` | 1,762 | 47,57% |
 <!-- /results -->
 
 ## `waistband_type`
 
 ```text
-Kolumna `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else                → undefined
+Column `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:waistband_type -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 3,441 | 92,90% |
+| Assigned | 3,441 | 92,90% |
 | `undefined` | 263 | 7,10% |
 <!-- /results -->
 
 ## `cuff_style`
 
 ```text
-Kolumna `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else                → undefined
+Column `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:cuff_style -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 433 | 11,69% |
+| Assigned | 433 | 11,69% |
 | `undefined` | 3,271 | 88,31% |
 <!-- /results -->
 
 ## `distressing`
 
 ```text
-Kolumny `name` i `description`
-├─ wykryto `Clean` i inną wartość → undefined
-├─ liczba wartości ≥ 1            → lista wykrytych wartości bez powtórzeń
-└─ else                           → undefined
+Columns `name` and `description`
+├─ `Clean` and another value detected → undefined
+├─ number of values ≥ 1               → list of detected values without duplicates
+└─ else                               → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:distressing -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 2,577 | 69,57% |
+| Assigned | 2,577 | 69,57% |
 | `undefined` | 1,127 | 30,43% |
 <!-- /results -->
 
-## Keywordy
+## Keywords
 
 ### `fit`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Skinny` | `skinny`, `skinny-fit`, `super skinny` |
 | `Slim` | `slim`, `slim-fit`, `slim-cut` |
@@ -178,7 +178,7 @@ Kolumny `name` i `description`
 
 ### `leg_shape`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Straight` | `straight-leg`, `straight leg`, `straight-fit`, `straight fit`, `straight-cut`, `straight jeans`, `straight trousers`, `straight pants` |
 | `Tapered` | `tapered`, `tapering`, `carrot`, `jogger`, `joggers` |
@@ -188,14 +188,14 @@ Kolumny `name` i `description`
 
 ### `length`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Cropped` | `cropped`, `crop`, `capri`, `capris`, `three-quarter`, `7/8`, `ankle-grazing`, `ankle grazing`, `above ankle`, `culotte`, `culottes` |
 | `Full-Length` | `full-length leg`, `floor-length`, `floor length`, `extra-long`, `long jeans`, `long trousers`, `long pants` |
 
 ### `rise`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `High-Rise` | `high-rise`, `high rise`, `high-waisted`, `high waisted`, `high-waist`, `high waist` |
 | `Mid-Rise` | `mid-rise`, `mid rise`, `medium rise`, `regular rise` |
@@ -203,7 +203,7 @@ Kolumny `name` i `description`
 
 ### `waistband_type`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Elasticized` | `elasticized waistband`, `elasticised waistband`, `elastic waistband`, `elasticized waist`, `elasticised waist`, `rib knit waistband`, `ribbed waistband`, `ribbed knit waistband`, `drawstring`, `drawstrings`, `bungee`, `pull-on` |
 | `Other` | `paperbag`, `paper bag`, `tie-waist`, `tie waist`, `wrap waist` |
@@ -211,7 +211,7 @@ Kolumny `name` i `description`
 
 ### `cuff_style`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Zippered Cuff` | `zippered vent`, `zippered vents`, `zip vent`, `zip vents`, `zippered ankle cuffs`, `zippered cuffs`, `zipped cuffs`, `zip at cuffs`, `zip closure at cuffs`, `zippered at`, `zipped at`, `zippered hem`, `zip at hem` |
 | `Elasticized Cuff` | `rib knit cuffs`, `rib knit ankle cuffs`, `ribbed knit ankle cuffs`, `ribbed knit cuffs`, `ribbed cuffs`, `ribbed ankle cuffs`, `elasticized cuffs`, `elasticised cuffs`, `elasticized ankle cuffs`, `elasticised ankle cuffs`, `elastic cuffs`, `elastic ankle cuffs`, `elasticized hem`, `elasticized hems`, `drawstring at cuffs`, `drawstring at hem`, `drawstrings at cuffs`, `cinched cuffs`, `gathered cuffs`, `elasticized waistband and cuffs`, `elasticized waistband and ankle cuffs`, `elasticised waistband and cuffs`, `elasticised waistband and ankle cuffs`, `rib knit waistband and cuffs`, `rib knit waistband and ankle cuffs` |
@@ -220,7 +220,7 @@ Kolumny `name` i `description`
 
 ### `distressing`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Distressed` | `distressed`, `distressing`, `ripped`, `rips`, `torn`, `destroyed`, `shredded`, `shredding`, `slashed`, `slashes`, `abrasion`, `abrasions` |
 | `Faded` | `fading`, `faded`, `whiskering`, `whiskered`, `stonewashed`, `stone-washed`, `acid wash`, `acid-wash`, `bleached`, `bleaching`, `honeycombing`, `vintage wash` |

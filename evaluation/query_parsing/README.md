@@ -1,16 +1,16 @@
-# Ewaluacja query parsing
+# Query parsing evaluation
 
-Samodzielna, fizyczna kopia parsera z `experiments/query_parsing`, ze schematami i definicjami cech skopiowanymi z `feature_extraction/`. Źródła i hashe zapisuje `snapshot.json`. Runtime nie importuje kodu ani promptów z tych katalogów; współdzielone jest jedynie uwierzytelnienie API z głównego `.env` lub zmiennych środowiska oraz biblioteki Python.
+A standalone physical copy of the parser from `experiments/query_parsing`, with schemas and feature definitions copied from `feature_extraction/`. Sources and hashes are recorded in `snapshot.json`. The runtime does not import code or prompts from these directories; only API authentication from the root `.env` or environment variables and Python libraries are shared.
 
-Metoda jest ustalona w `run.py`: **full_qwen**, czyli klasyfikacja kategorii Jev 1.14, następnie filtry i residual przez Qwen 3.8 27B w Cerebras, temperature 0 i reasoning_effort none. Pozostałe implementacje zachowano w kopii źródeł dla zgodności; runner ewaluacji ich nie uruchamia.
+The method is fixed in `run.py`: **full_qwen**, which classifies the category using Jev 1.14, then extracts filters and residual using Qwen 3.8 27B on Cerebras, with temperature 0 and reasoning_effort none. Other implementations are retained in the source copy for compatibility; the evaluation runner does not execute them.
 
-Zbiór `test_100_seed42.csv` zawiera 100 zapytań wylosowanych ze starej puli z wykluczeniem poprzednich 50. To rozłączna próbka tekstowa, nie nowo napisany, niezależny od wcześniejszego rozwoju zbiór. Oczekiwane odpowiedzi pochodzą z puli eksperymentalnej. Nie zmieniamy ich ani promptów po obejrzeniu wyników. Kontrola przed wykonaniem odrzuca pokrycie z przykładami few-shot.
+The `test_100_seed42.csv` dataset contains 100 queries sampled from the old pool, excluding the previous 50. It is a disjoint text sample, not a newly written dataset independent of earlier development. Expected responses come from the experimental pool. Neither they nor the prompts are changed after reviewing the results. Pre-execution checks reject overlap with few-shot examples.
 
 ```bash
-# Walidacja i zamrożenie wejść, bez API
+# Validate and freeze inputs, without API calls
 .venv/bin/python -m evaluation.query_parsing.run
-# Płatne wykonanie; checkpoint po każdym zapytaniu
+# Paid execution; checkpoint after each query
 .venv/bin/python -m evaluation.query_parsing.run --execute
 ```
 
-Wyniki są w `results/evaluation_100.json`, a hash kodu, promptów i zbioru w `results/manifest.json`. Wznowienie wykorzystuje zapisane etapy. Limit 1 USD w skopiowanym runnerze dotyczy klienta Jev; koszt Qwen jest raportowany oddzielnie i nie jest objęty tym limitem. Klienci wykonują też rozgrzewkę połączeń, której koszt nie jest wliczony w metryki zapytań. Kod i prompty ekstrakcji pozostają takie jak w źródłach, z wyjątkiem lokalizacji schematów i definicji w `core/catalog.py`.
+Results are in `results/evaluation_100.json`, and the code, prompt, and dataset hashes are in `results/manifest.json`. Resuming reuses saved stages. The USD 1 limit in the copied runner applies to the Jev client; Qwen cost is reported separately and is not covered by this limit. Clients also warm up connections, and the cost of this is excluded from query metrics. Extraction code and prompts remain as in the sources, except for schema and definition locations in `core/catalog.py`.

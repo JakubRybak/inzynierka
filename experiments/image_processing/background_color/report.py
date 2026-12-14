@@ -26,10 +26,10 @@ def render_row(product_id, variants):
 
 def write_report(output: Path, rows: list[str], columns: int) -> None:
     heading = """<!doctype html>
-<html lang="pl">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Odcienie szarego tła</title>
+<title>Shades of gray background</title>
 <style>
 * { box-sizing: border-box }
 body { max-width: 1440px; margin: auto; padding: 24px; background: #f5f6f8; color: #202328; font: 16px system-ui, sans-serif }
@@ -42,8 +42,8 @@ figure { margin: 0 }
 figcaption { font-size: 14px; margin-bottom: 6px }
 img { display: block; width: 100%; height: auto; border-radius: 4px }
 </style>
-<h1>Odcienie szarego tła</h1>
-<p>Te same zdjęcia w kadrze 3:5. Szarość jest nakładana na tło za pomocą gotowej maski BiRefNet.</p>
+<h1>Shades of gray background</h1>
+<p>The same photos in a 3:5 frame. A gray tint is applied to the background using a precomputed BiRefNet mask.</p>
 """
     output.write_text(
         heading + f'<main style="--columns: {columns}">\n' + "\n".join(rows) + "\n</main>\n</html>\n",

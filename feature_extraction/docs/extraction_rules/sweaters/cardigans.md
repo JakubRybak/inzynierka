@@ -1,32 +1,32 @@
-# Reguły ekstrakcji cech Cardigans
+# Feature extraction rules for Cardigans
 
-Statystyki dla **904 Cardigans** (train + validation). „Przypisane” oznacza wynik zgodny z regułami, nie ręcznie potwierdzoną poprawność.
+Statistics for **904 Cardigans** (train + validation). “Assigned” indicates a result consistent with the rules, rather than manually verified correctness.
 
 ## `gender`
 
-Reguły i keywordy: [common/gender.md](../common/gender.md).
+Rules and keywords: [common/gender.md](../common/gender.md).
 
 <!-- results:gender -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 904 | 100,00% |
+| Assigned | 904 | 100,00% |
 | `undefined` | 0 | 0,00% |
 <!-- /results -->
 
 ## `colors`
 
-Ekstrakcja wyłącznie przez LLM: [zasady kolorów](../common/colors.md).
+Extraction exclusively by the LLM: [color rules](../common/colors.md).
 
-Kolor pozostaje `undefined` po etapie reguł i jest przypisywany przez LLM na podstawie tekstu oraz wszystkich zdjęć produktu.
+Color remains `undefined` after the rule-based stage and is assigned by the LLM using the text and all product images.
 
 ## `main_composition`
 
-Reguły i keywordy: [common/main_composition.md](../common/main_composition.md).
+Rules and keywords: [common/main_composition.md](../common/main_composition.md).
 
 <!-- results:main_composition -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 847 | 93,69% |
+| Assigned | 847 | 93,69% |
 | `undefined` | 0 | 0,00% |
 | `unparsed_composition` | 6 | 0,66% |
 | `ambiguous_main_section` | 21 | 2,32% |
@@ -36,125 +36,125 @@ Reguły i keywordy: [common/main_composition.md](../common/main_composition.md).
 
 ## `pattern`
 
-Reguły: [common/pattern.md](../common/pattern.md). Cecha single choice, przypisywana wyłącznie przez LLM.
+Rules: [common/pattern.md](../common/pattern.md). A single-choice feature assigned exclusively by the LLM.
 
 <!-- results:pattern -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 0 | 0,00% |
+| Assigned | 0 | 0,00% |
 | `undefined` | 904 | 100,00% |
 <!-- /results -->
 
 ## `sleeve_length`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else               → undefined
+Columns `name` and `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:sleeve_length -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 839 | 92,81% |
+| Assigned | 839 | 92,81% |
 | `undefined` | 65 | 7,19% |
 <!-- /results -->
 
 ## `fit`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else               → undefined
+Columns `name` and `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:fit -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 23 | 2,54% |
+| Assigned | 23 | 2,54% |
 | `undefined` | 881 | 97,46% |
 <!-- /results -->
 
 ## `length`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else               → undefined
+Columns `name` and `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:length -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 16 | 1,77% |
+| Assigned | 16 | 1,77% |
 | `undefined` | 888 | 98,23% |
 <!-- /results -->
 
 ## `hood`
 
 ```text
-Kolumny `name` i `description`
+Columns `name` and `description`
 ├─ keyword With Hood → With Hood
-└─ else             → undefined
+└─ else              → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:hood -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 16 | 1,77% |
+| Assigned | 16 | 1,77% |
 | `undefined` | 888 | 98,23% |
 <!-- /results -->
 
 ## `closure_type`
 
-Cecha single choice, przypisywana wyłącznie przez LLM.
+A single-choice feature assigned exclusively by the LLM.
 
-Wartości: `Button`, `Open Front`, `Other`.
+Values: `Button`, `Open Front`, `Other`.
 
 ```text
-Każdy produkt
+Every product
 └─ closure_type → undefined
 ```
 
-**Dalsze postępowanie:** ekstrakcja tej cechy przez LLM dla każdego produktu pozostającego w zbiorze.
+**Next steps:** extract this feature using the LLM for every product remaining in the dataset.
 
 <!-- results:closure_type -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 0 | 0,00% |
+| Assigned | 0 | 0,00% |
 | `undefined` | 904 | 100,00% |
 <!-- /results -->
 
 ## `neckline`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else               → undefined
+Columns `name` and `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:neckline -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 250 | 27,65% |
+| Assigned | 250 | 27,65% |
 | `undefined` | 654 | 72,35% |
 <!-- /results -->
 
-## Keywordy
+## Keywords
 
 ### `sleeve_length`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Sleeveless` | `sleeveless` |
 | `Short Sleeve` | `short sleeve`, `short sleeves`, `short-sleeved` |
@@ -163,7 +163,7 @@ Kolumny `name` i `description`
 
 ### `fit`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Slim` | `slim fit`, `slim-fit`, `slim-fitting`, `fitted cardigan`, `close-fitting`, `form-fitting`, `body-hugging` |
 | `Regular` | `regular fit`, `regular-fit`, `standard fit`, `classic fit` |
@@ -171,7 +171,7 @@ Kolumny `name` i `description`
 
 ### `length`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Cropped` | `cropped cardigan`, `cropped fit`, `cropped length`, `crop top` |
 | `Regular` | `regular length`, `standard length` |
@@ -179,14 +179,14 @@ Kolumny `name` i `description`
 
 ### `hood`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `With Hood` | `hood`, `hoods`, `hooded`, `hoodie` |
-| `Without Hood` | Brak — rozstrzyga LLM. |
+| `Without Hood` | None — determined by the LLM. |
 
 ### `neckline`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Crewneck` | `crewneck`, `crew neck`, `crew-neck` |
 | `V-Neck` | `v-neck`, `v neck`, `v-neckline` |

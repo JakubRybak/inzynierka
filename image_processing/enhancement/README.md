@@ -1,20 +1,20 @@
 # Image processing
 
-DAT-2 + GFPGAN powiększa zdjęcia FashionGen czterokrotnie i rekonstruuje wykryte twarze. Pipeline zachowuje tło zdjęcia. Wyniki zapisuje jako WebP z ustawieniem jakości 90.
+DAT-2 + GFPGAN upscales FashionGen images by a factor of four and restores detected faces. The pipeline preserves the image background. Results are saved as WebP files with a quality setting of 90.
 
-Z katalogu głównego repozytorium:
+From the repository root:
 
 ```bash
 python -m pip install -r image_processing/enhancement/requirements.txt
 python -m image_processing.enhancement data/processed/fashiongen/pilot_9922/selection.csv output/photos --photos main
 ```
 
-Wejście może być plikiem CSV, Parquet lub JSONL. Jedyna wymagana kolumna to `product_id`. Zdjęcia są wybierane z manifestów `images_train.csv` i `images_validation.csv` w `data/processed/fashiongen/`.
+The input can be a CSV, Parquet, or JSONL file. The only required column is `product_id`. Images are selected from the `images_train.csv` and `images_validation.csv` manifests in `data/processed/fashiongen/`.
 
-- `--photos main` wybiera ujęcie `id_gridfs_1` każdego produktu.
-- `--photos all` wybiera wszystkie ujęcia.
-- Wagi są pobierane do `image_processing/enhancement/models/`. Opcja `--weights-dir` pozwala wskazać inny katalog wag.
-- `--device` pozwala wybrać MPS, CUDA lub CPU. Domyślnie wybór jest automatyczny.
-- Poprawne zapisane pliki WebP są pomijane przy wznowieniu. Opcja `--force` wymusza ponowny zapis.
+- `--photos main` selects the `id_gridfs_1` image of each product.
+- `--photos all` selects all images.
+- Weights are downloaded to `image_processing/enhancement/models/`. Use `--weights-dir` to specify a different weights directory.
+- `--device` selects MPS, CUDA, or CPU. Selection is automatic by default.
+- Valid WebP files already saved are skipped when resuming. Use `--force` to overwrite them.
 
-Ścieżka względna zdjęcia jest zachowana. Przykładowy wynik to `output/photos/images/train/87798/87798_id_gridfs_1.webp`.
+The relative image path is preserved. An example output is `output/photos/images/train/87798/87798_id_gridfs_1.webp`.

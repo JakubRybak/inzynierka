@@ -142,7 +142,12 @@ class BatchClient:
             self.uploaded.add(name)
 
     def upload(self, name, data, mime):
-        self._upload_with_transport(None, name, data, mime)
+        transport = getattr(self._thread_local, 'transport', None)
+        if transport is None:
+            transport = VertexSession(self.api)
+            self._thread_local.transport = transport
+            self._thread_local.auth_epoch = self._auth_epoch
+        self._upload_with_transport(transport, name, data, mime)
 
     def download(self, bucket, name, *, session_transport=None):
         url = f'https://storage.googleapis.com/storage/v1/b/{bucket}/o/{quote(name, safe="")}'
@@ -172,20 +177,8 @@ class BatchClient:
             pending.append((name, content, image['mime']))
         if not pending:
             return
-        # If self.upload was patched or overridden in tests, or only a single file is pending, call self.upload directly.
-        if type(self).upload is not BatchClient.upload or 'upload' in self.__dict__ or len(pending) == 1:
-            for name, content, mime in pending:
-                self.upload(name, content, mime)
-            return
-
         def worker(item):
-            name, content, mime = item
-            transport = getattr(self._thread_local, 'transport', None)
-            if transport is None:
-                transport = VertexSession(self.api)
-                self._thread_local.transport = transport
-                self._thread_local.auth_epoch = self._auth_epoch
-            self._upload_with_transport(transport, name, content, mime)
+            self.upload(*item)
 
         with ThreadPoolExecutor(max_workers=min(UPLOAD_WORKERS, len(pending))) as executor:
             for _ in executor.map(worker, pending):
@@ -212,6 +205,8 @@ class BatchClient:
             'outputConfig': {'predictionsFormat': 'jsonl',
                              'gcsDestination': {'outputUriPrefix': self.uri(f'{root}/output')}},
         }
+        if self.transport is None:
+            self.transport = getattr(self._thread_local, 'transport', None) or VertexSession(self.api)
         state = {'spec': spec, 'accounted_usd': manifest['reservation_usd']}
         # Persist the reservation and identity before POST. A lost response must never cause a second POST.
         write_json(state_path, state)

@@ -1,32 +1,32 @@
-# Reguły ekstrakcji cech Dresses
+# Feature extraction rules for Dresses
 
-Statystyki dla **2,600 Dresses** (train + validation). „Przypisane” oznacza wynik zgodny z regułami, nie ręcznie potwierdzoną poprawność.
+Statistics for **2,600 Dresses** (train + validation). “Assigned” indicates a result consistent with the rules, rather than manually verified correctness.
 
 ## `gender`
 
-Reguły i keywordy: [common/gender.md](../common/gender.md).
+Rules and keywords: [common/gender.md](../common/gender.md).
 
 <!-- results:gender -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 2 600 | 100,00% |
+| Assigned | 2 600 | 100,00% |
 | `undefined` | 0 | 0,00% |
 <!-- /results -->
 
 ## `colors`
 
-Ekstrakcja wyłącznie przez LLM: [zasady kolorów](../common/colors.md).
+Extraction exclusively by the LLM: [color rules](../common/colors.md).
 
-Kolor pozostaje `undefined` po etapie reguł i jest przypisywany przez LLM na podstawie tekstu oraz wszystkich zdjęć produktu.
+Color remains `undefined` after the rule-based stage and is assigned by the LLM using the text and all product images.
 
 ## `main_composition`
 
-Reguły i keywordy: [common/main_composition.md](../common/main_composition.md).
+Rules and keywords: [common/main_composition.md](../common/main_composition.md).
 
 <!-- results:main_composition -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 2 359 | 90,73% |
+| Assigned | 2 359 | 90,73% |
 | `undefined` | 0 | 0,00% |
 | `unparsed_composition` | 28 | 1,08% |
 | `ambiguous_main_section` | 134 | 5,15% |
@@ -36,143 +36,143 @@ Reguły i keywordy: [common/main_composition.md](../common/main_composition.md).
 
 ## `pattern`
 
-Reguły: [common/pattern.md](../common/pattern.md). Cecha single choice, przypisywana wyłącznie przez LLM.
+Rules: [common/pattern.md](../common/pattern.md). A single-choice feature assigned exclusively by the LLM.
 
 <!-- results:pattern -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 0 | 0,00% |
+| Assigned | 0 | 0,00% |
 | `undefined` | 2 600 | 100,00% |
 <!-- /results -->
 
 ## `length`
 
 ```text
-Kolumna `original_category`
+Column `original_category`
 ├─ SHORT DRESSES      → Mini
 ├─ MID LENGTH DRESSES → Midi
 ├─ LONG DRESSES       → Maxi
-└─ else              → wykluczenie produktu ze zbioru
+└─ else               → exclude the product from the dataset
 ```
 
-`length` przypisujemy wyłącznie z `original_category`, bez keywordów i LLM.
+`length` is assigned exclusively from `original_category`, without keywords or LLM extraction.
 
 <!-- results:length -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 2 600 | 100,00% |
+| Assigned | 2 600 | 100,00% |
 <!-- /results -->
 
 ## `sleeve_length`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else               → undefined
+Columns `name` and `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:sleeve_length -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 2 348 | 90,31% |
+| Assigned | 2 348 | 90,31% |
 | `undefined` | 252 | 9,69% |
 <!-- /results -->
 
 ## `neckline`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else               → undefined
+Columns `name` and `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:neckline -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 1 950 | 75,00% |
+| Assigned | 1 950 | 75,00% |
 | `undefined` | 650 | 25,00% |
 <!-- /results -->
 
 ## `dress_silhouette`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else               → undefined
+Columns `name` and `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:dress_silhouette -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 192 | 7,38% |
+| Assigned | 192 | 7,38% |
 | `undefined` | 2 408 | 92,62% |
 <!-- /results -->
 
 ## `dress_type`
 
 ```text
-Kolumny `name` i `description`
-├─ wykryto `Other`       → `Other`
-├─ liczba wartości ≥ 1 → lista wykrytych wartości bez powtórzeń
-└─ else               → undefined
+Columns `name` and `description`
+├─ `Other` detected     → `Other`
+├─ number of values ≥ 1 → list of detected values without duplicates
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:dress_type -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 490 | 18,85% |
+| Assigned | 490 | 18,85% |
 | `undefined` | 2 110 | 81,15% |
 <!-- /results -->
 
 ## `strap_style`
 
 ```text
-Kolumny `name` i `description`
-├─ liczba wartości = 1 → wykryta wartość
-└─ else               → undefined
+Columns `name` and `description`
+├─ number of values = 1 → detected value
+└─ else                 → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:strap_style -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 114 | 4,38% |
+| Assigned | 114 | 4,38% |
 | `undefined` | 2 486 | 95,62% |
 <!-- /results -->
 
 ## `strap_width`
 
 ```text
-strap_style oraz kolumny `name` i `description`
+strap_style and columns `name` and `description`
 ├─ strap_style = Strapless        → Not Applicable
 ├─ strap_style = Standard Sleeved → Not Applicable
-├─ liczba wartości = 1            → wykryta wartość
-└─ else                          → undefined
+├─ number of values = 1           → detected value
+└─ else                           → undefined
 ```
 
-**Dalsze postępowanie:** `undefined` → ekstrakcja tej cechy przez LLM.
+**Next steps:** `undefined` → extract this feature using the LLM.
 
 <!-- results:strap_width -->
-| Wynik | Produkty | % |
+| Result | Products | % |
 | --- | ---: | ---: |
-| Przypisane | 27 | 1,04% |
+| Assigned | 27 | 1,04% |
 | `undefined` | 2 573 | 98,96% |
 <!-- /results -->
 
-## Keywordy
+## Keywords
 
 ### `sleeve_length`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Sleeveless` | `sleeveless` |
 | `Short Sleeve` | `short sleeve`, `short sleeves`, `short-sleeved` |
@@ -181,7 +181,7 @@ strap_style oraz kolumny `name` i `description`
 
 ### `neckline`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Crewneck` | `crewneck`, `crew neck`, `crew-neck` |
 | `Scoop Neck` | `scoop neck`, `scoop-neck`, `scoop neckline` |
@@ -192,43 +192,43 @@ strap_style oraz kolumny `name` i `description`
 
 ### `dress_silhouette`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Fitted` | `bodycon`, `body-con`, `figure-hugging`, `body-hugging`, `fitted silhouette`, `fitted dress` |
 | `Straight` | `straight-cut`, `straight cut`, `straight silhouette`, `shift dress` |
 | `A-Line` | `a-line`, `a line`, `fit-and-flare`, `fit and flare` |
-| `Other` | Brak — rozstrzyga LLM |
+| `Other` | None — determined by the LLM |
 
 ### `dress_type`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Slip` | `slip dress`, `camisole dress`, `cami dress` |
-| `Shirt Dress` | `shirt dress`, `shirtdress`; nie uwzględniamy dopasowania we frazie `t-shirt dress` |
+| `Shirt Dress` | `shirt dress`, `shirtdress`; ignore matches in the phrase `t-shirt dress` |
 | `Wrap` | `wrap dress`, `wrap-style dress`, `wrap-front dress` |
 | `Sweater Dress` | `sweater dress`, `jumper dress` |
 | `Sweatshirt Dress` | `sweatshirt dress`, `hoodie dress`, `hooded sweatshirt dress` |
 | `T-Shirt Dress` | `t-shirt dress`, `tee dress`, `tshirt dress` |
-| `Other` | Brak — rozstrzyga LLM |
+| `Other` | None — determined by the LLM |
 
 ### `strap_style`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
-| `Standard` | Brak — rozstrzyga LLM. |
-| `Standard Sleeved` | Brak — rozstrzyga LLM. |
+| `Standard` | None — determined by the LLM. |
+| `Standard Sleeved` | None — determined by the LLM. |
 | `Racerback` | `racerback`, `racer back`, `racer-back` |
 | `Halter` | `halter`, `halterneck`, `halter neck`, `halter-neck` |
 | `One-Shoulder` | `one shoulder`, `one-shoulder`, `single shoulder`, `single-shoulder` |
 | `Strapless` | `strapless` |
 | `Off-Shoulder` | `off shoulder`, `off-shoulder`, `off the shoulder`, `off-the-shoulder` |
-| `Other` | Brak — rozstrzyga LLM. |
+| `Other` | None — determined by the LLM. |
 
 ### `strap_width`
 
-| Wartość | Keywordy |
+| Value | Keywords |
 | --- | --- |
 | `Wide` | `wide straps`, `wide shoulder straps`, `broad straps`, `broad shoulder straps` |
 | `Spaghetti` | `spaghetti straps`, `spaghetti shoulder straps`, `thin straps`, `thin shoulder straps`, `narrow straps`, `narrow shoulder straps` |
-| `Other` | Brak — rozstrzyga LLM |
-| `Not Applicable` | Bez keywordów — z `strap_style = Strapless` lub `strap_style = Standard Sleeved`. |
+| `Other` | None — determined by the LLM |
+| `Not Applicable` | No keywords — derived from `strap_style = Strapless` or `strap_style = Standard Sleeved`. |

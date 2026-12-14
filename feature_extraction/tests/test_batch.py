@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 from feature_extraction.llm.batch import BatchClient
 from feature_extraction.llm.client import APIError
 from feature_extraction.pipeline import extract_batches
-from feature_extraction.storage import read_jsonl
+from feature_extraction.storage import digest, read_jsonl
 
 
 API = {'model': 'test', 'max_input_tokens': 1000, 'max_output_tokens': 100}
@@ -34,6 +34,24 @@ def response(data):
 
 
 class BatchTests(unittest.TestCase):
+    def test_image_upload_uses_public_uploader_for_single_and_multiple_images(self):
+        for count in (1, 2):
+            with self.subTest(count=count), tempfile.TemporaryDirectory() as directory:
+                client = BatchClient(API, CONFIG, Path(directory), 'fp')
+                images = {}
+                expected = []
+                for index in range(count):
+                    path = Path(directory) / f'{index}.png'
+                    content = f'image-{index}'.encode()
+                    path.write_bytes(content)
+                    images[str(index)] = dict(path=str(path), sha256=digest(content), mime='image/png')
+                    expected.append((str(index), content, 'image/png'))
+                client.upload = Mock()
+                with patch('feature_extraction.llm.batch.VertexSession',
+                           side_effect=AssertionError('Uploader controls transport')):
+                    client._upload_images(images)
+                self.assertCountEqual([call.args for call in client.upload.call_args_list], expected)
+
     def test_budget_blocks_upload_and_submission(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory) / '000001'

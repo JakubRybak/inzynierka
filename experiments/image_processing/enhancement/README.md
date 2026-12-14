@@ -1,129 +1,121 @@
-# Image Super-Resolution: Next-Gen Master Suite (Fashion E-Commerce)
+# Product Image Super-Resolution
 
-Ewaluacja metod podnoszenia jakości i rozdzielczości zdjęć produktowych dla platformy e-commerce z $256 \times 256\text{ px}$ do $1024 \times 1024\text{ px}$ na maszynie **Apple Silicon M1 Pro (32 GB RAM)**.
+This experiment compares four 4x upscaling methods on 15 FashionGen product photos. The included PNG inputs are 256 × 256 pixels; the generated WebP images are 1024 × 1024 pixels. An interactive HTML report displays the originals alongside the upscaled versions.
 
----
+## Methods
 
-## Czasy przetwarzania na Apple M1 Pro
+| CLI ID | Method | Implementation |
+| --- | --- | --- |
+| `lanczos` | Lanczos + Unsharp | Pillow Lanczos resampling followed by an unsharp mask (`radius=1.5`, `percent=120`, `threshold=3`). |
+| `dat2` | 4xRealWebPhoto DAT-2 | Whole-image upscaling with `4xRealWebPhoto_v4_dat2.pth`, loaded through Spandrel. |
+| `dat2_gfpgan` | DAT-2 + GFPGAN | DAT-2 upscaling followed by RetinaFace detection, GFPGAN v1.4 restoration of aligned 512 × 512 face crops, and blending with an eroded, feathered ParseNet mask. If no face is detected, the DAT-2 result is returned. |
+| `sd_x4` | Stable Diffusion x4 | The `stabilityai/stable-diffusion-x4-upscaler` Diffusers pipeline, using 12 inference steps and a guidance scale of 6.0. Attention slicing, VAE slicing, and VAE tiling are enabled. |
 
-Porównanie obejmuje 15 zdjęć FashionGen. Czas na zdjęcie obejmuje wykonanie metody powiększania. Czas dla 10 000 zdjęć jest szacunkiem na podstawie tej wartości.
+Stable Diffusion uses the prompt `high quality studio fashion catalog product photo, sharp fabric texture` and the negative prompt `blurry, low quality, distorted, artifacts, noisy`. No random seed is set, so regenerated images can differ between runs.
 
-| Metoda | Architektura | Czas na zdjęcie | Szacunek dla 10 000 zdjęć |
-| --- | --- | ---: | ---: |
-| **Lanczos + Unsharp** (Baseline) | Interpolacja cyfrowa sinc (Pillow) | **27.8 ms** | **4.6 min** |
-| **4xRealWebPhoto DAT-2** | **DAT-2 (Vision Transformer 2024)** | **3 157 ms** | **8h 46m** |
-| **DAT-2 + GFPGAN** | **Transformer + Face Restoration** | **3 770 ms** | **10h 30m** |
-| **Stable Diffusion x4** | **Latent Diffusion (Stability AI)** | **24 500 ms** | **68h 06m** |
+## Directory structure
 
-## Metody
-
-- **Lanczos + Unsharp** skaluje obraz i wyostrza krawędzie.
-- **4xRealWebPhoto DAT-2** powiększa całe zdjęcie.
-- **DAT-2 + GFPGAN** powiększa zdjęcie za pomocą DAT-2, wykrywa twarze za pomocą RetinaFace i nakłada fragmenty przetworzone przez GFPGAN z maską z ParseNet.
-- **Stable Diffusion x4** wykonuje 12 kroków odszumiania z instrukcją tekstową. Pipeline używa dzielenia obliczeń uwagi oraz dzielenia i kafelkowania VAE.
-
----
-
-## 📁 Architektura i Struktura Modułów
-
-Projekt został podzielony na czyste, wyspecjalizowane moduły w pakiecie `superres`:
-
-```
+```text
 experiments/image_processing/enhancement/
-├── README.md                      # Pełna dokumentacja projektu
-├── .gitignore                     # Ignorowanie wag *.pth (>100MB)
-├── upscale.py                     # Prosty CLI do uruchamiania upscalingu
-├── generate_report.py             # Prosty CLI do budowania raportu HTML
-│
-├── superres/                      # Główny pakiet Python
-│   ├── paths.py                   # Centralna definicja ścieżek
-│   │
-│   ├── upscaling/                 # Silnik 4x Super-Resolution
-│   │   ├── device.py              # Wykrywanie i obsługa GPU (MPS/CUDA/CPU)
-│   │   ├── weights.py             # Automatyczne pobieranie wag modeli (.pth)
-│   │   ├── runner.py              # Wsadowe przetwarzanie i metryki latencji
-│   │   └── methods/               # Implementacje poszczególnych modeli
-│   │       ├── base.py            # Abstrakcyjna klasa bazowa Upscaler
-│   │       ├── lanczos.py         # Baseline klasyczny (Pillow)
-│   │       ├── spandrel_model.py  # Adapter Spandrel dla DAT-2
-│   │       ├── dat2_gfpgan.py     # Hybryda: DAT-2 + RetinaFace + GFPGAN
-│   │       └── stable_diffusion.py # Model Latent Diffusion (Stability AI)
-│   │
-│   └── report/                    # Moduł raportu HTML
-│       ├── builder.py             # Renderowanie raportu z szablonu Jinja2
-│       ├── methods.py             # Metadane architektur i wyniki benchmarku
-│       ├── products.py            # Metadane produktów z katalogu FashionGen
-│       └── templates/             # Szablony i assety
-│           ├── report.html.j2     # Szablon raportu Jinja2 (semantyczny HTML)
-│           ├── styles.css         # Dedykowany, czysty arkusz CSS (wyłącznie Light Theme)
-│           └── app.js             # Obsługa widoku, tła i kadru
-│
-├── data/
-│   └── sample_images/             # 15 oryginalnych zdjęć produktów (256x256 px PNG)
-│
-├── models/                        # Wagi modeli (.pth: DAT-2, GFPGAN)
-│
+├── README.md
+├── requirements.txt
+├── upscale.py                    # Batch upscaling CLI
+├── generate_report.py            # HTML report CLI
+├── superres/
+│   ├── paths.py                  # Shared paths and PNG input discovery
+│   ├── upscaling/
+│   │   ├── device.py             # Automatic MPS / CUDA / CPU selection
+│   │   ├── weights.py            # On-demand DAT-2 and GFPGAN downloads
+│   │   ├── runner.py             # Output saving and latency measurement
+│   │   └── methods/
+│   │       ├── __init__.py       # Method registry and factories
+│   │       ├── base.py           # Upscaler interface
+│   │       ├── lanczos.py
+│   │       ├── spandrel_model.py
+│   │       ├── dat2_gfpgan.py
+│   │       └── stable_diffusion.py
+│   └── report/
+│       ├── builder.py            # Jinja2 rendering and relative image URLs
+│       ├── methods.py            # Display names and image formats
+│       ├── products.py           # Sample paths and filename-derived product IDs
+│       └── templates/
+│           ├── report.html.j2
+│           ├── styles.css
+│           └── app.js
+├── data/sample_images/           # Source PNG photos
+├── models/                       # Downloaded DAT-2 and GFPGAN .pth weights
 └── outputs/
-    ├── report.html                # Interaktywny raport porównawczy (wyłącznie Light Theme)
-    └── images/                    # Obrazy 1024x1024 WebP per metoda
+    ├── report.html
+    └── images/                   # WebP outputs grouped by CLI method ID
         ├── lanczos/
         ├── dat2/
         ├── dat2_gfpgan/
         └── sd_x4/
 ```
 
----
+## Setup
 
-## 💻 Instalacja Środowiska
-
-Polecenia w tej sekcji i niżej uruchom z katalogu `experiments/image_processing/enhancement`.
-
-
-Do uruchomienia wystarczy czysty wirtualny folder Python (>= 3.10) z zainstalowanym plikiem `requirements.txt`:
+Use Python 3.10 or later. Run the following commands from the repository root:
 
 ```bash
-# Utworzenie i aktywacja wirtualnego środowiska
+cd experiments/image_processing/enhancement
 python3 -m venv .venv
 source .venv/bin/activate
-
-# Instalacja wszystkich wymaganych bibliotek AI i przetwarzania obrazu
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
----
+Run all subsequent commands from this experiment directory with the environment activated.
 
-## 🚀 Uruchomienie i Obsługa (CLI)
+The runner automatically selects Apple Silicon MPS first, then CUDA, then CPU. Stable Diffusion is loaded in float16 on the selected device; the implementation does not provide a separate float32 CPU configuration.
 
-### 1. Regeneracja Raportu HTML
-Jeśli chcesz przebudować plik HTML z aktualnych obrazów na dysku:
+DAT-2 and GFPGAN weights are downloaded into `models/` when first loaded. These `.pth` files are ignored by this directory's `.gitignore`. Facexlib manages its face detection and parsing weights, and Diffusers downloads the Stable Diffusion pipeline through Hugging Face. Initial model setup requires network access.
+
+## Run upscaling
+
 ```bash
-python generate_report.py
-```
-Raport zostanie zapisany w `outputs/report.html`.
-
-### 2. Uruchomienie Upscalera dla Wybranej Metody
-Możesz uruchomić dowolną metodę pojedynczo lub w grupie:
-```bash
-# Wyświetl listę dostępnych metod
+# List available method IDs without loading model weights
 python upscale.py --list
 
-# Uruchom tylko hybrydę DAT-2 + GFPGAN
+# Run one method
 python upscale.py dat2_gfpgan
 
-# Uruchom kilka wybranych metod i zaktualizuj raport
+# Run selected methods and rebuild the report afterwards
 python upscale.py dat2 dat2_gfpgan sd_x4 --report
 
-# Przelicz wszystkie brakujące metody
+# Run all methods, skipping existing output images
 python upscale.py
 
-# Wymuś przeliczenie od nowa (nawet jeśli pliki już istnieją)
-python upscale.py --force
+# Recompute every output for one method
+python upscale.py dat2 --force
+
+# Recompute all methods and rebuild the report
+python upscale.py --force --report
 ```
 
----
+Inputs are all `*.png` files directly inside `data/sample_images/`, sorted by filename and converted to RGB before processing. Outputs are saved as `outputs/images/<method_id>/<input_stem>.webp` with WebP quality 90. The runner skips existing files unless `--force` is supplied, so interrupted runs can be resumed. Each selected method is still loaded before its outputs are checked.
 
-## Widoki raportu
+The console reports per-image processing time, average time for newly processed images, skipped image counts, and an extrapolated processing time for 10,000 images. Per-image timings cover the `upscale()` call and exclude input loading and WebP saving. Model loading is measured separately. DAT-2 and DAT-2 + GFPGAN run one untimed warmup inference; Lanczos and Stable Diffusion skip warmup. Timing results are printed to the console and are not stored in the HTML report.
 
-- **Porównanie produktu** pokazuje oryginał i wszystkie warianty każdego zdjęcia obok siebie.
-- **Storefront** grupuje zdjęcia według metody powiększania.
-- Ustawienia tła, kadru i liczby kolumn działają w obu widokach.
+## Generate and view the report
+
+Rebuild the report from images already on disk:
+
+```bash
+python generate_report.py
+
+# Write the report to a custom location
+python generate_report.py --output outputs/comparison.html
+```
+
+The default output is `outputs/report.html`, which can be opened directly in a browser. CSS and JavaScript are embedded in the HTML; images are linked using paths relative to the report file. Keep the referenced image directories available when moving or sharing the report.
+
+Report generation requires at least one source PNG. It warns about missing upscaled images but still writes the report; it does not run upscaling.
+
+The report includes the original and all four methods in two views:
+
+- **Product comparison:** groups images by product, with the original and upscaled variants in each group.
+- **Storefront:** groups all product photos by method, including a separate group for originals.
+
+Both views share controls for background tone (Grey, Medium, Warm, or White), crop ratio (3:5, 9:16, 3:4, or 1:1), and column count (Auto, 2, 3, 4, 6, or 8). Defaults are Product comparison, Grey, 3:5, and Auto. Auto uses 8 columns on wide screens, 4 at widths up to 1100 pixels, and 2 at widths up to 600 pixels.
+
+Background tones use CSS multiply blending, and crops use `object-fit: cover`; these controls affect only the display. Originals use pixelated rendering to make their lower resolution visible. Product labels come from the final underscore-separated component of each input filename stem (for example, `01_jacket_86605.png` becomes `Product 86605`).

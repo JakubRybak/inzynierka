@@ -24,10 +24,10 @@ class PhotoTone:
 
 
 PHOTO_TONES = [
-    PhotoTone("grey-soft", "Szare"),
-    PhotoTone("grey-medium", "Średnie"),
-    PhotoTone("grey-warm", "Ciepłe"),
-    PhotoTone("white", "Białe"),
+    PhotoTone("grey-soft", "Grey"),
+    PhotoTone("grey-medium", "Medium"),
+    PhotoTone("grey-warm", "Warm"),
+    PhotoTone("white", "White"),
 ]
 DEFAULT_PHOTO_TONE = "grey-soft"
 

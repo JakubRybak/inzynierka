@@ -1,8 +1,8 @@
 # Query parsing
 
-Jev 1.14 przez OpenRouter wybiera jedną z 22 kategorii. Dla obsługiwanej kategorii Qwen 3.8 27B przez Cerebras w jednym wywołaniu zwraca filtry, w tym markę i cenę, oraz listę fragmentów zapytania do rankingu. Qwen używa ścisłego schematu JSON, a parser waliduje odpowiedź względem katalogu.
+Jev 1.14 via OpenRouter selects one of 22 categories. For a supported category, Qwen 3.8 27B via Cerebras returns filters, including brand and price, and a list of query fragments for ranking in a single call. Qwen uses a strict JSON schema, and the parser validates the response against the catalog.
 
-Ustaw `OPENROUTER_API_KEY` i `CEREBRAS_API_KEY` w zmiennych środowiskowych lub w lokalnym `.env` w katalogu głównym repozytorium. Pakiet wymaga Pythona 3.10+, `requests` i `PyYAML`.
+Set `OPENROUTER_API_KEY` and `CEREBRAS_API_KEY` as environment variables or in a local `.env` file at the repository root. The package requires Python 3.10+, `requests`, and `PyYAML`.
 
 ```bash
 python -m query_parsing "black Nike T-shirt under 40 for travel"
@@ -14,4 +14,4 @@ from query_parsing import parse_query
 result = parse_query("black Nike T-shirt under 40 for travel")
 ```
 
-Wynik zawiera `category`, `filters` i `residual`. Jev może zwrócić kategorię spoza katalogu. Wtedy `category` ma wartość `null`, obie listy są puste i parsowanie kończy się po pierwszym wywołaniu. Opcja `--meta` w CLI lub `include_meta=True` w Pythonie dodaje czasy i szacunkowy koszt.
+The result contains `category`, `filters`, and `residual`. Jev may return a category outside the catalog. In that case, `category` is `null`, both lists are empty, and parsing ends after the first call. The `--meta` CLI option or `include_meta=True` in Python adds timings and an estimated cost.

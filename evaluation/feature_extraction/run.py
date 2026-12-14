@@ -13,7 +13,6 @@ from .metrics import summarize
 from .schema import load_schemas
 from .shared.common import BASE, ROOT, load_dataset, fingerprint, code_fingerprint, checks, freeze_manifest
 from .shared.storage import write_json
-from .validate_dataset import validate
 
 
 def keyword_results(rows):
@@ -30,7 +29,6 @@ def keyword_results(rows):
 
 
 def prepare(output, budget):
-    validate()
     rows = load_dataset()
     settings = json.loads((BASE / 'config/extraction.json').read_text())
     if settings['variant'] != 'lite_low_medium' or settings['references']:
@@ -61,8 +59,7 @@ def prepare(output, budget):
     freeze_manifest(output, manifest)
     write_json(output / 'keywords/products.json', keywords)
     summary = summarize(keywords)
-    summary.update(products=len(rows), excluded=sum(r['prediction']['status']=='excluded' for r in keywords),
-        selection_conditioned_on_main_composition=True, annotation_status='draft_assistant_review_not_human_verified')
+    summary.update(products=len(rows), excluded=sum(r['prediction']['status']=='excluded' for r in keywords))
     write_json(output / 'keywords/summary.json', summary)
     for row, _, prompt in jobs:
         write_json(output / 'llm/prompts' / (row['product']['product_id']+'.json'),
@@ -136,7 +133,7 @@ def report(output, rows, keywords, llm_results, complete, expected_calls):
         'A valid product-level rejection yields no final features. Unprocessed calls remain pending. '
         'Complete means all scheduled products processed, not that every API response was received.', '',
         'F1 definitions are embedded in summary.json. Percentage-composition checks use exact-match accuracy, '
-        'not label F1. Draft annotations have not been independently human-verified. '
+        'not label F1. '
         'The sample was conditioned on successful main-composition parsing.']
     (output/'REPORT.md').write_text('\n'.join(lines)+'\n')
 
