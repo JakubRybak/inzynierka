@@ -55,20 +55,32 @@ Configurations: Flash-Lite 3.5 MINIMAL, LOW, MEDIUM, and Flash 3.8 LOW, each wit
 
 The commands below show how to prepare and execute a run. A new experiment requires a new output directory and keyword results compatible with the current code. The saved `no_references` run has a historical code hash from before the embedding module was added, so the current runner will refuse to resume it.
 
+First generate keyword results compatible with the current code in a new directory:
+
+```bash
+.venv/bin/python -m experiments.feature_extraction.keywords.run \
+  --output experiments/feature_extraction/keywords/results/new_run
+```
+
 Prepare all prompts **without connecting to the API**:
 
 ```bash
 .venv/bin/python -m experiments.feature_extraction.llm.run \
-  --output experiments/feature_extraction/llm/results/no_references
+  --keywords experiments/feature_extraction/keywords/results/new_run \
+  --output experiments/feature_extraction/llm/results/no_references_new_run
 ```
 
-Subsequent paid execution requires an explicit `--execute`:
+Subsequent paid execution requires an explicit `--execute`. Use the same keyword
+and output directories to resume:
 
 ```bash
 .venv/bin/python -m experiments.feature_extraction.llm.run \
-  --output experiments/feature_extraction/llm/results/no_references \
+  --keywords experiments/feature_extraction/keywords/results/new_run \
+  --output experiments/feature_extraction/llm/results/no_references_new_run \
   --budget-usd 10 --execute
 ```
+
+Choose unused directory names for a separate experiment.
 
 The default is 1760 requests if every product has missing features. `--limit-per-category 1` prepares the same deterministic sample of 22 products across all configurations. Use a separate output directory for a pilot run. `--variants lite_medium` and `--resolutions MEDIUM` restrict the comparison. Available variant names are listed in `config/variants.json`.
 
@@ -76,12 +88,15 @@ Results include raw API responses, prompts, response and thinking token usage, c
 
 ## 3. Effect of references
 
-After selecting a configuration, it can be run again with **two independent references**, retaining the dataset, settings, and keyword results. The saved experiment uses Flash-Lite 3.5 LOW / media MEDIUM (`lite_low_medium`):
+After selecting a configuration, it can be run again with **two independent references**, retaining the dataset, settings, and keyword results. The saved experiment uses Flash-Lite 3.5 LOW / media MEDIUM (`lite_low_medium`).
+For a new run, reuse the new keyword results prepared above and choose a new
+output directory:
 
 ```bash
 .venv/bin/python -m experiments.feature_extraction.llm.run \
   --variants lite_low --resolutions MEDIUM --references \
-  --output experiments/feature_extraction/llm/results/with_references \
+  --keywords experiments/feature_extraction/keywords/results/new_run \
+  --output experiments/feature_extraction/llm/results/with_references_new_run \
   --budget-usd 10 --execute
 ```
 

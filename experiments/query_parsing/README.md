@@ -71,11 +71,19 @@ experiments/query_parsing/
 │   └── results/               # Benchmark result JSON files (e.g. benchmark_100_seed42.json)
 │
 └── tests/                     # Offline unit tests
-    ├── test_query_parsing.py    # 9 offline tests (schemas, 22-category coverage, validation, no leakage)
-    └── test_query_schema.py     # Validation of label values in benchmark queries
+    ├── test_query_parsing.py    # Offline parser, schema, validation, and leakage tests
+    ├── test_query_schema.py     # Validation of label values in benchmark queries
+    ├── test_dataset_exclusions.py # Dataset identity, exclusions, and sampling
+    └── test_single_extraction.py # Single-stage extraction and schemas
 ```
 
 ---
+
+The catalog in `core/catalog.py` reads shared feature contracts from
+`feature_extraction/schema/` and model-facing feature definitions from
+`feature_extraction/llm/prompts/`. Changes to these production resources affect
+this experiment. Its parser, clients, and query prompts are stored locally in
+`experiments/query_parsing/`.
 
 ## Available pipeline configurations
 
@@ -115,7 +123,7 @@ Quickly test query parsing directly from the command line:
 **Available options:**
 
 - `query`: Text query to parse.
-- `--config`: Pipeline selection (`full_qwen`, `full_gpt_oss`, `full_gemini`, `split_qwen`, `split_gpt_oss`). Default: `full_qwen`.
+- `--config`: Pipeline selection (`full_qwen`, `full_gpt_oss`, `full_gemini`, `split_qwen`, `split_gpt_oss`, `single_qwen`, `single_gpt_oss`). Default: `full_qwen`.
 - `--json`: Pure JSON output (includes predictions, stage timings, and cost).
 
 ---
@@ -125,7 +133,7 @@ Quickly test query parsing directly from the command line:
 Run batch model evaluation on a selected test dataset:
 
 ```bash
-# Quick benchmark for N=30 queries (all 5 configurations)
+# Quick benchmark for N=30 queries (all 7 configurations)
 .venv/bin/python -m experiments.query_parsing.benchmark.run --size 30
 
 # Larger benchmark for N=250 queries with stratified sampling
