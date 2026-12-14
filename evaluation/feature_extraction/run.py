@@ -133,8 +133,7 @@ def report(output, rows, keywords, llm_results, complete, expected_calls):
         'A valid product-level rejection yields no final features. Unprocessed calls remain pending. '
         'Complete means all scheduled products processed, not that every API response was received.', '',
         'F1 definitions are embedded in summary.json. Percentage-composition checks use exact-match accuracy, '
-        'not label F1. '
-        'The sample was conditioned on successful main-composition parsing.']
+        'not label F1.']
     (output/'REPORT.md').write_text('\n'.join(lines)+'\n')
 
 
