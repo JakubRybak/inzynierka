@@ -1,7 +1,8 @@
 # Fashion-Gen clothing search
 
-The `extraction_clean` branch contains catalog preparation and product feature
-extraction. The product taxonomy is defined in
+This repository contains catalog preparation, product feature extraction, query
+parsing, image processing, and their experiments and evaluations. The product
+taxonomy is defined in
 [categories_and_features.md](docs/catalog/categories_and_features.md).
 
 ## Workflow
@@ -12,10 +13,27 @@ extraction. The product taxonomy is defined in
    It also exports query candidates from Amazon ESCI.
 2. [Feature extraction](feature_extraction/README.md) assigns attributes using
    keyword rules and completes missing values with Gemini structured output.
+3. Image processing [enhances photos](image_processing/enhancement/README.md),
+   [generates foreground masks](image_processing/background/README.md), and
+   [tints backgrounds](image_processing/background_color/README.md).
+4. [Query parsing](query_parsing/README.md) converts search text into a category,
+   structured filters, and residual concepts for ranking.
+
+Experiments compare [feature extraction](experiments/feature_extraction/README.md),
+[query parsing](experiments/query_parsing/README.md),
+[upscaling](experiments/image_processing/enhancement/README.md),
+[foreground masking](experiments/image_processing/background/README.md), and
+[background shades](experiments/image_processing/background_color/README.md).
+Standalone evaluations cover [feature extraction](evaluation/feature_extraction/README.md)
+and [query parsing](evaluation/query_parsing/README.md).
 
 ```text
 dataset_preparation/      Fashion-Gen catalog and Amazon ESCI query preparation
 feature_extraction/       Keyword rules, LLM prompts, embeddings and extraction
+query_parsing/            Search query classification and filter extraction
+image_processing/         Photo enhancement, foreground masks and background tint
+experiments/              Method comparisons and saved experimental results
+evaluation/               Standalone evaluation code, datasets and results
 data/raw/fashiongen/       Original Fashion-Gen HDF5 files
 data/raw/amazon_esci/      Original Amazon ESCI query Parquet
 data/processed/fashiongen/ Generated catalog CSVs and images
@@ -31,11 +49,12 @@ flag.
 
 Catalog preparation maps all 22 project categories. Keyword definitions, LLM prompts
 and 20 reviewed references per category cover all of them (440 references). The default
-extraction config still selects the original 900-product pilot and uses 60
-references across T-shirts, Dresses, and Tank tops & Camisoles. Additional
-categories need a matching selection and embedding coverage before paid runs.
-The current pipeline still needs scaling and recovery improvements before a
-full-catalog LLM run.
+extraction configuration enables T-shirts, Dresses, and Tank tops & Camisoles,
+with 60 references across these categories. It has no default product selection:
+set `selection` in the configuration, pass `--selection CSV`, or explicitly use
+`--all-products`. Additional categories need matching selection and embedding
+coverage before paid runs. Online and batch execution, budgets, and recovery
+behavior are described in the feature extraction README.
 
 Human-readable extraction rules are in
 [feature_extraction/docs/extraction_rules/](feature_extraction/docs/extraction_rules/).
@@ -44,9 +63,20 @@ rules and model-facing prompts are stored separately inside the extraction modul
 
 ## Local data
 
-Git stores the folder placeholders under `data/`, but ignores dataset contents.
-`feature_extraction/artifacts/` contains local outputs, request logs and embedding
-caches and is also ignored. These files are not included in a fresh clone.
+Raw datasets and generated catalog manifests are ignored, except for the published
+[pilot of 9,922 products](data/processed/fashiongen/pilot_9922/README.md).
+Git tracks its selection, product records, summary, enhanced photos, foreground
+masks, and embedding exports. Embedding Parquet files use Git LFS. After cloning,
+install Git LFS and fetch their contents from the repository root:
+
+```sh
+git lfs install
+git lfs pull
+```
+
+Original Fashion-Gen HDF5 files and generated full-catalog manifests must be
+transferred separately or rebuilt. `feature_extraction/artifacts/` contains local
+outputs, request logs, and embedding caches and is also ignored.
 
 On the original workspace, the previous project layout is preserved in the
 ignored `archive/extraction_clean_previous/` backup. Historical annotated products
@@ -84,8 +114,21 @@ Tests use Python's standard `unittest` and live next to their modules. From the 
 .venv/bin/python run_tests.py --suite tooling
 ```
 
-The runner blocks network connections and DNS calls: API replies are simulated, and tests do not download model weights or require GPU access. Tiny catalog/image fixtures are created in temporary directories. Test dependencies come from the module requirements (including h5py, NumPy, Pillow, PyArrow, PyYAML, google-auth and requests); use the project's configured virtual environment. One existing regression test inspects the local pilot cache when its configuration is available and otherwise reports a skip.
+The runner blocks network connections and DNS calls: API replies are simulated, and tests do not download model weights or require GPU access. Tiny catalog/image fixtures are created in temporary directories. Test dependencies come from the module requirements (including h5py, NumPy, Pillow, PyArrow, PyYAML, google-auth, requests and typesafe-sdk[zstd]); use the project's configured virtual environment. One existing regression test inspects the local pilot cache when its configuration is available and otherwise reports a skip.
+
+For a fresh environment, install the lightweight test dependencies and the parser,
+extraction, and evaluation requirements from the repository root:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install h5py numpy Pillow pyarrow PyYAML
+.venv/bin/python -m pip install -r query_parsing/requirements.txt \
+  -r feature_extraction/requirements.txt \
+  -r experiments/query_parsing/requirements.txt \
+  -r experiments/feature_extraction/requirements.txt \
+  -r evaluation/feature_extraction/requirements.txt
+```
 
 Each invocation writes `test_reports/unittest.log` and `test_reports/summary.json`, including test counts per module, failures, errors, skipped tests, duration and test-source hashes. Reports are generated locally and ignored by Git. Use `--report-dir <directory>` to retain separate runs. The command exits nonzero when tests fail. Counts refer to test methods; methods using `subTest` cover multiple inputs.
 
-Production suites are in `query_parsing/tests/`, `dataset_preparation/tests/`, `image_processing/tests/` and `feature_extraction/tests/`. Tooling suites remain in `experiments/query_parsing/tests/` and `evaluation/feature_extraction/tests/`; these are reported separately by module and do not imply coverage of production copies.
+Production suites are in `query_parsing/tests/`, `dataset_preparation/tests/`, `image_processing/tests/` and `feature_extraction/tests/`. Tooling suites remain in `experiments/query_parsing/tests/`, `experiments/feature_extraction/tests/` and `evaluation/feature_extraction/tests/`; these are reported separately by module and do not imply coverage of production copies.

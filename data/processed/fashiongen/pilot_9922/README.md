@@ -1,54 +1,70 @@
-# Pilot 9922 Feature Extraction & Embeddings Output
+# Pilot 9922 feature extraction and embedding output
 
-Opublikowany zbiór wyekstrahowanych cech oraz embeddingów multimodalnych (Gemini Embedding 2) dla próby **9 922 produktów** z FashionGen (obejmującej wszystkie 22 kategorie).
+Published product features and multimodal embeddings (Gemini Embedding 2) for
+**9,922 FashionGen products**, covering all 22 project categories.
 
-## Historyczna ekstrakcja kolorów
+## Historical color extraction
 
-Ten zapisany pilotaż powstał przed przejściem na ekstrakcję kolorów wyłącznie przez LLM.
-Część wartości `colors` pochodzi z dawnych keywordów, co wskazuje `feature_metadata`.
-Zmiana reguł i promptu nie przelicza tego zbioru. Nowe kolory wymagają osobnego
-przebiegu ekstrakcji z aktualnym kodem i nową nazwą uruchomienia.
+This saved pilot predates LLM-only color extraction. Some `colors` values were
+assigned by historical keyword rules, as recorded in `feature_metadata`.
+Changing rules or prompts does not recompute this dataset. New color assignments
+require a separate extraction run with the current code and a new run name.
 
-## Zawartość katalogu
+## Contents
 
-- **`selection.csv`** – lista 9 922 produktów i kryteria wyboru opisane w [dokumentacji próbki](../../../../docs/catalog/pilot_selections.md).
-- **`images_enhanced/`** – ulepszone zdjęcia główne w formacie WebP, w folderach produktów.
-- **`products.parquet` (1.5 MB)** – główny, zoptymalizowany plik z cechami produktów w formacie Parquet.
-- **`products.jsonl` (47 MB)** – pełne rekordy JSONL zawierające przypisane cechy (`features`), pochodzenie każdej cechy (`feature_metadata`), powody ewentualnych wykluczeń (`outside_schema_reasons`) oraz metadane modelu Gemini (`llm_metadata`).
-- **`summary.json`** – podsumowanie metryk runu (9 796 `ready`, 31 `pending`, 95 `needs_review`).
-- **`embeddings/`**:
-  - **`image.parquet`** – znormalizowane wektory L2 (wymiar 3072) dla głównych zdjęć (`id_gridfs_1`). Zarządzany przez **Git LFS**.
-  - **`text.parquet`** – znormalizowane wektory L2 (wymiar 3072) dla opisów katalogowych. Zarządzany przez **Git LFS**.
-  - **`manifest.json`** – specyfikacja modelu i konfiguracji embeddingów.
+- `selection.csv`: one row per selected product. See the
+  [selection documentation](../../../../docs/catalog/pilot_selections.md).
+- `images_enhanced/`: enhanced main photos in WebP format, grouped by product ID.
+- `image_masks/`: 9,922 foreground masks in grayscale (`L`) PNG format, one per
+  enhanced main photo, at the same resolution. White (255) retains foreground,
+  black (0) denotes background, and intermediate values represent soft edges.
+  A photo at `images_enhanced/<product_id>/<product_id>_id_gridfs_1.webp` matches
+  `image_masks/<product_id>/<product_id>_id_gridfs_1.png`. See
+  [mask generation](../../../../image_processing/background/README.md) and
+  [background tinting](../../../../image_processing/background_color/README.md).
+- `products.parquet` (about 1.6 MB): product records in Parquet format.
+- `products.jsonl` (about 49 MB): full records including `features`,
+  `feature_metadata`, `exclusion_reasons`, `outside_schema_reasons`, and
+  `llm_metadata`.
+- `summary.json`: saved run summary: 9,796 `ready`, 31 `pending`, and 95
+  `needs_review` products.
+- `embeddings/image.parquet`: L2-normalized 3,072-dimensional vectors for main
+  photos (`id_gridfs_1`), stored with Git LFS.
+- `embeddings/text.parquet`: L2-normalized 3,072-dimensional vectors for catalog
+  descriptions, stored with Git LFS.
+- `embeddings/manifest.json`: embedding model and configuration metadata.
 
-## Jak wczytać dane w Pythonie
+## Read product features
 
-### Cechy produktów
 ```python
-import pandas as pd
 import json
+import pandas as pd
 
-# Wczytanie z Parquet (zalecane, błyskawiczne)
 df = pd.read_parquet('data/processed/fashiongen/pilot_9922/products.parquet')
-
-# Pola 'features' i 'feature_metadata' są zserializowane jako JSON
+# Feature dictionaries are serialized as JSON in the Parquet export.
 df['features'] = df['features'].apply(json.loads)
+df['feature_metadata'] = df['feature_metadata'].apply(json.loads)
 print(df[['product_id', 'category', 'status', 'features']].head())
 ```
 
-### Embeddingi
+## Read embeddings
+
 ```python
 import pyarrow.parquet as pq
 
-# Wczytanie wektorów zdjęć lub tekstów
-image_table = pq.read_table('data/processed/fashiongen/pilot_9922/embeddings/image.parquet')
-df_embeddings = image_table.to_pandas()
-print(df_embeddings.head())
+image_table = pq.read_table(
+    'data/processed/fashiongen/pilot_9922/embeddings/image.parquet'
+)
+print(image_table.to_pandas().head())
 ```
 
-## Uwaga dotycząca Git LFS
-Pliki embeddingów w podkatalogu `embeddings/*.parquet` mają ponad 100 MB i są zarządzane przez **Git LFS**.
-Jeśli po sklonowaniu repozytorium pliki te mają po kilkaset bajtów (wskaźniki LFS), pobierz ich pełną zawartość poleceniem:
+## Git LFS
+
+Each embedding Parquet file exceeds 100 MB and uses Git LFS. If a clone contains
+small text pointer files instead of Parquet data, install Git LFS and fetch the
+contents from the repository root:
+
 ```sh
+git lfs install
 git lfs pull
 ```
