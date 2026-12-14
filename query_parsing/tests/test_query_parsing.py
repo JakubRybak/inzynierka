@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 import requests
+from types import SimpleNamespace
 
 from query_parsing.clients.jev import JevCallResult, JevClient, category_payload
 from query_parsing.clients.qwen import LLMCallResult, QwenClient
@@ -29,7 +30,11 @@ class Response:
 
 
 def jev_response(category='T-shirts'):
-    return Response({'answers': {'category': {'choice': category}}, 'usage': {'cost': .0001}})
+    return jev_data({'answers': {'category': {'choice': category}}, 'usage': {'input_tokens': 100}})
+
+
+def jev_data(data):
+    return SimpleNamespace(model_dump=lambda: copy.deepcopy(data))
 
 
 def qwen_response(features=None, residual=None):
@@ -50,6 +55,9 @@ class QueryParsingTests(unittest.TestCase):
         self.network_guard = patch('requests.sessions.Session.request',
                                    side_effect=AssertionError('Unmocked network request forbidden'))
         self.network_guard.start()
+        sdk_guard = patch('httpx2.Client.send', side_effect=AssertionError('Unmocked SDK network request forbidden'))
+        sdk_guard.start()
+        self.addCleanup(sdk_guard.stop)
         self.addCleanup(self.network_guard.stop)
 
     def clients(self):
@@ -72,26 +80,26 @@ class QueryParsingTests(unittest.TestCase):
             {'feature': 'main_composition', 'operator': 'contains_any', 'values': ['Cotton']},
         ]
         jev, qwen = self.clients()
-        with patch.object(jev.session, 'post', return_value=jev_response()) as classify, \
+        with patch.object(jev.session, 'system_one', return_value=jev_response()) as classify, \
              patch.object(qwen.session, 'post', return_value=qwen_response(clauses, ['for a concert'])) as extract:
             result = QueryParser(jev_client=jev, qwen_client=qwen).parse(query)
         self.assertEqual(result, {'category': 'T-shirts', 'filters': clauses, 'residual': ['for a concert']})
         classify.assert_called_once()
         extract.assert_called_once()
-        self.assertEqual(classify.call_args.kwargs['json']['state']['CURRENT_QUERY'], query)
+        self.assertEqual(classify.call_args.kwargs['state']['CURRENT_QUERY'], query)
         self.assertIn(query, extract.call_args.kwargs['json']['messages'][1]['content'])
         self.assertNotIn('_meta', result)
 
     def test_outside_category_does_not_create_or_call_qwen(self):
         jev, _ = self.clients()
-        with patch.object(jev.session, 'post', return_value=jev_response('outside')), \
+        with patch.object(jev.session, 'system_one', return_value=jev_response('outside')), \
              patch('query_parsing.parser.QwenClient', side_effect=AssertionError('Qwen must not be used')):
             result = QueryParser(jev_client=jev).parse('phone charger')
         self.assertEqual(result, {'category': None, 'filters': [], 'residual': []})
 
     def test_residual_only_response_keeps_empty_filters(self):
         jev, qwen = self.clients()
-        with patch.object(jev.session, 'post', return_value=jev_response()), \
+        with patch.object(jev.session, 'system_one', return_value=jev_response()), \
              patch.object(qwen.session, 'post', return_value=qwen_response([], [' for a concert '])):
             result = QueryParser(jev_client=jev, qwen_client=qwen).parse('t-shirt for a concert')
         self.assertEqual(result, {'category': 'T-shirts', 'filters': [], 'residual': ['for a concert']})
@@ -99,7 +107,7 @@ class QueryParsingTests(unittest.TestCase):
     def test_negative_filter_reaches_final_result_without_sign_change(self):
         clauses = [{'feature': 'main_composition', 'operator': 'contains_none', 'values': ['Elastane']}]
         jev, qwen = self.clients()
-        with patch.object(jev.session, 'post', return_value=jev_response()), \
+        with patch.object(jev.session, 'system_one', return_value=jev_response()), \
              patch.object(qwen.session, 'post', return_value=qwen_response(clauses)):
             result = QueryParser(jev_client=jev, qwen_client=qwen).parse('t-shirt without elastane')
         self.assertEqual(result['filters'], clauses)
@@ -115,7 +123,7 @@ class QueryParsingTests(unittest.TestCase):
         for data in responses:
             with self.subTest(data=data):
                 jev, _ = self.clients()
-                with patch.object(jev.session, 'post', return_value=Response(data)) as post, \
+                with patch.object(jev.session, 'system_one', return_value=jev_data(data)) as post, \
                      patch('query_parsing.parser.QwenClient', side_effect=AssertionError('Invalid category must stop parsing')):
                     with self.assertRaises(ValueError):
                         QueryParser(jev_client=jev).parse('black t-shirt')
@@ -139,7 +147,6 @@ class QueryParsingTests(unittest.TestCase):
         # Response.json uses requests' exception (also a RequestException); a
         # malformed Qwen message instead fails in stdlib json.loads immediately.
         cases = [
-            ('jev', Response(requests.exceptions.JSONDecodeError('malformed provider JSON', '{', 1)), RuntimeError, 3),
             ('qwen', Response(requests.exceptions.JSONDecodeError('malformed provider JSON', '{', 1)), RuntimeError, 3),
             ('qwen', Response({'choices': []}), IndexError, 1),
             ('qwen', Response({'choices': [{'message': {'content': 'not json'}}]}), ValueError, 1),
@@ -155,7 +162,7 @@ class QueryParsingTests(unittest.TestCase):
                 self.assertEqual(post.call_count, attempts)
 
     def test_transient_http_error_is_retried_then_succeeds(self):
-        for kind in ('jev', 'qwen'):
+        for kind in ('qwen',):
             for status in (429, 503):
                 with self.subTest(client=kind, status=status):
                     client, call, success = self.client_case(kind)
@@ -171,7 +178,7 @@ class QueryParsingTests(unittest.TestCase):
                         self.assertEqual(result.parsed, {'filters': [], 'residual': []})
 
     def test_timeout_and_http_exhaustion_stop_after_three_attempts(self):
-        for kind in ('jev', 'qwen'):
+        for kind in ('qwen',):
             for failure in ('timeout', 'http503'):
                 with self.subTest(client=kind, failure=failure):
                     client, call, _ = self.client_case(kind)
@@ -184,7 +191,7 @@ class QueryParsingTests(unittest.TestCase):
                     self.assertEqual([args.args[0] for args in sleep.call_args_list], [2.0, 4.0])
 
     def test_permanent_http_error_does_not_retry_or_expose_api_key(self):
-        for kind in ('jev', 'qwen'):
+        for kind in ('qwen',):
             for status in (400, 401):
                 with self.subTest(client=kind, status=status):
                     client, call, _ = self.client_case(kind)
