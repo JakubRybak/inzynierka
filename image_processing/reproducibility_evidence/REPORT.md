@@ -30,3 +30,15 @@ The existing seven image I/O tests passed. Both standalone experiment CLI import
 ## Scope
 
 This demonstrates 100% image/file repeatability for these inputs and this environment. It does not establish bitwise equality across hardware, library upgrades, other inputs or untested model paths. BiRefNet and U2-Net were not measured because their local checkpoints were unavailable. No model weights, prompts, inference steps, guidance, precision, blending or compression parameters were changed. Only RNG control and deterministic execution settings changed.
+
+## Canonical experiment outputs refreshed
+
+On 2026-12-14 all four enhancement variants were regenerated for the existing
+15 inputs (60 WebP files), using the original paths and report references.
+All 12 output files overlapping the original three-image validation matched
+the recorded hashes exactly. GrabCut was refreshed for all 100 background
+comparison products, with an exact second calculation of every mask.
+The other two background columns were preserved byte for byte. The shades
+report was regenerated and remained byte-identical. No experiment data was
+split into new result folders, and the 9,922-image pilot was not reprocessed.
+See `experiment_rerun.json` for the canonical output hashes and layout checks.
