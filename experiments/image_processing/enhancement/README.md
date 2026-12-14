@@ -11,7 +11,7 @@ This experiment compares four 4x upscaling methods on 15 FashionGen product phot
 | `dat2_gfpgan` | DAT-2 + GFPGAN | DAT-2 upscaling followed by RetinaFace detection, GFPGAN v1.4 restoration of aligned 512 × 512 face crops, and blending with an eroded, feathered ParseNet mask. If no face is detected, the DAT-2 result is returned. |
 | `sd_x4` | Stable Diffusion x4 | The `stabilityai/stable-diffusion-x4-upscaler` Diffusers pipeline, using 12 inference steps and a guidance scale of 6.0. Attention slicing, VAE slicing, and VAE tiling are enabled. |
 
-Stable Diffusion uses the prompt `high quality studio fashion catalog product photo, sharp fabric texture` and the negative prompt `blurry, low quality, distorted, artifacts, noisy`. No random seed is set, so regenerated images can differ between runs.
+Stable Diffusion uses the prompt `high quality studio fashion catalog product photo, sharp fabric texture` and the negative prompt `blurry, low quality, distorted, artifacts, noisy`. A stable seed derived from the input pixels is used for repeatable inference in the same environment.
 
 ## Directory structure
 

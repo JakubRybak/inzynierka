@@ -5,6 +5,8 @@ from abc import ABC, abstractmethod
 import torch
 from PIL import Image
 
+from ..reproducibility import configure
+
 
 class Upscaler(ABC):
     """A 4x image upscaler. Call `load()` once, then `upscale()` per image."""
@@ -14,6 +16,7 @@ class Upscaler(ABC):
 
     def load(self, device: torch.device) -> None:
         """Load model weights onto `device`. No-op for non-neural methods."""
+        configure()
         self.device = device
 
     def warmup(self, sample: Image.Image) -> None:

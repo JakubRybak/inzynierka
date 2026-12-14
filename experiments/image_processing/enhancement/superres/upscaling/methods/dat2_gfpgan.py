@@ -17,6 +17,7 @@ import torchvision.transforms.functional as TF
 from PIL import Image
 
 from ..weights import GFPGAN_V1_4, REALWEBPHOTO_DAT2
+from ..reproducibility import seed_image
 from .base import Upscaler
 from .spandrel_model import SpandrelUpscaler
 
@@ -110,6 +111,7 @@ class Dat2GfpganUpscaler(Upscaler):
         self.face_restorer.load(device)
 
     def upscale(self, image: Image.Image) -> Image.Image:
+        seed_image(image)
         upscaled = self.garment_upscaler.upscale(image)
         image_bgr = cv2.cvtColor(np.asarray(upscaled), cv2.COLOR_RGB2BGR)
         restored_bgr = self.face_restorer.restore(image_bgr)
