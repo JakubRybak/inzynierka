@@ -1,5 +1,26 @@
 # Dataset preparation
 
+## Download raw data
+
+Run either script from the repository root with Python 3.10+ and curl.
+No credentials are required.
+
+```sh
+python3 dataset_preparation/amazon_esci/download.py
+python3 dataset_preparation/fashiongen/download.py
+```
+
+The [Amazon ESCI](https://github.com/amazon-science/esci-data) script downloads
+the examples Parquet (~51 MB) to `data/raw/amazon_esci/`. The Fashion-Gen script
+downloads both HDF5 files from a [third-party mirror](https://huggingface.co/datasets/hieupth/fashiongen)
+to `data/raw/fashiongen/`. Use `--split train` (~14.39 GB) or `--split validation`
+(~1.79 GB) to download just one.
+
+Both scripts accept `--output DIR` for the dataset directory. Rerun to resume
+a partial download or verify existing files. Each script checks the size and
+SHA-256 against its pinned source before publishing the file. If a checksum
+fails, move the reported file aside before retrying.
+
 ## Fashion-Gen catalog
 
 `fashiongen/prepare_catalog.py` reads the original HDF5 datasets, selects clothing products,
@@ -22,7 +43,7 @@ source .venv/bin/activate
 pip install h5py numpy PyYAML
 ```
 
-Place the original HDF5 files in `data/raw/fashiongen/`. Activate the environment and run:
+After downloading both Fashion-Gen files, activate the environment and run:
 
 ```sh
 source .venv/bin/activate
