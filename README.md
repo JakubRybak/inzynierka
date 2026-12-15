@@ -102,7 +102,7 @@ contribute to the color set. The exact instruction is in
 Existing extraction outputs and reference annotations may contain historical
 keyword color assignments. They retain their original provenance. Run extraction
 under a new run name to regenerate product colors with the current rules; the
-pipeline rejects resuming an old run after code/configuration changes.
+pipeline checks inputs and configuration on resume. Use a new run name after changing algorithms.
 Manual annotations are retained as historical data and are not used by extraction.
 
 ## Automated tests

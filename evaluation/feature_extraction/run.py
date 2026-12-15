@@ -11,7 +11,7 @@ from .llm.evaluation import evaluate
 from .llm.prompt_builder import build_prompt
 from .metrics import summarize
 from .schema import load_schemas
-from .shared.common import BASE, ROOT, load_dataset, fingerprint, code_fingerprint, checks, freeze_manifest
+from .shared.common import BASE, ROOT, load_dataset, checks, freeze_manifest
 from .shared.storage import write_json
 
 
@@ -52,10 +52,8 @@ def prepare(output, budget):
         for path in images:
             image_hashes[path] = hashlib.sha256(Path(path).read_bytes()).hexdigest()
         jobs.append((row, original, prompt))
-    manifest = dict(dataset_sha256=fingerprint(rows), code_sha256=code_fingerprint(),
-        keywords_sha256=fingerprint(keywords), product_ids=[r['product']['product_id'] for r in rows],
-        configuration=cfg, references=False, image_hashes=image_hashes,
-        prompts_sha256=fingerprint([p for _, _, p in jobs]))
+    manifest = dict(product_ids=[r['product']['product_id'] for r in rows],
+        configuration=cfg, references=False, image_hashes=image_hashes)
     freeze_manifest(output, manifest)
     write_json(output / 'keywords/products.json', keywords)
     summary = summarize(keywords)

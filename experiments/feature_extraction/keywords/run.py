@@ -5,15 +5,14 @@ from pathlib import Path
 from ..schema import load_schemas
 from ..keywords.engine import load_config, extract_product
 from ..shared.storage import write_json
-from ..shared.common import BASE, DATASET, load_dataset, fingerprint, code_fingerprint, freeze_manifest, checks, metrics
+from ..shared.common import BASE, DATASET, load_dataset, freeze_manifest, checks, metrics
 
 
 def run(dataset, output):
     rows = load_dataset(dataset)
     schemas, _ = load_schemas()
     rules, _ = load_config(BASE / 'keywords/definitions', schemas)
-    manifest = dict(dataset_sha256=fingerprint(rows), code_sha256=code_fingerprint(),
-                    product_ids=[r['product']['product_id'] for r in rows], stage='keywords')
+    manifest = dict(product_ids=[r['product']['product_id'] for r in rows], stage='keywords')
     freeze_manifest(output, manifest)
     results = []
     for row in rows:

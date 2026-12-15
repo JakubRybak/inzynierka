@@ -32,7 +32,7 @@ or experimental code.
 
 ## Running the evaluation
 
-An independent copy of the code is in `keywords/`, `llm/`, and `shared/`. Source file hashes and the commit are recorded in `code_snapshot.json`. The configuration in `config/extraction.json` was copied from the saved `lite_low_medium` experiment: Gemini 3.5 Flash-Lite, thinking LOW, media resolution MEDIUM, temperature 0, no references, and a maximum of 32768 output tokens (including thinking). The client, rules, prompts, response schema, and validation are physical copies; changes to production or experiments do not change the evaluation.
+An independent copy of the code is in `keywords/`, `llm/`, and `shared/`. The configuration in `config/extraction.json` was copied from the saved `lite_low_medium` experiment: Gemini 3.5 Flash-Lite, thinking LOW, media resolution MEDIUM, temperature 0, no references, and a maximum of 32768 output tokens (including thinking). The client, rules, prompts, response schema, and validation are physical copies; changes to production or experiments do not change the evaluation.
 
 ```bash
 # Run and evaluate keywords, save LLM prompts; no API connection
@@ -52,9 +52,9 @@ An independent copy of the code is in `keywords/`, `llm/`, and `shared/`. Source
 
 The default directory is `results/lite_low_medium_unified`. The original
 `results/lite_low_medium` run predates the unified image paths and is retained
-for comparison. Start a fresh run with the new dataset fingerprint. Each run contains:
+for comparison. Use a new directory after changing algorithms, prompts or annotations. Each run contains:
 
-- `manifest.json`: hashes of the dataset, annotations, code, prompts, images, and rule predictions, plus configuration and budget. Changes to these inputs block resuming; retain the old run and select a new directory.
+- `manifest.json`: product IDs, image checksums, configuration and budget. Changes to these inputs block resuming; retain the old run and select a new directory.
 - `keywords/products.json` and `keywords/summary.json`: predictions, assignment sources, rule accuracy, and coverage. Results are not used to change annotations.
 - `llm/prompts/` and `llm/requests/`: exact prompts and a persistent record of every API attempt, response, tokens, and cost.
 - `llm/products.json` and `llm/summary.json`: evaluation of only the features missing after keywords; counts of received and valid responses, accuracy, F1, and costs.

@@ -1,9 +1,8 @@
 """Export comparable completed runs to one CSV; no inference."""
 import argparse
 import csv
-import warnings
 from pathlib import Path
-from ..shared.common import read_json, fingerprint, equal
+from ..shared.common import read_json, equal
 from .evaluation import summarize
 
 
@@ -55,7 +54,7 @@ def verify_run(folder, manifest, summary):
                 {'image_sha256': manifest['image_hashes'][p['local_image_path']]}
                 if 'local_image_path' in p else p for p in prompt['parts']]}
             prompts[pid] = prompt
-        identities[variant] = (configs[variant], fingerprint(prompts))
+        identities[variant] = (configs[variant], prompts)
     return identities
 
 
@@ -65,21 +64,15 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     records, expected = [], None
-    code_hash = None
     variant_identities = {}
     for folder in args.runs:
         manifest, summary = read_json(folder / 'manifest.json'), read_json(folder / 'summary.json')
-        identity = (manifest['dataset_sha256'], manifest['keywords_sha256'],
-                    sorted(manifest['product_ids']))
+        identity = sorted(manifest['product_ids'])
         if expected is not None and identity != expected:
-            raise ValueError('Runs must share dataset, keyword output and product IDs')
+            raise ValueError('Runs must share product IDs')
         expected = identity
         if not summary['complete']:
             raise ValueError(f'Incomplete run: {folder}')
-        if code_hash is not None and code_hash != manifest['code_sha256']:
-            warnings.warn('Run code hashes differ; checking saved metrics, configurations and target prompts.',
-                          stacklevel=2)
-        code_hash = manifest['code_sha256']
         identities = verify_run(folder, manifest, summary)
         for variant, identity in identities.items():
             if variant in variant_identities and variant_identities[variant] != identity:

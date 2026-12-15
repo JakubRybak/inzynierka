@@ -42,20 +42,6 @@ def load_settings(path=None):
     return settings
 
 
-def validate_batch_settings(settings):
-    batch = settings.get('batch', {})
-    bucket = batch.get('bucket')
-    if not isinstance(bucket, str) or not bucket or '/' in bucket:
-        raise ValueError('Set batch.bucket to an existing Cloud Storage bucket name without gs://')
-    prefix = batch.get('prefix')
-    if not isinstance(prefix, str) or not prefix.strip('/'):
-        raise ValueError('Set a nonempty batch.prefix')
-    for key in ('budget_usd', 'poll_seconds', 'input_usd_per_million', 'output_usd_per_million'):
-        value = batch.get(key)
-        if not isinstance(value, (int, float)) or not 0 < value < float('inf'):
-            raise ValueError(f'batch.{key} must be positive and finite')
-
-
 def add_selection_arguments(parser):
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument('--selection', type=Path, help='CSV listing the product IDs to process')

@@ -38,28 +38,3 @@ def validate_response(response, record):
     validate_features({k: v for k, v in merged.items() if v != 'outside_schema'}, schema,
                       complete=not outside)
     return merged
-
-
-def merge_result(original, response, metadata):
-    import copy
-    merged = validate_response(response, original)
-    record = copy.deepcopy(original)
-    record.update(product_status=response['product_status'], product_reason=response['product_reason'],
-                  outside_schema_reasons=response.get('outside_schema_reasons', {}), llm_metadata=metadata,
-                  annotation_origin='llm')
-    if merged is None:
-        record['status'] = 'needs_review'
-        return record
-    for feature, value in response['features'].items():
-        unresolved = value == 'outside_schema'
-        record['feature_metadata'][feature] = {
-            'status': 'outside_schema' if unresolved else 'assigned', 'source': 'llm',
-            'strategy': 'structured_output',
-            'evidence': {'call_id': metadata['call_id'],
-                         **({'reason': response['outside_schema_reasons'][feature]} if unresolved else {})}}
-        if not unresolved:
-            record['features'][feature] = value
-    record['status'] = 'pending' if response.get('outside_schema_reasons') else 'ready'
-    if any(record['features'].get(k) != v for k, v in original['features'].items()):
-        raise ValueError('Keyword assignment changed')
-    return record

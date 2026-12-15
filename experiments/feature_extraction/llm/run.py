@@ -10,7 +10,7 @@ from ..shared.data import load_inputs
 from .client import APIError, ExtractionClient
 from .prompt_builder import build_prompt
 from .references import ReferenceBank
-from ..shared.common import BASE, DATASET, read_json, load_dataset, fingerprint, code_fingerprint, freeze_manifest
+from ..shared.common import BASE, DATASET, read_json, load_dataset, freeze_manifest
 from .evaluation import evaluate, summarize
 
 
@@ -34,11 +34,6 @@ def configurations(matrix, names, resolutions, settings):
 
 
 def load_keyword_output(folder, rows):
-    manifest = read_json(folder / 'manifest.json')
-    if manifest['dataset_sha256'] != fingerprint(rows):
-        raise ValueError('Keyword output uses a different dataset or annotations')
-    if manifest['code_sha256'] != code_fingerprint():
-        raise ValueError('Code or definitions changed since keyword extraction; regenerate keyword output')
     records = read_json(folder / 'products.json')
     ids = [r['product_id'] for r in records]
     expected_ids = {r['product']['product_id'] for r in rows}
@@ -49,7 +44,7 @@ def load_keyword_output(folder, rows):
         product = row['product']; pred = result[product['product_id']]
         if (pred['product_id'], pred['category'], pred['section']) != (product['product_id'], product['category'], product['section']):
             raise ValueError('Keyword identity mismatch')
-    return result, fingerprint(records)
+    return result
 
 
 def reference_bank(settings, rows, folder):
@@ -72,7 +67,7 @@ def spent(folder):
 
 def prepare(args):
     rows = load_dataset(args.dataset)
-    keywords, keyword_hash = load_keyword_output(args.keywords, rows)
+    keywords = load_keyword_output(args.keywords, rows)
     if args.limit_per_category:
         counts = {}
         subset = []
@@ -111,14 +106,12 @@ def prepare(args):
                         image_hashes[path] = hashlib.sha256(Path(path).read_bytes()).hexdigest()
             jobs.append((row, original, prompt, {'neighbors': neighbors, 'references_enabled': args.references}))
         plan.append((name, config, jobs))
-    manifest = dict(dataset_sha256=fingerprint(rows), keywords_sha256=keyword_hash,
-                    code_sha256=code_fingerprint(), references=args.references,
+    manifest = dict(references=args.references,
                     product_ids=[r['product']['product_id'] for r in subset],
                     llm_product_ids=[original['product_id'] for _, original, _, _ in plan[0][2]] if plan else [],
                     budget_usd=args.budget_usd, matrix=matrix,
                     configurations=[{'name': n, 'config': c} for n, c, _ in plan],
-                    image_hashes=image_hashes,
-                    prompts_sha256=fingerprint([[n, [p for _, _, p, _ in jobs]] for n, _, jobs in plan]))
+                    image_hashes=image_hashes)
     freeze_manifest(args.output, manifest)
     for name, _, jobs in plan:
         for row, _, prompt, context in jobs:
