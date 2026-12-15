@@ -1,16 +1,33 @@
 # Query parsing evaluation
 
-A standalone physical copy of the parser from `experiments/query_parsing`, with schemas and feature definitions copied from `feature_extraction/`. The runtime does not import code or prompts from these directories; only API authentication from the root `.env` or environment variables and Python libraries are shared.
+This standalone evaluation runs only **full_qwen**. Jev 1.14 classifies each
+query. For queries inside the catalog, Qwen 3.8 27B on Cerebras extracts filters,
+brand, price and residual concepts with temperature 0 and reasoning effort
+`none`. An outside prediction skips Qwen and returns empty filters and residuals.
+Prompts, examples, schemas and feature definitions are local to this directory.
 
-The method is fixed in `run.py`: **full_qwen**, which classifies the category using Jev 1.14, then extracts filters and residual using Qwen 3.8 27B on Cerebras, with temperature 0 and reasoning_effort none. Other implementations are retained in the source copy for compatibility; the evaluation runner does not execute them.
+The 100 annotated queries in `test_100_seed42.csv` were sampled from the
+experimental pool after excluding the previous 50 queries. The samples are
+disjoint by text but share the same source. The runner checks uniqueness and
+rejects overlap with few-shot examples.
 
-The `test_100_seed42.csv` dataset contains 100 queries sampled from the old pool, excluding the previous 50. It is a disjoint text sample, not a newly written dataset independent of earlier development. Expected responses come from the experimental pool. Neither they nor the prompts are changed after reviewing the results. Pre-execution checks reject overlap with few-shot examples.
+From the repository root, install the dependencies and validate the sample offline.
 
-```bash
-# Validate inputs, without API calls
+```sh
+.venv/bin/python -m pip install -r evaluation/query_parsing/requirements.txt
 .venv/bin/python -m evaluation.query_parsing.run
-# Paid execution; checkpoint after each query
+```
+
+For paid execution, set `TYPESAFE_API_KEY` and `CEREBRAS_API_KEY` in the
+environment or the repository's `.env` file.
+
+```sh
 .venv/bin/python -m evaluation.query_parsing.run --execute
 ```
 
-Results are in `results/evaluation_100.json`. Resuming reuses saved stages. The USD 1 limit in the copied runner applies to the Jev client; Qwen cost is reported separately and is not covered by this limit. Clients also warm up connections, and the cost of this is excluded from query metrics. Extraction code and prompts remain as in the sources, except for schema and definition locations in `core/catalog.py`.
+The runner saves each completed stage to `results/evaluation_100.json`.
+A complete checkpoint, including the published one, reuses all responses and
+recalculates the metrics without API requests. To start a new measurement,
+preserve the existing file elsewhere first. A mismatched checkpoint is rejected.
+The USD 1 budget applies to Jev only. Qwen costs are reported separately.
+Warmup calls are excluded from per-query metrics.

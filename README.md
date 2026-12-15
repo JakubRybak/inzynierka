@@ -132,9 +132,10 @@ python3 -m venv .venv
   -r feature_extraction/requirements.txt \
   -r experiments/query_parsing/requirements.txt \
   -r experiments/feature_extraction/requirements.txt \
-  -r evaluation/feature_extraction/requirements.txt
+  -r evaluation/feature_extraction/requirements.txt \
+  -r evaluation/query_parsing/requirements.txt
 ```
 
 Each invocation writes `test_reports/unittest.log` and `test_reports/summary.json`, including test counts per module, failures, errors, skipped tests, duration and test-source hashes. Reports are generated locally and ignored by Git. Use `--report-dir <directory>` to retain separate runs. The command exits nonzero when tests fail. Counts refer to test methods; methods using `subTest` cover multiple inputs.
 
-Production suites are in `query_parsing/tests/`, `dataset_preparation/tests/`, `image_processing/tests/` and `feature_extraction/tests/`. Tooling suites remain in `experiments/query_parsing/tests/`, `experiments/feature_extraction/tests/` and `evaluation/feature_extraction/tests/`; these are reported separately by module and do not imply coverage of production copies.
+Production suites are in `query_parsing/tests/`, `dataset_preparation/tests/`, `image_processing/tests/` and `feature_extraction/tests/`. Tooling suites remain in `experiments/query_parsing/tests/`, `experiments/feature_extraction/tests/`, `evaluation/feature_extraction/tests/` and `evaluation/query_parsing/tests/`; these are reported separately by module and do not imply coverage of production copies.

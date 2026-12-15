@@ -13,14 +13,6 @@ def allowed_values(definition):
     return set(definition['values'])
 
 
-def is_multi_value(definition):
-    return definition['type'] == 'multi_choice'
-
-
-def list_constraints(definition):
-    return definition.get('exclusive_values', []), definition['max_items']
-
-
 def validate_definition(name, definition, previous):
     kind = definition.get('type')
     if kind not in TYPES:
