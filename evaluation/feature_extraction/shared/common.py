@@ -1,5 +1,4 @@
-"""Dataset contracts, fingerprints and feature-level evaluation."""
-import hashlib
+"""Dataset contracts and feature-level evaluation."""
 import json
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -14,21 +13,6 @@ DATASET = BASE / 'dataset/products.json'
 
 def read_json(path):
     return json.loads(Path(path).read_text())
-
-
-def fingerprint(value):
-    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
-
-
-def code_fingerprint():
-    paths = [p for p in BASE.rglob('*')
-             if p.is_file() and p.suffix in {'.py', '.yaml', '.json', '.txt'}
-             and 'results' not in p.relative_to(BASE).parts
-             and 'dataset' not in p.relative_to(BASE).parts
-             and '__pycache__' not in p.parts]
-    return fingerprint({str(p.relative_to(BASE)): hashlib.sha256(p.read_bytes()).hexdigest()
-                        for p in sorted(paths)})
-
 
 
 def load_dataset(path=DATASET):
@@ -52,7 +36,7 @@ def load_dataset(path=DATASET):
 def freeze_manifest(folder, manifest):
     path = Path(folder) / 'manifest.json'
     if path.exists() and read_json(path) != manifest:
-        raise ValueError('Run inputs or code changed; choose a new output directory')
+        raise ValueError('Run inputs changed; choose a new output directory')
     write_json(path, manifest)
 
 

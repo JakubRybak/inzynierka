@@ -7,7 +7,6 @@ import unittest
 from unittest.mock import patch
 
 from experiments.feature_extraction.llm import run
-from experiments.feature_extraction.shared.common import fingerprint
 from experiments.feature_extraction.shared.storage import write_json
 
 
@@ -25,7 +24,6 @@ class PreparationTests(unittest.TestCase):
             folder = Path(tmp)
             keywords = folder / 'keywords'
             write_json(keywords / 'products.json', records)
-            write_json(keywords / 'manifest.json', dict(dataset_sha256=fingerprint(rows), code_sha256='frozen'))
             matrix = folder / 'variants.json'
             write_json(matrix, dict(variants=[dict(name='lite_low', model='test', thinking_level='LOW')],
                                     media_resolutions=['MEDIUM']))
@@ -35,7 +33,6 @@ class PreparationTests(unittest.TestCase):
             settings = dict(dataset=str(folder), api=dict(temperature=0))
             prompt = dict(parts=[], generation_config={})
             with patch.object(run, 'load_dataset', return_value=rows), \
-                 patch.object(run, 'code_fingerprint', return_value='frozen'), \
                  patch.object(run, 'load_settings', return_value=settings), \
                  patch.object(run, 'build_prompt', return_value=prompt) as build:
                 plan = run.prepare(args)

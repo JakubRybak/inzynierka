@@ -25,9 +25,9 @@ fails, move the reported file aside before retrying.
 
 `fashiongen/prepare_catalog.py` reads the original HDF5 datasets, selects clothing products,
 assigns project categories using `fashiongen/fashiongen_taxonomy.yaml`, and exports
-product/image CSV manifests and lossless PNG images. Train and validation remain
-separate. Product descriptions and other metadata come from the first row of each
-product; each source image is linked by product ID and pose.
+one catalog with lossless PNG images from both train and validation.
+Product descriptions and metadata come from the first row of each product.
+Each image is linked by product ID and pose.
 
 The taxonomy defines source category mappings, conditional name/description rules
 and source exclusions. Product feature extraction is handled by `feature_extraction/`.
@@ -64,16 +64,16 @@ or both input splits. `--metadata-only` skips PNG export and leaves image paths 
 
 ```text
 data/processed/fashiongen/
-├── products_train.csv
-├── products_validation.csv
-├── images_train.csv
-├── images_validation.csv
-└── images/
-    ├── train/<product_id>/
-    └── validation/<product_id>/
+├── products.csv
+├── images.csv
+└── images/<product_id>/<image_id>.png
 ```
 
-Each product CSV contains one row per product. `section` and `category` use the
+Both manifests record the original HDF5 partition in `source_split` for provenance.
+All consumers join on `product_id`. The output can contain the tracked pilot and
+repository placeholders. Existing catalogs are never overwritten.
+
+The product CSV contains one row per product. `section` and `category` use the
 project taxonomy; `original_section` and `original_category` retain the source
 category and subcategory. Image manifests connect PNG files to their product ID,
 pose and image ID. Source HDF5 files stay in `data/raw/fashiongen/`.
@@ -95,5 +95,8 @@ python dataset_preparation/amazon_esci/export_query_candidates.py \
   --category bodysuits
 ```
 
-Available keyword groups are `t-shirts` (the default), `polos`, `tank-tops`, and
-`bodysuits`. Pass the input Parquet and output CSV paths as positional arguments.
+The default group is `t-shirts`. Run
+`python dataset_preparation/amazon_esci/export_query_candidates.py --help`
+to list all supported groups. These CSVs contain unannotated candidates.
+The query benchmark samples the annotated CSVs included under
+`experiments/query_parsing/benchmark/queries/`.

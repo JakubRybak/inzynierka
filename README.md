@@ -9,7 +9,7 @@ taxonomy is defined in
 
 1. [Dataset preparation](dataset_preparation/README.md) selects clothing products
    from Fashion-Gen HDF5, assigns project categories, and exports images and CSV
-   manifests while preserving train and validation as separate source files.
+   manifests in one catalog with source provenance for each row.
    It also exports query candidates from Amazon ESCI.
 2. [Feature extraction](feature_extraction/README.md) assigns attributes using
    keyword rules and completes missing values with Gemini structured output.
@@ -74,8 +74,14 @@ git lfs install
 git lfs pull
 ```
 
-Original Fashion-Gen HDF5 files and generated full-catalog manifests must be
-transferred separately or rebuilt. `feature_extraction/artifacts/` contains local
+Before running feature extraction experiments, evaluation or the full test suite,
+follow the [download and catalog instructions](dataset_preparation/README.md).
+Use both Fashion-Gen inputs and export PNGs. The two HDF5 files produce a single
+`products.csv`, a single `images.csv` and `images/<product_id>/` directories.
+The pilot alone lacks the original images required by the evaluation tests.
+The repository includes the annotated samples for both research tasks.
+
+`feature_extraction/artifacts/` contains local
 outputs, request logs, and embedding caches and is also ignored.
 
 On the original workspace, the previous project layout is preserved in the
@@ -96,7 +102,7 @@ contribute to the color set. The exact instruction is in
 Existing extraction outputs and reference annotations may contain historical
 keyword color assignments. They retain their original provenance. Run extraction
 under a new run name to regenerate product colors with the current rules; the
-pipeline rejects resuming an old run after code/configuration changes.
+pipeline checks inputs and configuration on resume. Use a new run name after changing algorithms.
 Manual annotations are retained as historical data and are not used by extraction.
 
 ## Automated tests
@@ -126,9 +132,10 @@ python3 -m venv .venv
   -r feature_extraction/requirements.txt \
   -r experiments/query_parsing/requirements.txt \
   -r experiments/feature_extraction/requirements.txt \
-  -r evaluation/feature_extraction/requirements.txt
+  -r evaluation/feature_extraction/requirements.txt \
+  -r evaluation/query_parsing/requirements.txt
 ```
 
 Each invocation writes `test_reports/unittest.log` and `test_reports/summary.json`, including test counts per module, failures, errors, skipped tests, duration and test-source hashes. Reports are generated locally and ignored by Git. Use `--report-dir <directory>` to retain separate runs. The command exits nonzero when tests fail. Counts refer to test methods; methods using `subTest` cover multiple inputs.
 
-Production suites are in `query_parsing/tests/`, `dataset_preparation/tests/`, `image_processing/tests/` and `feature_extraction/tests/`. Tooling suites remain in `experiments/query_parsing/tests/`, `experiments/feature_extraction/tests/` and `evaluation/feature_extraction/tests/`; these are reported separately by module and do not imply coverage of production copies.
+Production suites are in `query_parsing/tests/`, `dataset_preparation/tests/`, `image_processing/tests/` and `feature_extraction/tests/`. Tooling suites remain in `experiments/query_parsing/tests/`, `experiments/feature_extraction/tests/`, `evaluation/feature_extraction/tests/` and `evaluation/query_parsing/tests/`; these are reported separately by module and do not imply coverage of production copies.

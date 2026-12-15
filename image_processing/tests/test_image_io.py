@@ -39,10 +39,9 @@ class ImageIOTests(unittest.TestCase):
                 path = catalog / row['image_path']
                 path.parent.mkdir(exist_ok=True)
                 path.touch()
-            for split, subset in [('train', rows[:2]), ('validation', rows[2:])]:
-                with (catalog / f'images_{split}.csv').open('w', newline='') as stream:
-                    writer = csv.DictWriter(stream, fieldnames=['product_id', 'pose', 'image_path'])
-                    writer.writeheader(); writer.writerows(subset)
+            with (catalog / 'images.csv').open('w', newline='') as stream:
+                writer = csv.DictWriter(stream, fieldnames=['product_id', 'pose', 'image_path'])
+                writer.writeheader(); writer.writerows(rows)
             self.assertEqual(select_images(['b', 'a'], catalog, all_images=False),
                              [Path('images/b_id_gridfs_1.png'), Path('images/a_id_gridfs_1.png')])
             self.assertEqual(select_images(['a'], catalog, all_images=True),

@@ -1,6 +1,8 @@
 # Feature extraction experiments
 
-The experiment code is a standalone copy of the implementation, frozen on December 6, 2026, and later extended with a standalone embedding builder. It does not import code from the production `feature_extraction/` package or read its configuration, dictionaries, prompts, references, or embeddings. The `config/snapshot.json` file records the source commit and hashes of the copied files.
+The experiment code is a standalone copy of the implementation, frozen on December 6, 2026, and later extended with a standalone embedding builder. It does not import code from the production `feature_extraction/` package or read its configuration, dictionaries, prompts, references, or embeddings.
+
+The archived baseline and LLM results predate the unified image paths. Run keywords first in the new default directory `keywords/results/new_run` before running LLM comparisons.
 
 Both stages use the same frozen sample: **220 products, 10 for each of the 22 categories**.
 
@@ -20,7 +22,7 @@ feature_extraction/
 │   └── results/           # separate result directories
 ├── embeddings/            # standalone image and text embedding generation
 ├── schema/                # local feature contracts
-├── config/                # extraction.yaml, variants.json, snapshot.json
+├── config/                # extraction.yaml, variants.json
 ├── requirements.txt       # library dependencies
 └── shared/                # data, configuration, validation, storage, and metrics
 ```
@@ -39,7 +41,7 @@ From the repository root:
 .venv/bin/python -m experiments.feature_extraction.keywords.run
 ```
 
-The runner uses a local, frozen copy of `extract_product`. It saves `products.json`, `summary.json`, and `manifest.json` in `keywords/results/baseline`. It evaluates the entire deterministic stage, separating the `keyword`, `parser`, `source_column`, `default`, and `derived_rule` sources. It reports coverage, accuracy of assigned values, and accuracy across all features, including breakdowns by category and feature. An unassigned value is not a correct answer.
+The runner uses a local, frozen copy of `extract_product`. It saves `products.json`, `summary.json`, and `manifest.json` in `keywords/results/new_run`. It evaluates the entire deterministic stage, separating the `keyword`, `parser`, `source_column`, `default`, and `derived_rule` sources. It reports coverage, accuracy of assigned values, and accuracy across all features, including breakdowns by category and feature. An unassigned value is not a correct answer.
 
 Products excluded by keywords remain in the results of this stage with their reasons
 for exclusion. They do not block the LLM comparison: the runner skips their calls and
@@ -53,7 +55,7 @@ The new runner does not use old predictions to generate new results. The LLM run
 
 Configurations: Flash-Lite 3.5 MINIMAL, LOW, MEDIUM, and Flash 3.8 LOW, each with LOW and MEDIUM media resolution. The LLM receives only features left unresolved in the saved keyword results. The copied definitions, response schema, system instruction, and all product images are retained. The variant without references removes only the reference examples and their introduction. Embeddings are not required.
 
-The commands below show how to prepare and execute a run. A new experiment requires a new output directory and keyword results compatible with the current code. The saved `no_references` run has a historical code hash from before the embedding module was added, so the current runner will refuse to resume it.
+The commands below show how to prepare and execute a run. A new experiment requires a new output directory and keyword results compatible with the current code.
 
 First generate keyword results compatible with the current code in a new directory:
 
@@ -106,12 +108,12 @@ Runs with compatible manifests can be compared as follows:
 
 ```bash
 .venv/bin/python -m experiments.feature_extraction.llm.compare \
-  experiments/feature_extraction/llm/results/no_references \
-  experiments/feature_extraction/llm/results/with_references \
-  --output experiments/feature_extraction/llm/results/comparison.csv
+  experiments/feature_extraction/llm/results/no_references_new_run \
+  experiments/feature_extraction/llm/results/with_references_new_run \
+  --output experiments/feature_extraction/llm/results/comparison_new_run.csv
 ```
 
-The comparison requires matching dataset and keyword result hashes and identical product IDs. The script recalculates the saved metrics and checks feature scoring. For the same variant name, it requires identical model configuration and target prompts: the system instruction, definitions, response schema, product data, and image contents. When comparing runs with references, it ignores only the explicit reference example block. A difference in the hash of the entire code produces a warning but does not block the export. Historical manifests remain unchanged.
+The comparison requires matching product IDs. The script recalculates the saved metrics and checks feature scoring. For the same variant name, it requires identical model configuration and target prompts: the system instruction, definitions, response schema, product data, and image contents. When comparing runs with references, it ignores only the explicit reference example block.
 
 A combined comparison of the saved runs is available in `llm/results/comparison.csv`.
 
@@ -137,7 +139,7 @@ In this configuration, references reduced accuracy by 1.30 percentage points. Th
 - The standard runner executes requests sequentially. When resuming the saved benchmark without references, up to four configurations were processed in parallel. The default is one attempt per product/configuration, with no automatic paid response repairs.
 - `--budget-usd` is a shared limit for all configurations in the run directory, including retained reservations. The cost of the maximum output is reserved before each request. The limit may stop a run before its actual cost reaches the limit.
 - Pricing is explicitly listed in `config/variants.json`; update it before a new run. The Flash 3.8 rate is promotional through December 31, 2026. Cost is calculated from token metadata, excluding VAT and embeddings; it is not read from an invoice.
-- The manifest prevents changes to the dataset, annotations, code, settings, prompts, or images when resuming. Changes require a new directory. After changing the experiment code, regenerate the keyword results in a new directory as well. Changes to production code do not affect the experiment fingerprint.
+- The manifest checks product IDs, configuration and image contents. Use a new directory when changing algorithms, annotations, keyword inputs or prompts.
 - Completed responses are loaded from disk without additional charges. Invalid JSON is retained and scored as incorrect. Transport, authentication, or budget errors stop processing; calls with uncertain outcomes require inspection before resuming.
 
 ## Standalone scope

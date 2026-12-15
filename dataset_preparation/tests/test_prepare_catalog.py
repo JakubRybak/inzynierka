@@ -121,16 +121,23 @@ class PrepareCatalogTests(unittest.TestCase):
                 'composition': ['100% cotton.'] * 3,
                 'description': ['Opis, z przecinkiem\ni nową linią'] * 2 + ['Blue shirt'],
             }
-            with h5py.File(source, 'w') as stream:
-                for key, values in metadata.items():
-                    stream.create_dataset('input_' + key, data=np.asarray([v.encode('utf-8') for v in values]))
-                stream.create_dataset('input_image', data=pixels)
+            inputs = [('train', source), ('validation', folder / 'validation.h5')]
+            for (_, path), subset in zip(inputs, (slice(2), slice(2, None))):
+                with h5py.File(path, 'w') as stream:
+                    for key, values in metadata.items():
+                        stream.create_dataset('input_' + key, data=np.asarray([v.encode() for v in values[subset]]))
+                    stream.create_dataset('input_image', data=pixels[subset])
             output = folder / 'catalog'
-            build([('train', source)], taxonomy, output)
-            with (output / 'products_train.csv').open(encoding='utf-8', newline='') as stream:
+            (output / 'pilot_9922').mkdir(parents=True)
+            with self.assertRaisesRegex(ValueError, 'multiple inputs'):
+                build([('train', source), ('validation', source)], taxonomy, output)
+            build(inputs, taxonomy, output)
+            with (output / 'products.csv').open(encoding='utf-8', newline='') as stream:
                 products = list(csv.DictReader(stream))
-            with (output / 'images_train.csv').open(encoding='utf-8', newline='') as stream:
+            with (output / 'images.csv').open(encoding='utf-8', newline='') as stream:
                 images = list(csv.DictReader(stream))
+            self.assertEqual([p['source_split'] for p in products], ['train', 'validation'])
+            self.assertEqual([i['source_split'] for i in images], ['train', 'train', 'validation'])
             self.assertEqual([p['product_id'] for p in products], ['001', '002'])
             self.assertEqual([p['image_count'] for p in products], ['2', '1'])
             self.assertEqual(products[0]['name'], 'Biała koszulka')
@@ -138,15 +145,16 @@ class PrepareCatalogTests(unittest.TestCase):
             self.assertTrue(all(p['section'] == 'Tops' and p['category'] == 'T-shirts' for p in products))
             self.assertEqual([(i['product_id'], i['pose']) for i in images],
                              [('001', 'id_gridfs_1'), ('001', 'id_gridfs_3'), ('002', 'id_gridfs_1')])
+            self.assertEqual({p.name for p in (output / 'images').iterdir()}, {'001', '002'})
             for row, expected in zip(images, pixels):
-                self.assertTrue(row['image_path'].startswith(f"images/train/{row['product_id']}/"))
+                self.assertTrue(row['image_path'].startswith(f"images/{row['product_id']}/"))
                 with Image.open(output / row['image_path']) as image:
                     np.testing.assert_array_equal(np.asarray(image), expected)
             # A second build cannot overwrite a previously generated catalog.
-            previous = (output / 'products_train.csv').read_bytes()
+            previous = (output / 'products.csv').read_bytes()
             with self.assertRaisesRegex(ValueError, 'must be empty'):
                 build([('train', source)], taxonomy, output)
-            self.assertEqual((output / 'products_train.csv').read_bytes(), previous)
+            self.assertEqual((output / 'products.csv').read_bytes(), previous)
 
 
 if __name__ == '__main__':

@@ -128,7 +128,7 @@ def build(inputs, taxonomy, output, export_images=True):
                     continue
                 record['original_section'] = record.pop('category')
                 record['original_category'] = record.pop('subcategory')
-                record.update(product_id=product_id, split=split,
+                record.update(product_id=product_id, source_split=split,
                               section=section, category=category)
                 unique_poses = {}
                 for row in rows:
@@ -141,16 +141,14 @@ def build(inputs, taxonomy, output, export_images=True):
                         continue
                     unique_poses[pose] = row
                     image_id = f'{product_id}_{pose}'
-                    relative = Path('images') / split / product_id / f'{image_id}.png'
-                    images.append({'image_id': image_id, 'product_id': product_id, 'split': split,
+                    relative = Path('images') / product_id / f'{image_id}.png'
+                    images.append({'image_id': image_id, 'product_id': product_id, 'source_split': split,
                                    'source_h5': str(source), 'source_row': row, 'pose': pose,
                                    'image_path': relative.as_posix() if export_images else ''})
                 record['image_count'] = len(unique_poses)
                 products.append(record)
     # Validate all metadata before producing output or exporting pixels.
-    if output.exists() and any(output.iterdir()):
-        raise ValueError(f'Output directory must be empty: {output}')
-    output.mkdir(parents=True, exist_ok=True)
+    prepare_output(output)
     if export_images:
         by_source = {}
         for image in images:
@@ -161,15 +159,22 @@ def build(inputs, taxonomy, output, export_images=True):
                     write_png(output / image['image_path'], file['input_image'][image['source_row']])
                     if index % 5000 == 0:
                         print(f'Exported {index}/{len(entries)} images from {Path(source).name}', flush=True)
+    write_catalog(output, products, images)
+
+
+def prepare_output(output):
+    if output.exists() and any(p.name not in {'.gitkeep', 'pilot_9922', '.DS_Store'} for p in output.iterdir()):
+        raise ValueError(f'Output directory must be empty: {output}')
+    output.mkdir(parents=True, exist_ok=True)
+
+
+def write_catalog(output, products, images):
     fields = ['product_id', 'section', 'category', 'image_count'] + [
         {'category': 'original_section', 'subcategory': 'original_category'}.get(f, f)
         for f in FIELDS if f not in ('productID', 'pose')]
-    for split, _ in inputs:
-        write_csv(output / f'products_{split}.csv',
-                  [p for p in products if p['split'] == split], fields)
-        write_csv(output / f'images_{split}.csv',
-                  [image for image in images if image['split'] == split],
-                  ['image_id', 'product_id', 'pose', 'image_path'])
+    write_csv(output / 'products.csv', products, fields + ['source_split'])
+    write_csv(output / 'images.csv', images,
+              ['image_id', 'product_id', 'pose', 'image_path', 'source_split'])
     print(f'Saved {len(products)} products and {len(images)} image references to {output}')
 
 

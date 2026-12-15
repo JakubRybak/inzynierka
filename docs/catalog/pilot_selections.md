@@ -2,8 +2,9 @@
 
 The [selection CSV](../../data/processed/fashiongen/pilot_9922/selection.csv) lists one row per product. The selection keeps fewer than 10,000 products and follows these rules:
 
-- Only the train split is used. Products that keyword extraction marks as `excluded`
-  are not eligible, so the selection matches the searchable catalog.
+- This published sample was drawn from the original train partition after
+  excluding products rejected by keyword extraction. The full catalog includes
+  both train and validation. Load the selection CSV to reproduce the pilot.
 - Bodysuits, Cargo Pants, Dresses, Polos, Trench Coats and Vests are complete. Dresses
   is the complete large category, so ranking can be evaluated on a full candidate set.
 - T-shirts have 1,000 products, Blouses and Cardigans 300, Tank tops & Camisoles 309
@@ -48,9 +49,7 @@ Eligible counts are train products that are not excluded.
 ### Running
 
 Set `selection: data/processed/fashiongen/pilot_9922/selection.csv` and list all 22
-categories in `categories`. Keep `splits: [train, validation]`: the selection contains
-only train products, but six Sweaters references come from the validation split and
-the reference bank loads every reference of the selected categories.
+categories in `categories`. The unified catalog includes both source files.
 
 ### Limitations
 

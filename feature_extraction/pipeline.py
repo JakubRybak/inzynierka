@@ -45,16 +45,16 @@ def extract(settings, folder, stage, execute, mode, catalog):
                                      schemas[(source[pid]['section'], source[pid]['category'])])
                 for pid in ids}
     validate(list(keywords.values()), schemas)
-    # Hash all source evidence and code that can change prompt selection or output.
+    # Check input data, prompt resources and configuration when resuming.
     evidence_ids = set(ids)
-    files = sorted(p for p in BASE.rglob('*.py') if p.relative_to(BASE).parts[0] not in {'embeddings', 'tests'}) + sorted((BASE / 'llm/prompts').glob('*.txt'))
+    files = sorted((BASE / 'llm/prompts').glob('*.txt'))
     files += sorted((BASE / 'llm/prompts').rglob('*.json')) + sorted((BASE / 'keywords/definitions').rglob('*.yaml'))
     files += sorted((BASE / 'schema').rglob('*.yaml'))
     provenance = {'settings': settings, 'ids': ids,
                   'source': {pid: source[pid] for pid in sorted(evidence_ids)},
                   'images': {pid: [{**r, 'sha256': digest(Path(r['path']).read_bytes())} for r in images.get(pid, [])]
                              for pid in sorted(evidence_ids)},
-                  'code': {str(p.relative_to(BASE)): digest(p.read_bytes()) for p in files}}
+                  'resources': {str(p.relative_to(BASE)): digest(p.read_bytes()) for p in files}}
     snapshot = folder / 'config.json'
     saved_snapshot = json.loads(snapshot.read_text()) if snapshot.exists() else None
     provenance['settings'] = {k: v for k, v in settings.items() if k != 'batch'}
