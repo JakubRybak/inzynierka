@@ -9,7 +9,7 @@ taxonomy is defined in
 
 1. [Dataset preparation](dataset_preparation/README.md) selects clothing products
    from Fashion-Gen HDF5, assigns project categories, and exports images and CSV
-   manifests while preserving train and validation as separate source files.
+   manifests in one catalog with source provenance for each row.
    It also exports query candidates from Amazon ESCI.
 2. [Feature extraction](feature_extraction/README.md) assigns attributes using
    keyword rules and completes missing values with Gemini structured output.

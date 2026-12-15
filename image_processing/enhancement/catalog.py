@@ -49,18 +49,17 @@ def read_product_ids(path: Path) -> list[str]:
 
 def select_images(product_ids: list[str], catalog: Path, *, all_images: bool) -> list[Path]:
     selected: dict[str, dict[str, Path]] = {product_id: {} for product_id in product_ids}
-    for split in ("train", "validation"):
-        with (catalog / f"images_{split}.csv").open(encoding="utf-8-sig", newline="") as handle:
-            for row in csv.DictReader(handle):
-                images = selected.get(row["product_id"])
-                pose = row["pose"]
-                if images is None or (not all_images and pose != MAIN_POSE):
-                    continue
-                relative = Path(row["image_path"])
-                if not row["image_path"] or relative.is_absolute() or ".." in relative.parts:
-                    raise ValueError(f"Invalid image path for product {row['product_id']}: {row['image_path']!r}")
-                if images.setdefault(pose, relative) != relative:
-                    raise ValueError(f"Ambiguous image for product {row['product_id']}, pose {pose}")
+    with (catalog / "images.csv").open(encoding="utf-8-sig", newline="") as handle:
+        for row in csv.DictReader(handle):
+            images = selected.get(row["product_id"])
+            pose = row["pose"]
+            if images is None or (not all_images and pose != MAIN_POSE):
+                continue
+            relative = Path(row["image_path"])
+            if not row["image_path"] or relative.is_absolute() or ".." in relative.parts:
+                raise ValueError(f"Invalid image path for product {row['product_id']}: {row['image_path']!r}")
+            if images.setdefault(pose, relative) != relative:
+                raise ValueError(f"Ambiguous image for product {row['product_id']}, pose {pose}")
 
     missing = [product_id for product_id, images in selected.items() if not images]
     if missing:

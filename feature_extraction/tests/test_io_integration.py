@@ -65,7 +65,7 @@ class FeatureIOIntegrationTests(unittest.TestCase):
         self.dataset = self.root / 'catalog'
         self.dataset.mkdir()
         self.settings = {
-            'dataset': str(self.dataset), 'splits': ['train'], 'categories': ['T-shirts'],
+            'dataset': str(self.dataset), 'categories': ['T-shirts'],
             'selection': str(self.root / 'selection.csv'),
             'embeddings': str(self.root / 'embeddings'), 'artifacts': str(self.root / 'artifacts'),
             'api': {
@@ -97,8 +97,8 @@ class FeatureIOIntegrationTests(unittest.TestCase):
                 Image.new('RGB', (2, 2), (10, 20, 30)).save(self.dataset / image_path)
                 images.append(dict(product_id=pid, image_id=f'{pid}-{pose}', pose=f'id_gridfs_{pose}',
                                    image_path=image_path))
-        self.write_csv(self.dataset / 'products_train.csv', products, list(products[0]))
-        self.write_csv(self.dataset / 'images_train.csv', images, list(images[0]))
+        self.write_csv(self.dataset / 'products.csv', products, list(products[0]))
+        self.write_csv(self.dataset / 'images.csv', images, list(images[0]))
         self.write_csv(Path(self.settings['selection']), [{'product_id': p} for p in selection], ['product_id'])
 
     def offline_run(self, vertex):

@@ -48,9 +48,7 @@ Eligible counts are train products that are not excluded.
 ### Running
 
 Set `selection: data/processed/fashiongen/pilot_9922/selection.csv` and list all 22
-categories in `categories`. Keep `splits: [train, validation]`: the selection contains
-only train products, but six Sweaters references come from the validation split and
-the reference bank loads every reference of the selected categories.
+categories in `categories`. The unified catalog includes both source files.
 
 ### Limitations
 

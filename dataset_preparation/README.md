@@ -64,19 +64,42 @@ or both input splits. `--metadata-only` skips PNG export and leaves image paths 
 
 ```text
 data/processed/fashiongen/
-├── products_train.csv
-├── products_validation.csv
-├── images_train.csv
-├── images_validation.csv
-└── images/
-    ├── train/<product_id>/
-    └── validation/<product_id>/
+├── products.csv
+├── images.csv
+└── images/<product_id>/<image_id>.png
 ```
 
-Each product CSV contains one row per product. `section` and `category` use the
+Both manifests record the original HDF5 partition in `source_split` for provenance.
+All consumers join on `product_id`. The output can contain the tracked pilot and
+repository placeholders. Existing catalogs are never overwritten.
+
+The product CSV contains one row per product. `section` and `category` use the
 project taxonomy; `original_section` and `original_category` retain the source
 category and subcategory. Image manifests connect PNG files to their product ID,
 pose and image ID. Source HDF5 files stay in `data/raw/fashiongen/`.
+
+### Migrating an existing local catalog
+
+Instead of exporting HDF5 again, copy the four old CSVs and their PNGs into
+the new checkout with the offline converter. Pass the original catalog directory
+as the first argument. The destination must be separate from the source.
+
+```sh
+python dataset_preparation/fashiongen/migrate_catalog.py \
+  /path/to/old/data/processed/fashiongen data/processed/fashiongen
+```
+
+The converter checks product IDs, image counts and SHA-256 of every copied PNG.
+It leaves the original files untouched. Remove `splits` from local production
+settings. To restrict a run, use a selection CSV of product IDs.
+
+Both PNG export and migration create relative directory symlinks for the frozen
+experiment, reference and evaluation samples under `images/{train,validation}/`.
+These links require symlink support and preserve the original JSON paths without
+duplicating images. Use `images.csv` for enumeration. Historical results, input
+JSON and embeddings remain unchanged. Production run checkpoints include code
+and absolute paths in their fingerprints. Resume an unfinished pre-migration run
+in its original checkout, keeping its original catalog and code.
 
 ## Amazon ESCI query candidates
 
