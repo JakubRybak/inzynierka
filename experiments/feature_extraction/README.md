@@ -41,7 +41,7 @@ From the repository root:
 .venv/bin/python -m experiments.feature_extraction.keywords.run
 ```
 
-The runner uses a local, frozen copy of `extract_product`. It saves `products.json`, `summary.json`, and `manifest.json` in `keywords/results/baseline`. It evaluates the entire deterministic stage, separating the `keyword`, `parser`, `source_column`, `default`, and `derived_rule` sources. It reports coverage, accuracy of assigned values, and accuracy across all features, including breakdowns by category and feature. An unassigned value is not a correct answer.
+The runner uses a local, frozen copy of `extract_product`. It saves `products.json`, `summary.json`, and `manifest.json` in `keywords/results/new_run`. It evaluates the entire deterministic stage, separating the `keyword`, `parser`, `source_column`, `default`, and `derived_rule` sources. It reports coverage, accuracy of assigned values, and accuracy across all features, including breakdowns by category and feature. An unassigned value is not a correct answer.
 
 Products excluded by keywords remain in the results of this stage with their reasons
 for exclusion. They do not block the LLM comparison: the runner skips their calls and

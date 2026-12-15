@@ -95,5 +95,8 @@ python dataset_preparation/amazon_esci/export_query_candidates.py \
   --category bodysuits
 ```
 
-Available keyword groups are `t-shirts` (the default), `polos`, `tank-tops`, and
-`bodysuits`. Pass the input Parquet and output CSV paths as positional arguments.
+The default group is `t-shirts`. Run
+`python dataset_preparation/amazon_esci/export_query_candidates.py --help`
+to list all supported groups. These CSVs contain unannotated candidates.
+The query benchmark samples the annotated CSVs included under
+`experiments/query_parsing/benchmark/queries/`.

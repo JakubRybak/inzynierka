@@ -17,4 +17,6 @@ The input can be a CSV, Parquet, or JSONL file. The only required column is `pro
 - `--device` selects MPS, CUDA, or CPU. Selection is automatic by default.
 - Valid WebP files already saved are skipped when resuming. Use `--force` to overwrite them.
 
-The relative image path is preserved. An example output is `output/photos/images/train/87798/87798_id_gridfs_1.webp`.
+The relative image path is preserved. An example output is `output/photos/images/87798/87798_id_gridfs_1.webp`.
+To generate masks from this output, pass `--images output/photos/images` to
+`python -m image_processing.background` with the same selection CSV.

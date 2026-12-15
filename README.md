@@ -74,8 +74,14 @@ git lfs install
 git lfs pull
 ```
 
-Original Fashion-Gen HDF5 files and generated full-catalog manifests must be
-transferred separately or rebuilt. `feature_extraction/artifacts/` contains local
+Before running feature extraction experiments, evaluation or the full test suite,
+follow the [download and catalog instructions](dataset_preparation/README.md).
+Use both Fashion-Gen inputs and export PNGs. The two HDF5 files produce a single
+`products.csv`, a single `images.csv` and `images/<product_id>/` directories.
+The pilot alone lacks the original images required by the evaluation tests.
+The repository includes the annotated samples for both research tasks.
+
+`feature_extraction/artifacts/` contains local
 outputs, request logs, and embedding caches and is also ignored.
 
 On the original workspace, the previous project layout is preserved in the

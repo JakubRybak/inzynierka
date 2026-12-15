@@ -171,7 +171,7 @@ A utility for inspecting and exporting test query samples:
 
 ```bash
 # Generate a random sample of 50 queries as a CSV file
-.venv/bin/python -m experiments.query_parsing.benchmark.dataset --size 50 --seed 42 > sample_50.csv
+.venv/bin/python experiments/query_parsing/benchmark/dataset.py --size 50 --seed 42 > sample_50.csv
 ```
 
 **Available options:**
@@ -185,7 +185,7 @@ A utility for inspecting and exporting test query samples:
 Example of sampling 100 queries without duplicates from an earlier benchmark:
 
 ```bash
-.venv/bin/python -m experiments.query_parsing.benchmark.dataset \
+.venv/bin/python experiments/query_parsing/benchmark/dataset.py \
   --size 100 --seed 42 \
   --exclude experiments/query_parsing/benchmark/results/benchmark_50_seed42.json \
   > sample_100.csv
