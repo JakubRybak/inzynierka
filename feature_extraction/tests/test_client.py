@@ -492,9 +492,9 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(settings['embedding_api']['concurrency'], 10)
         summary = build(settings, execute=False)
         # The local cache advances as the pilot runs.
-        self.assertEqual(summary['selected_products_including_references'], 10134)
+        self.assertEqual(summary['selected_products'], 9922)
         self.assertEqual(summary['missing_vectors_before_run'] + sum(summary['cached_vectors'].values()),
-                         2 * summary['selected_products_including_references'])
+                         2 * summary['selected_products'])
         self.assertFalse(summary['execute'])
 
 

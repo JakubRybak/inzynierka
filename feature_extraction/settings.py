@@ -29,7 +29,7 @@ def validate_embedding_settings(cfg):
 
 def load_settings(path=None):
     settings = read_yaml(path or BASE / 'extraction.yaml')
-    for field in ['dataset', 'selection', 'references', 'embeddings', 'artifacts']:
+    for field in ['dataset', 'selection', 'embeddings', 'artifacts']:
         if settings.get(field):
             settings[field] = str(resolve_path(settings[field]).resolve())
     api = settings['api']
@@ -37,8 +37,6 @@ def load_settings(path=None):
         raise ValueError('Budget, output limit and timeout must be positive')
     if not 1 <= api['max_attempts'] <= 3:
         raise ValueError('max_attempts must be between 1 and 3')
-    if 'embedding_api' in settings:
-        settings['embedding_api'] = validate_embedding_settings(settings['embedding_api'])
     return settings
 
 

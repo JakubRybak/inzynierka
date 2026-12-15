@@ -134,16 +134,14 @@ class BatchTests(unittest.TestCase):
             state = json.loads((folder / 'job.json').read_text())
             self.assertEqual([row[0] for row in rows], ['1'])
             self.assertEqual(state['missing_product_ids'], ['2'])
-            self.assertFalse(state['retry_missing'])
             self.assertAlmostEqual(client.spent(), manifest['reservation_usd'])
             cancelled = {**JOB, 'state': 'JOB_STATE_CANCELLED'}
             list(client.collect(folder, manifest, {'name': JOB_NAME}, cancelled))
             state = json.loads((folder / 'job.json').read_text())
             self.assertIsNone(state['processed_count'])
-            self.assertFalse(state['retry_missing'])
             self.assertAlmostEqual(client.spent(), manifest['reservation_usd'])
 
-    def test_cancelled_job_with_confirmed_zero_processed_can_retry_all(self):
+    def test_cancelled_job_with_confirmed_zero_processed_releases_reservation(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory) / '000001'
             client = BatchClient(API, CONFIG, folder.parent, 'fp')
@@ -153,27 +151,24 @@ class BatchTests(unittest.TestCase):
             self.assertEqual(list(client.collect(folder, manifest, {'name': JOB_NAME}, cancelled)), [])
             state = json.loads((folder / 'job.json').read_text())
             self.assertEqual(state['processed_count'], 0)
-            self.assertTrue(state['retry_missing'])
             self.assertEqual(state['missing_product_ids'], ['1', '2'])
             self.assertEqual(client.spent(), 0)
 
-    def test_parts_use_prior_results_and_finished_parts_are_not_resubmitted(self):
+    def test_single_batch_contains_all_products_and_is_not_resubmitted(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
             records = {}
-            keywords = {pid: record(pid) for pid in ('a', 'b', 'c')}
-            bank = Mock(bank={})
-            bank.add.side_effect = lambda item: bank.bank.update({item['product_id']: item})
+            keywords = {str(i): record(str(i)) for i in range(51)}
 
             def prepare(item, *args):
-                return prompt(item['product_id']), {'bank_size_before': len(bank.bank)}
+                return prompt(item['product_id']), {}
 
             def collect(batch_folder, manifest, state, job):
                 for entry in manifest['entries'].values():
                     yield entry['product_id'], {}, entry, ''
 
             arguments = ({'api': API, 'batch': CONFIG}, folder, list(keywords), {}, {}, keywords,
-                         records, bank, {}, 'fp', True, 2)
+                         records, 'fp', True)
             with patch('feature_extraction.pipeline.prepare_request', side_effect=prepare), \
                  patch('feature_extraction.pipeline.apply_response',
                        side_effect=lambda original, parsed, metadata, error: {
@@ -183,15 +178,15 @@ class BatchTests(unittest.TestCase):
                  patch.object(BatchClient, 'collect', side_effect=collect):
                 summary = extract_batches(*arguments)
                 self.assertTrue(summary['complete'])
-                self.assertEqual(summary['batches_completed'], 2)
-                self.assertEqual(start.call_count, 2)
-                self.assertEqual([r['llm_metadata']['bank_size_before']
-                                  for r in read_jsonl(folder / 'products.jsonl')], [0, 0, 2])
+                self.assertEqual(summary['batches_completed'], 1)
+                self.assertEqual(start.call_count, 1)
+                self.assertEqual(len(read_jsonl(folder / 'batch/000001/input.jsonl')), 51)
+                self.assertFalse((folder / 'batch/000002').exists())
                 extract_batches(*arguments)
-                self.assertEqual(start.call_count, 2)
+                self.assertEqual(start.call_count, 1)
 
 
-    def test_cancelled_part_saves_returned_rows_and_retries_only_missing_rows(self):
+    def test_partial_job_preserves_rows_without_creating_another_batch(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
             keywords = {pid: record(pid) for pid in ('a', 'b', 'c')}
@@ -227,10 +222,8 @@ class BatchTests(unittest.TestCase):
                 return stream
 
             def run_part(records):
-                bank = Mock(bank={})
-                bank.add.side_effect = lambda item: bank.bank.update({item['product_id']: item})
                 return extract_batches({'api': API, 'batch': CONFIG}, folder, list(keywords), {}, {},
-                                       keywords, records, bank, {}, 'fp', True, 2)
+                                       keywords, records, 'fp', True)
 
             with patch('feature_extraction.pipeline.prepare_request',
                        side_effect=lambda item, *_: (prompt(item['product_id']), {})), \
@@ -241,15 +234,18 @@ class BatchTests(unittest.TestCase):
                  patch.object(BatchClient, 'wait', autospec=True, side_effect=wait), \
                  patch.object(BatchClient, 'download', autospec=True, side_effect=download), \
                  patch.object(BatchClient, 'pages', return_value=[{'name': 'predictions.jsonl'}]):
-                with self.assertRaisesRegex(APIError, 'no result for 1 products'):
+                with self.assertRaisesRegex(APIError, 'no result for 2 products'):
                     run_part({})
                 partial = json.loads((folder / 'summary.json').read_text())
                 self.assertFalse(partial['complete'])
-                self.assertEqual(partial['planned_calls'], 1)
+                self.assertEqual(partial['planned_calls'], 2)
                 saved = {item['product_id']: item for item in read_jsonl(folder / 'products.jsonl')}
                 self.assertEqual(set(saved), {'a'})
-                self.assertTrue(run_part(saved)['complete'])
-                self.assertEqual(submissions, [['a', 'b'], ['b'], ['c']])
+                with patch.object(BatchClient, 'start', return_value={'name': JOB_NAME}), \
+                     self.assertRaisesRegex(APIError, 'no result for 2 products'):
+                    run_part(saved)
+                self.assertEqual(submissions, [['a', 'b', 'c']])
+                self.assertFalse((folder / 'batch/000002').exists())
 
     def test_batch_request_refreshes_on_401_and_parallel_upload_retries_transient_errors(self):
         with tempfile.TemporaryDirectory() as directory:

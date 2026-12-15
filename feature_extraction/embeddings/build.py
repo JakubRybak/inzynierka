@@ -39,8 +39,7 @@ def rate_limit_delay(retry_number, retry_after=None):
 
 
 def inputs_for(catalog):
-    ids, source, images, references, _, _ = catalog
-    ids = list(dict.fromkeys(ids + [r['product_id'] for r in references]))
+    ids, source, images, _, _ = catalog
     inputs = []
     for pid in ids:
         main = images[pid][0]
@@ -136,7 +135,7 @@ def encode(settings, folder, inputs, execute, export_folder):
             row.update(image_id=item['image_id'], image_path=item['image_path'])
         rows[modality].append(row)
 
-    summary = {'selected_products_including_references': len(inputs) // 2, 'missing_vectors_before_run': missing,
+    summary = {'selected_products': len(inputs) // 2, 'missing_vectors_before_run': missing,
                'cached_vectors': {m: len(r) for m, r in rows.items()}, 'execute': execute}
     if execute or (export_folder is not None and missing == 0):
         export = Path(export_folder) if export_folder is not None else folder

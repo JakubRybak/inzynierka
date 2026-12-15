@@ -5,7 +5,6 @@ from pathlib import Path
 from .keywords.engine import load_config
 from .settings import BASE
 from .schema import load_schemas
-from .storage import read_jsonl
 
 
 def load_inputs(settings, limit=None):
@@ -18,15 +17,13 @@ def load_inputs(settings, limit=None):
         selected = [row['product_id'] for row in selection]
         if len(selected) != len(set(selected)):
             raise ValueError('Selection contains duplicate product IDs')
-    references = [r for r in read_jsonl(settings['references']) if r['category'] in settings['categories']]
-    reference_ids = {row['product_id'] for row in references}
     source, images = {}, {}
     dataset = Path(settings['dataset'])
     for split in settings['splits']:
         with (dataset / f'products_{split}.csv').open(newline='') as stream:
             for row in csv.DictReader(stream):
                 pid = row['product_id']
-                if selected is not None and pid not in selected and pid not in reference_ids:
+                if selected is not None and pid not in selected:
                     continue
                 if row['category'] not in settings['categories']:
                     continue
@@ -48,4 +45,4 @@ def load_inputs(settings, limit=None):
         target_ids = target_ids[:limit]
     if not target_ids:
         raise ValueError('No products selected')
-    return target_ids, source, images, references, configs, schemas
+    return target_ids, source, images, configs, schemas
