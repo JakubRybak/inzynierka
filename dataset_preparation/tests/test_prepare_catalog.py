@@ -9,7 +9,6 @@ import h5py
 import numpy as np
 from PIL import Image
 
-from dataset_preparation.fashiongen.migrate_catalog import migrate
 from dataset_preparation.fashiongen.prepare_catalog import (
     build, classify, load_taxonomy, write_csv, write_png,
 )
@@ -104,31 +103,6 @@ class PrepareCatalogTests(unittest.TestCase):
                     write_png(path, pixels)
                 self.assertFalse(path.exists())
 
-    def test_migration_preserves_bytes_without_split_directories(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            output = root / 'unified'
-            for split, pid in [('train', '1803713'), ('validation', '002')]:
-                key = f'{pid}_pose'
-                path = Path('images') / split / pid / f'{key}.png'
-                (root / path).parent.mkdir(parents=True)
-                (root / path).write_bytes(pid.encode())
-                product = dict(product_id=pid, image_count=1, description='Original')
-                image = dict(product_id=pid, image_id=key, pose='pose', image_path=str(path))
-                write_csv(root / f'products_{split}.csv', [product], list(product))
-                write_csv(root / f'images_{split}.csv', [image], list(image))
-            migrate(root, output)
-            with (output / 'images.csv').open(newline='') as stream:
-                rows = list(csv.DictReader(stream))
-            self.assertEqual([r['source_split'] for r in rows], ['train', 'validation'])
-            for row in rows:
-                pid = row['product_id']
-                self.assertEqual(row['image_path'], f'images/{pid}/{pid}_pose.png')
-                self.assertEqual((output / row['image_path']).read_bytes(), pid.encode())
-            self.assertEqual({p.name for p in (output / 'images').iterdir()}, {'1803713', '002'})
-            with self.assertRaisesRegex(ValueError, 'must be empty'):
-                migrate(root, output)
-
     def test_hdf5_to_catalog_keeps_products_and_multiple_poses_linked(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
@@ -171,6 +145,7 @@ class PrepareCatalogTests(unittest.TestCase):
             self.assertTrue(all(p['section'] == 'Tops' and p['category'] == 'T-shirts' for p in products))
             self.assertEqual([(i['product_id'], i['pose']) for i in images],
                              [('001', 'id_gridfs_1'), ('001', 'id_gridfs_3'), ('002', 'id_gridfs_1')])
+            self.assertEqual({p.name for p in (output / 'images').iterdir()}, {'001', '002'})
             for row, expected in zip(images, pixels):
                 self.assertTrue(row['image_path'].startswith(f"images/{row['product_id']}/"))
                 with Image.open(output / row['image_path']) as image:

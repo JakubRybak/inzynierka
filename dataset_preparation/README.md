@@ -25,9 +25,9 @@ fails, move the reported file aside before retrying.
 
 `fashiongen/prepare_catalog.py` reads the original HDF5 datasets, selects clothing products,
 assigns project categories using `fashiongen/fashiongen_taxonomy.yaml`, and exports
-product/image CSV manifests and lossless PNG images. Train and validation remain
-separate. Product descriptions and other metadata come from the first row of each
-product; each source image is linked by product ID and pose.
+one catalog with lossless PNG images from both train and validation.
+Product descriptions and metadata come from the first row of each product.
+Each image is linked by product ID and pose.
 
 The taxonomy defines source category mappings, conditional name/description rules
 and source exclusions. Product feature extraction is handled by `feature_extraction/`.
@@ -77,26 +77,6 @@ The product CSV contains one row per product. `section` and `category` use the
 project taxonomy; `original_section` and `original_category` retain the source
 category and subcategory. Image manifests connect PNG files to their product ID,
 pose and image ID. Source HDF5 files stay in `data/raw/fashiongen/`.
-
-### Migrating an existing local catalog
-
-Instead of exporting HDF5 again, copy the four old CSVs and their PNGs into
-the new checkout with the offline converter. Pass the original catalog directory
-as the first argument. The destination must be separate from the source.
-
-```sh
-python dataset_preparation/fashiongen/migrate_catalog.py \
-  /path/to/old/data/processed/fashiongen data/processed/fashiongen
-```
-
-The converter checks product IDs, image counts and SHA-256 of every copied PNG.
-It leaves the original files untouched. Remove `splits` from local production
-settings. To restrict a run, use a selection CSV of product IDs.
-
-Image paths use `images/<product_id>/<image_id>.png` directly, including the
-experiment and evaluation samples. Keep historical results for comparison and
-start fresh output directories for new runs. Previous manifests include hashes
-of the original paths and cannot be resumed with the new inputs.
 
 ## Amazon ESCI query candidates
 
