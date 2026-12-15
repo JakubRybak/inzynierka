@@ -172,7 +172,7 @@ def execute(args, plan):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dataset', type=Path, default=DATASET)
-    parser.add_argument('--keywords', type=Path, default=BASE / 'keywords/results/baseline')
+    parser.add_argument('--keywords', type=Path, default=BASE / 'keywords/results/new_run')
     parser.add_argument('--variants-file', type=Path, default=BASE / 'config/variants.json')
     parser.add_argument('--variants', nargs='+', help='E.g. lite_medium or flash_low; default all four')
     parser.add_argument('--resolutions', nargs='+', choices=['LOW', 'MEDIUM'])

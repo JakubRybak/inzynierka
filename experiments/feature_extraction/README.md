@@ -2,6 +2,8 @@
 
 The experiment code is a standalone copy of the implementation, frozen on December 6, 2026, and later extended with a standalone embedding builder. It does not import code from the production `feature_extraction/` package or read its configuration, dictionaries, prompts, references, or embeddings. The `config/snapshot.json` file records the source commit and hashes of the copied files.
 
+The archived baseline and LLM results predate the unified image paths. Run keywords first in the new default directory `keywords/results/new_run` before running LLM comparisons. The archived manifests have different input hashes.
+
 Both stages use the same frozen sample: **220 products, 10 for each of the 22 categories**.
 
 ```text
@@ -106,9 +108,9 @@ Runs with compatible manifests can be compared as follows:
 
 ```bash
 .venv/bin/python -m experiments.feature_extraction.llm.compare \
-  experiments/feature_extraction/llm/results/no_references \
-  experiments/feature_extraction/llm/results/with_references \
-  --output experiments/feature_extraction/llm/results/comparison.csv
+  experiments/feature_extraction/llm/results/no_references_new_run \
+  experiments/feature_extraction/llm/results/with_references_new_run \
+  --output experiments/feature_extraction/llm/results/comparison_new_run.csv
 ```
 
 The comparison requires matching dataset and keyword result hashes and identical product IDs. The script recalculates the saved metrics and checks feature scoring. For the same variant name, it requires identical model configuration and target prompts: the system instruction, definitions, response schema, product data, and image contents. When comparing runs with references, it ignores only the explicit reference example block. A difference in the hash of the entire code produces a warning but does not block the export. Historical manifests remain unchanged.

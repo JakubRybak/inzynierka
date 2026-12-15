@@ -52,7 +52,7 @@ def inputs_for(catalog):
         for modality in ['image', 'text']:
             content = Path(main['path']).read_bytes() if modality == 'image' else source[pid]['description'].encode()
             inputs.append({'product_id': pid, 'modality': modality, 'content': content,
-                           'input_sha256': digest(content), 'image_id': main['image_id'], 'image_path': main['path']})
+                           'input_sha256': digest(content), 'image_id': main['image_id'], 'image_path': main['image_path']})
     return inputs
 
 

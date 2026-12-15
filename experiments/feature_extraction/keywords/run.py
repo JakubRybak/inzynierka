@@ -34,7 +34,7 @@ def run(dataset, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dataset', type=Path, default=DATASET)
-    parser.add_argument('--output', type=Path, default=BASE / 'keywords/results/baseline')
+    parser.add_argument('--output', type=Path, default=BASE / 'keywords/results/new_run')
     args = parser.parse_args()
     run(args.dataset, args.output)
 

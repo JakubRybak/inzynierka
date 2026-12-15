@@ -104,7 +104,7 @@ class PrepareCatalogTests(unittest.TestCase):
                     write_png(path, pixels)
                 self.assertFalse(path.exists())
 
-    def test_migration_preserves_bytes_and_frozen_paths(self):
+    def test_migration_preserves_bytes_without_split_directories(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             output = root / 'unified'
@@ -125,7 +125,7 @@ class PrepareCatalogTests(unittest.TestCase):
                 pid = row['product_id']
                 self.assertEqual(row['image_path'], f'images/{pid}/{pid}_pose.png')
                 self.assertEqual((output / row['image_path']).read_bytes(), pid.encode())
-            self.assertTrue((output / 'images/train/1803713').samefile(output / 'images/1803713'))
+            self.assertEqual({p.name for p in (output / 'images').iterdir()}, {'1803713', '002'})
             with self.assertRaisesRegex(ValueError, 'must be empty'):
                 migrate(root, output)
 

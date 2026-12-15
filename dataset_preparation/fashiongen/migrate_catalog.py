@@ -6,9 +6,9 @@ from collections import Counter
 from pathlib import Path
 
 if __package__:
-    from .prepare_catalog import prepare_output, write_catalog, link_frozen_samples
+    from .prepare_catalog import prepare_output, write_catalog
 else:
-    from prepare_catalog import prepare_output, write_catalog, link_frozen_samples
+    from prepare_catalog import prepare_output, write_catalog
 
 
 def migrate(source, output):
@@ -47,7 +47,6 @@ def migrate(source, output):
         if hashlib.sha256(content).digest() != hashlib.sha256(target.read_bytes()).digest():
             raise ValueError(f'Copy verification failed: {target}')
     write_catalog(output, products, images)
-    link_frozen_samples(output, products)
 
 
 if __name__ == '__main__':

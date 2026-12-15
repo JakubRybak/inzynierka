@@ -167,7 +167,7 @@ def execute(output, rows, keywords, jobs, config):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, default=BASE/'results/lite_low_medium')
+    parser.add_argument('--output', type=Path, default=BASE/'results/lite_low_medium_unified')
     parser.add_argument('--budget-usd', type=float, default=2.)
     parser.add_argument('--execute', action='store_true', help='Allow paid LLM calls after rule extraction')
     args = parser.parse_args()

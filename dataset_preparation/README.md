@@ -93,13 +93,10 @@ The converter checks product IDs, image counts and SHA-256 of every copied PNG.
 It leaves the original files untouched. Remove `splits` from local production
 settings. To restrict a run, use a selection CSV of product IDs.
 
-Both PNG export and migration create relative directory symlinks for the frozen
-experiment, reference and evaluation samples under `images/{train,validation}/`.
-These links require symlink support and preserve the original JSON paths without
-duplicating images. Use `images.csv` for enumeration. Historical results, input
-JSON and embeddings remain unchanged. Production run checkpoints include code
-and absolute paths in their fingerprints. Resume an unfinished pre-migration run
-in its original checkout, keeping its original catalog and code.
+Image paths use `images/<product_id>/<image_id>.png` directly, including the
+experiment and evaluation samples. Keep historical results for comparison and
+start fresh output directories for new runs. Previous manifests include hashes
+of the original paths and cannot be resumed with the new inputs.
 
 ## Amazon ESCI query candidates
 

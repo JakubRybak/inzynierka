@@ -1,7 +1,6 @@
 """Build product/image manifests and lossless PNG files from Fashion-Gen HDF5."""
 import argparse
 import csv
-import json
 import re
 import struct
 import zlib
@@ -161,29 +160,12 @@ def build(inputs, taxonomy, output, export_images=True):
                     if index % 5000 == 0:
                         print(f'Exported {index}/{len(entries)} images from {Path(source).name}', flush=True)
     write_catalog(output, products, images)
-    if export_images:
-        link_frozen_samples(output, products)
 
 
 def prepare_output(output):
     if output.exists() and any(p.name not in {'.gitkeep', 'pilot_9922', '.DS_Store'} for p in output.iterdir()):
         raise ValueError(f'Output directory must be empty: {output}')
     output.mkdir(parents=True, exist_ok=True)
-
-
-def link_frozen_samples(output, products):
-    """Keep archived input JSON and its fingerprints unchanged without copying PNGs."""
-    experiments = ROOT / 'experiments/feature_extraction/dataset'
-    evaluation = ROOT / 'evaluation/feature_extraction/dataset'
-    frozen = set(json.loads((experiments / 'references/catalog.json').read_text())['products'])
-    for folder in (experiments, evaluation):
-        frozen.update(row['product']['product_id'] for row in json.loads((folder / 'products.json').read_text()))
-    for product in products:
-        pid = product['product_id']
-        if pid in frozen:
-            alias = output / 'images' / product['source_split'] / pid
-            alias.parent.mkdir(exist_ok=True)
-            alias.symlink_to(Path('..') / pid, target_is_directory=True)
 
 
 def write_catalog(output, products, images):
