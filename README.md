@@ -47,14 +47,14 @@ flag.
 
 ## Current scope
 
-Catalog preparation maps all 22 project categories. Keyword definitions, LLM prompts
-and 20 reviewed references per category cover all of them (440 references). The default
-extraction configuration enables T-shirts, Dresses, and Tank tops & Camisoles,
-with 60 references across these categories. It has no default product selection:
-set `selection` in the configuration, pass `--selection CSV`, or explicitly use
-`--all-products`. Additional categories need matching selection and embedding
-coverage before paid runs. Online and batch execution, budgets, and recovery
-behavior are described in the feature extraction README.
+Catalog preparation maps all 22 project categories. Keyword definitions and LLM
+prompts cover all of them. The default extraction configuration enables T-shirts,
+Dresses, and Tank tops & Camisoles. It has no default product selection: set
+`selection` in the configuration, pass `--selection CSV`, or explicitly use
+`--all-products`. Extraction uses only target product evidence, with no reference
+examples or embedding requirement. The default batch mode submits all unresolved
+products in one job. Online execution, budgets and recovery behavior are described
+in the feature extraction README.
 
 Human-readable extraction rules are in
 [feature_extraction/docs/extraction_rules/](feature_extraction/docs/extraction_rules/).
@@ -97,7 +97,7 @@ Existing extraction outputs and reference annotations may contain historical
 keyword color assignments. They retain their original provenance. Run extraction
 under a new run name to regenerate product colors with the current rules; the
 pipeline rejects resuming an old run after code/configuration changes.
-Manually annotated reference products remain examples and retain their labels.
+Manual annotations are retained as historical data and are not used by extraction.
 
 ## Automated tests
 

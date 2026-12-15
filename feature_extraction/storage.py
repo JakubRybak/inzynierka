@@ -43,6 +43,8 @@ def export_products(folder, records):
     folder.mkdir(parents=True, exist_ok=True)
     records = list(records)
     if not records:
+        # A keyword preview may have left pending rows in the previous export.
+        (folder / 'products.parquet').unlink(missing_ok=True)
         write_jsonl(folder / 'products.jsonl', [])
         return
     columns = list(records[0])

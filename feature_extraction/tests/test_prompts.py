@@ -28,10 +28,7 @@ class PromptTests(unittest.TestCase):
             allowed = choices(category, feature, rule)
             value = 'Other' if 'Other' in allowed else allowed[0]
             features[feature] = [value] if is_multi_value(rule) else value
-        labels = {**record['features'], **features}
-        examples = [{'record': {**record, 'product_id': str(i), 'features': labels, 'status': 'ready'},
-                     'source': source, 'images': []} for i in range(2)]
-        prompt = build_prompt(record, source, [], examples)
+        prompt = build_prompt(record, source, [])
         response = {'product_status': 'ok', 'product_reason': '', 'features': features}
         if 'outside_schema_reasons' in prompt['generation_config']['responseSchema']['properties']:
             response['outside_schema_reasons'] = {}
@@ -49,10 +46,7 @@ class PromptTests(unittest.TestCase):
                 self.assertEqual(set(merged), set(SCHEMAS[(record['section'], category)]))
                 for key, value in record['features'].items():
                     self.assertEqual(merged[key], value)
-                for part in prompt['parts']:
-                    if part.get('text', '').startswith(('REFERENCE 1\n', 'REFERENCE 2\n')):
-                        labels = json.loads(part['text'].split('\n', 1)[1])['labels']
-                        self.assertEqual(set(labels), requested)
+                self.assertFalse(any('REFERENCE' in p.get('text', '') for p in prompt['parts']))
                 if category in ('Dresses', 'Skirts'):
                     self.assertNotIn('length', schema)
 
@@ -95,8 +89,8 @@ class PromptTests(unittest.TestCase):
         def payloads(category):
             _, prompt, _ = self.category_case(category)
             return [json.loads(part['text'].split('\n', 1)[1]) for part in prompt['parts']
-                    if part.get('text', '').startswith(('TARGET PRODUCT\n', 'REFERENCE 1\n', 'REFERENCE 2\n'))]
-        self.assertEqual([payload['composition'] for payload in payloads('Jackets')], ['100% cotton'] * 3)
+                    if part.get('text', '').startswith('TARGET PRODUCT\n')]
+        self.assertEqual([payload['composition'] for payload in payloads('Jackets')], ['100% cotton'])
         self.assertTrue(all('composition' not in payload for payload in payloads('Trousers')))
 
     def test_common_pattern_is_used_by_every_category(self):
@@ -185,10 +179,7 @@ class PromptTests(unittest.TestCase):
                       section=section, category=category, gender='Women', composition='100% cotton',
                       original_category='SHORT DRESSES')
         record = extract_product(source, KEYWORDS[(section, category)], SCHEMAS[(section, category)])
-        labels = {key: record['features'].get(key, 'Other') for key in SCHEMAS[(section, category)]}
-        examples = [{'record': {**record, 'product_id': str(i), 'features': labels, 'status': 'ready'},
-                     'source': source, 'images': []} for i in range(2)]
-        return build_prompt(record, source, [], examples)
+        return build_prompt(record, source, [])
 
     def test_editing_tshirt_definition_does_not_change_other_categories(self):
         before = {category: self.neckline_prompt(category) for category in
@@ -230,17 +221,10 @@ class PromptTests(unittest.TestCase):
                 if 'sleeve_length' in SCHEMAS[(section, category)]:
                     record['features']['sleeve_length'] = 'Short Sleeve'
                 missing = requested_features(record)
-                labels = {key: record['features'].get(key, 'Other') for key in SCHEMAS[(section, category)]}
-                references = [{'record': {**record, 'product_id': str(i), 'features': labels, 'status': 'ready'},
-                               'source': source, 'images': []} for i in range(2)]
-                prompt = build_prompt(record, source, [], references)
+                prompt = build_prompt(record, source, [])
                 fields = prompt['generation_config']['responseSchema']['properties']['features']['properties']
                 self.assertEqual(set(fields), set(missing))
-                for part in prompt['parts']:
-                    if part.get('text', '').startswith(('REFERENCE 1\n', 'REFERENCE 2\n')):
-                        shown = json.loads(part['text'].split('\n', 1)[1])['labels']
-                        self.assertEqual(set(shown), set(missing))
-                        self.assertNotIn('sleeve_length', shown)
+                self.assertFalse(any('REFERENCE' in p.get('text', '') for p in prompt['parts']))
                 definitions = prompt['parts'][0]['text']
                 self.assertNotIn('\nsleeve_length\n', definitions)
                 if category == 'Dresses':

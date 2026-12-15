@@ -22,27 +22,6 @@ GOLD = {
 }
 
 
-class ReferenceFixture:
-    """Fixed valid examples; retrieval/embeddings are outside these pipeline tests."""
-    def __init__(self, *args):
-        self.bank = {}
-
-    def examples(self, record):
-        examples = [
-            {'record': {**record, 'product_id': f'reference-{i}', 'status': 'ready',
-                        'features': copy.deepcopy(GOLD)},
-             'source': {'name': f'Reference {i}', 'description': 'Plain cotton tee'},
-             'images': []}
-            for i in range(2)
-        ]
-        return examples, []
-
-    def add(self, record):
-        if record['status'] == 'ready':
-            self.bank[record['product_id']] = record
-        return record['status'] == 'ready'
-
-
 class HTTPResponse:
     status_code = 200
     ok = True
@@ -88,7 +67,6 @@ class FeatureIOIntegrationTests(unittest.TestCase):
         self.settings = {
             'dataset': str(self.dataset), 'splits': ['train'], 'categories': ['T-shirts'],
             'selection': str(self.root / 'selection.csv'),
-            'references': str(self.root / 'references.jsonl'),
             'embeddings': str(self.root / 'embeddings'), 'artifacts': str(self.root / 'artifacts'),
             'api': {
                 'model': 'fake-offline', 'thinking_level': 'LOW', 'media_resolution': 'MEDIA_RESOLUTION_MEDIUM',
@@ -124,17 +102,34 @@ class FeatureIOIntegrationTests(unittest.TestCase):
         self.write_csv(Path(self.settings['selection']), [{'product_id': p} for p in selection], ['product_id'])
 
     def offline_run(self, vertex):
-        with patch('feature_extraction.pipeline.ReferenceBank', ReferenceFixture), \
-             patch('feature_extraction.llm.client.VertexSession', return_value=vertex):
-            return run(self.settings, 'integration', execute=True)
+        with patch('feature_extraction.llm.client.VertexSession', return_value=vertex):
+            return run(self.settings, 'integration', execute=True, mode='online')
+
+    def test_keywords_to_default_batch_and_resume(self):
+        self.write_catalog(selection=('target', 'second', 'excluded'), excluded=True)
+        run(self.settings, 'integration', stage='keywords')
+        self.settings['batch'] = dict(bucket='test', prefix='test', budget_usd=1, poll_seconds=1,
+                                      input_usd_per_million=.15, output_usd_per_million=1.25)
+        summary = run(self.settings, 'integration')
+        self.assertEqual(summary['planned_calls'], 2)
+        rows = read_jsonl(self.folder / 'batch/000001/input.jsonl')
+        self.assertEqual(len(rows), 2)
+        for row in rows:
+            parts = row['request']['contents'][0]['parts']
+            self.assertEqual(sum('fileData' in part for part in parts), 2)
+            self.assertEqual(sum(part.get('text', '').startswith('TARGET PRODUCT') for part in parts), 1)
+        self.settings['batch']['budget_usd'] = 2
+        self.assertEqual(run(self.settings, 'integration'), summary)
+        self.settings['batch']['bucket'] = 'different'
+        with self.assertRaisesRegex(ValueError, 'configuration changed'):
+            run(self.settings, 'integration')
 
     def test_loader_joins_real_csv_products_and_images_in_selection_order(self):
         self.write_catalog(selection=('second', 'target'))
-        ids, source, images, references, configs, schemas = load_inputs(self.settings)
+        ids, source, images, configs, schemas = load_inputs(self.settings)
         self.assertEqual(ids, ['second', 'target'])
         self.assertEqual(set(source), {'second', 'target'})
         self.assertEqual(source['target']['brand'], 'Marka Łódź')
-        self.assertEqual(references, [])
         self.assertIn(('Tops', 'T-shirts'), configs)
         self.assertIn(('Tops', 'T-shirts'), schemas)
         for pid in ids:

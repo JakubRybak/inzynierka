@@ -279,11 +279,11 @@ class BatchClient:
         if {'successfulCount', 'failedCount'} <= stats.keys():
             processed_count = int(stats['successfulCount']) + int(stats['failedCount'])
         # A completed request can be billable even if its output is not visible yet.
-        retry_missing = (bool(missing) and status != 'JOB_STATE_SUCCEEDED'
+        confirmed_unprocessed = (bool(missing) and status != 'JOB_STATE_SUCCEEDED'
                          and processed_count == len(results))
-        if not results and not retry_missing:
+        if not results and not confirmed_unprocessed:
             raise APIError(f'Batch {state["name"]} ended as {status} without output: {job.get("error", "")}')
-        accounted = 0 if retry_missing else self.per_request * len(missing)
+        accounted = 0 if confirmed_unprocessed else self.per_request * len(missing)
         for key, entry in entries.items():
             if key not in results:
                 continue
@@ -304,5 +304,5 @@ class BatchClient:
                     error = f'Invalid batch response: {exc}'
             yield pid, parsed, metadata, str(error)
         write_json(folder / 'job.json', {**state, 'state': status, 'accounted_usd': accounted,
-                                         'missing_product_ids': missing, 'retry_missing': retry_missing,
+                                         'missing_product_ids': missing,
                                          'processed_count': processed_count})

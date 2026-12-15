@@ -19,23 +19,13 @@ def main():
     parser.add_argument('--run-name', required=True)
     parser.add_argument('--stage', choices=['keywords', 'llm', 'all'], default='all')
     parser.add_argument('--limit', type=int)
-    parser.add_argument('--mode', choices=['online', 'batch'], default='online')
-    parser.add_argument('--batch-size', type=int,
-                        help='Fixed maximum requests per batch; omit to scale with the reference bank')
+    parser.add_argument('--mode', choices=['online', 'batch'], default='batch')
     parser.add_argument('--all-categories', action='store_true',
                         help='Use all supported categories; requires --all-products')
-    parser.add_argument('--build-embeddings', action='store_true',
-                        help='Prepare the selected products and references before LLM extraction')
-    parser.add_argument('--execute', action='store_true', help='Authorize paid embedding and LLM calls')
+    parser.add_argument('--execute', action='store_true', help='Authorize paid LLM calls')
     args = parser.parse_args()
     if args.limit is not None and args.limit < 1:
         parser.error('--limit must be positive')
-    if args.batch_size is not None and (args.mode != 'batch' or args.batch_size < 1):
-        parser.error('--batch-size must be positive and requires --mode batch')
-    if args.mode == 'batch' and args.stage == 'keywords':
-        parser.error('--mode batch requires the LLM stage')
-    if args.build_embeddings and args.stage == 'keywords':
-        parser.error('--build-embeddings requires the LLM stage')
     if args.all_categories and not args.all_products:
         parser.error('--all-categories requires --all-products')
     settings = load_settings(args.config)
@@ -44,7 +34,7 @@ def main():
         schemas, _ = load_schemas()
         settings['categories'] = sorted({category for _, category in schemas})
     summary = run(settings, args.run_name, args.stage, args.execute, args.limit,
-                  mode=args.mode, batch_size=args.batch_size, build_embeddings=args.build_embeddings)
+                  mode=args.mode)
     print(json.dumps(summary, indent=2))
 
 

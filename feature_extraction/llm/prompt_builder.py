@@ -113,18 +113,10 @@ def build_schema(rules, category, assigned=None):
     return obj(properties)
 
 
-def build_prompt(record, source, images, examples):
+def build_prompt(record, source, images):
     rules = requested_features(record)
     if not rules:
         raise ValueError('No unresolved features; skip this product')
-    if len(examples) != 2 or len({e['record']['product_id'] for e in examples}) != 2:
-        raise ValueError('Exactly two distinct references are required')
-    for example in examples:
-        ref = example['record']
-        if (ref['product_id'] == record['product_id'] or ref['status'] != 'ready'
-                or ref['category'] != record['category']
-                or ref['features']['gender'] != record['features']['gender']):
-            raise ValueError('Reference must be complete, different, same category and gender')
     category = record['category']
     definitions = category_definitions(category)
     definition_lines = ['REQUESTED FEATURES']
@@ -146,18 +138,7 @@ def build_prompt(record, source, images, examples):
             definition_lines.extend(['', 'JOINT CONSTRAINT',
                 feature + ' must equal ' + dependency['value'] + ' if and only if '
                 + dependency['feature'] + ' is ' + ' or '.join(dependency['in']) + '.'])
-    parts = [{'text': '\n'.join(definition_lines)}, {'text':
-        'The following two reference products illustrate the requested labels. '
-        'They are not the target. Their labels are examples, not predictions for the target.'}]
-    for i, example in enumerate(examples, 1):
-        ref = example['record']; raw = example['source']
-        payload = {'name': raw['name'], 'description': raw['description']}
-        if 'insulation' in rules:
-            payload['composition'] = raw['composition']
-        payload['labels'] = {key: ref['features'][key] for key in rules}
-        parts.append({'text': f'REFERENCE {i}\n' + json.dumps(payload, ensure_ascii=False)})
-        for img in example['images']:
-            parts.extend([{'text': f'REFERENCE {i} IMAGE'}, {'local_image_path': img}])
+    parts = [{'text': '\n'.join(definition_lines)}]
     target = {'category': record['category'], 'name': source['name'], 'description': source['description']}
     if 'insulation' in rules:
         target['composition'] = source['composition']
