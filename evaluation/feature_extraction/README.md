@@ -50,9 +50,9 @@ An independent copy of the code is in `keywords/`, `llm/`, and `shared/`. The co
 .venv/bin/python -m unittest evaluation.feature_extraction.tests.test_pipeline
 ```
 
-The default directory is `results/lite_low_medium_unified`. The original
-`results/lite_low_medium` run predates the unified image paths and is retained
-for comparison. Use a new directory after changing algorithms, prompts or annotations. Each run contains:
+The default directory is `results/lite_low_medium_unified`. The archived
+`results/lite_low_medium` run uses updated image paths. Predictions and metrics
+come from the original run. Use a new directory after changing algorithms, prompts or annotations. Each run contains:
 
 - `manifest.json`: product IDs, image checksums, configuration and budget. Changes to these inputs block resuming; retain the old run and select a new directory.
 - `keywords/products.json` and `keywords/summary.json`: predictions, assignment sources, rule accuracy, and coverage. Results are not used to change annotations.

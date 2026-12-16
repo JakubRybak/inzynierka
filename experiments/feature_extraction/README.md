@@ -2,7 +2,7 @@
 
 The experiment code is a standalone copy of the implementation, frozen on December 6, 2026, and later extended with a standalone embedding builder. It does not import code from the production `feature_extraction/` package or read its configuration, dictionaries, prompts, references, or embeddings.
 
-The archived baseline and LLM results predate the unified image paths. Run keywords first in the new default directory `keywords/results/new_run` before running LLM comparisons.
+The archived runs use updated image paths. Predictions and metrics come from the original runs. Run keywords first in the new default directory `keywords/results/new_run` before running LLM comparisons.
 
 Both stages use the same frozen sample: **220 products, 10 for each of the 22 categories**.
 
