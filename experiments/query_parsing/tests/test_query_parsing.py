@@ -10,7 +10,6 @@ import unittest
 from experiments.query_parsing import (
     CONFIGS,
     QueryParser,
-    QueryExtractor,
     parse_query,
     resolve_config_list,
     resolve_config_name,

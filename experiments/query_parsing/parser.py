@@ -327,9 +327,6 @@ class QueryParser:
         return result
 
 
-# Backward compatibility alias
-QueryExtractor = QueryParser
-
 _DEFAULT_PARSER: Optional[QueryParser] = None
 _DEFAULT_LOCK = threading.Lock()
 
@@ -341,11 +338,6 @@ def get_default_parser() -> QueryParser:
         if _DEFAULT_PARSER is None:
             _DEFAULT_PARSER = QueryParser()
         return _DEFAULT_PARSER
-
-
-# Backward compatibility alias
-get_default_extractor = get_default_parser
-_DEFAULT_EXTRACTOR = _DEFAULT_PARSER
 
 
 def parse_query(

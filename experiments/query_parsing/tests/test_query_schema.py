@@ -5,7 +5,7 @@ import math
 import unittest
 from pathlib import Path
 
-from feature_extraction.schema import allowed_values, load_schemas
+from experiments.feature_extraction.schema import allowed_values, load_schemas
 
 
 QUERIES = Path(__file__).resolve().parents[1] / "benchmark" / "queries"

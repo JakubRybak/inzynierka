@@ -32,8 +32,6 @@ Use an empty array when there are no filters or residual concepts. When no categ
 
 Each categorical filter has exactly `feature`, `operator`, and `values`. Use a feature key available for the selected category, or `brand`. The `values` field is a non-empty array of distinct strings using exact taxonomy labels. Exclude `Other`, `Not Applicable`, and `Unknown` from all taxonomy filters, including exclusions. For `brand`, use the explicitly requested brand name. Omit features that have no filter.
 
-A request for a strapless garment uses `strap_style = Strapless` when the category supports it.
-
 Each price filter has exactly `feature` (always `"price"`), `operator`, and `value` (a finite, nonnegative JSON number). The amount has no currency field.
 
 | Feature | Allowed `operator` | Meaning |

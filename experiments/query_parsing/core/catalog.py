@@ -7,7 +7,7 @@ import math
 from pathlib import Path
 from typing import Any, Dict, List
 
-from feature_extraction.schema import allowed_values, load_schemas
+from experiments.feature_extraction.schema import allowed_values, load_schemas
 
 from .prompts_loader import (
     load_category_classification_prompt,
@@ -15,8 +15,7 @@ from .prompts_loader import (
     load_feature_definitions_prompt,
 )
 
-ROOT = Path(__file__).resolve().parents[3]
-LLM_PROMPTS_DIR = ROOT / "feature_extraction" / "llm" / "prompts"
+LLM_PROMPTS_DIR = Path(__file__).resolve().parents[2] / "feature_extraction" / "llm" / "prompts"
 
 EXCLUDED_FILTER_VALUES = {"Other", "Not Applicable", "Unknown"}
 SINGLE_OPERATORS = ["in", "not_in"]
