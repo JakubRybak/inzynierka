@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 from feature_extraction.llm.batch import BatchClient
 from feature_extraction.llm.client import APIError
 from feature_extraction.pipeline import extract_batches
-from feature_extraction.storage import digest, read_jsonl
+from feature_extraction.shared.storage import digest, read_jsonl
 
 
 API = {'model': 'test', 'max_input_tokens': 1000, 'max_output_tokens': 100,

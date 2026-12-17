@@ -13,9 +13,9 @@ import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from ..data import load_inputs
-from ..settings import add_selection_arguments, load_settings, select_product_scope, validate_embedding_settings
-from ..storage import digest, write_json
+from ..shared.data import load_inputs
+from ..shared.settings import add_selection_arguments, load_settings, select_product_scope, validate_embedding_settings
+from ..shared.storage import digest, write_json
 from .client import EmbeddingClient, EmbeddingRejected
 
 

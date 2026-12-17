@@ -9,6 +9,7 @@ from .storage import write_json
 ROOT = Path(__file__).resolve().parents[3]
 BASE = Path(__file__).resolve().parents[1]
 DATASET = BASE / 'dataset/products.json'
+DEFAULT_OUTPUT = BASE / 'results/lite_low_medium'
 
 
 def read_json(path):

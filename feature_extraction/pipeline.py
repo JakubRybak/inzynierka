@@ -4,15 +4,15 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from .data import load_inputs
+from .shared.data import load_inputs
 from .keywords.engine import extract_product
-from .validation import validate
+from .shared.validation import validate
 from .llm.batch import BatchClient
 from .llm.client import APIError, ExtractionClient
 from .llm.prompt_builder import build_prompt
 from .llm.validation import merge_result
-from .settings import BASE, validate_batch_settings
-from .storage import digest, export_products, read_jsonl, write_json, write_jsonl
+from .shared.settings import BASE, validate_batch_settings
+from .shared.storage import digest, export_products, read_jsonl, write_json, write_jsonl
 
 
 def uniform(record, origin):
@@ -30,7 +30,7 @@ def run(settings, run_name, stage='all', execute=False, limit=None, mode='batch'
         validate_batch_settings(settings)
     if not run_name.replace('_', '').replace('-', '').isalnum():
         raise ValueError('Run name must contain letters, digits, underscores or hyphens')
-    folder = Path(settings['artifacts']) / 'runs' / run_name
+    folder = Path(settings['results']) / 'runs' / run_name
     folder.mkdir(parents=True, exist_ok=True)
     with (folder / '.run.lock').open('w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -39,7 +39,7 @@ def run(settings, run_name, stage='all', execute=False, limit=None, mode='batch'
 
 
 def extract(settings, folder, stage, execute, mode, catalog):
-    settings = {k: v for k, v in settings.items() if k not in {'references', 'embeddings', 'embedding_api'}}
+    settings = {k: v for k, v in settings.items() if k not in {'embeddings', 'embedding_api'}}
     ids, source, images, configs, schemas = catalog
     keywords = {pid: extract_product(source[pid], configs[(source[pid]['section'], source[pid]['category'])],
                                      schemas[(source[pid]['section'], source[pid]['category'])])

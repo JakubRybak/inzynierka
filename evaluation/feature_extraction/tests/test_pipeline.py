@@ -7,8 +7,9 @@ import unittest
 from unittest.mock import patch
 
 from evaluation.feature_extraction import run
-from evaluation.feature_extraction.metrics import summarize
-from evaluation.feature_extraction.shared.common import checks, load_dataset
+from evaluation.feature_extraction.llm import run as llm
+from evaluation.feature_extraction.keywords import run as rules
+from evaluation.feature_extraction.shared.common import load_dataset
 from evaluation.feature_extraction.shared.storage import write_json
 
 
@@ -24,6 +25,25 @@ class PipelineTests(unittest.TestCase):
         response = dict(product_status='ok', product_reason='', outside_schema_reasons={},
                         features={k:v for k,v in expected.items() if k not in original['features']})
         return row, original, record, response
+
+    def test_separate_stages_reuse_saved_keywords_offline(self):
+        rows = load_dataset()[:2]
+        with tempfile.TemporaryDirectory() as tmp, patch('sys.argv', ['run', '--output', tmp]):
+            output = Path(tmp)
+            with self.assertRaisesRegex(ValueError, 'keywords.run'):
+                llm.load_keyword_output(output, rows)
+            with patch.object(rules, 'load_dataset', return_value=rows):
+                rules.main()
+            path = output / 'keywords/products.json'
+            saved = path.read_bytes()
+            with patch.object(llm, 'load_dataset', return_value=rows), patch.object(
+                    llm, 'execute', side_effect=AssertionError), patch.object(
+                    rules, 'keyword_results', side_effect=AssertionError):
+                llm.main()
+            self.assertEqual(path.read_bytes(), saved)
+            self.assertEqual(json.loads((output / 'plan.json').read_text())['llm_calls'], 2)
+            with self.assertRaisesRegex(ValueError, 'identity or order'):
+                llm.load_keyword_output(output, rows[::-1])
 
     def test_prepare_real_220_without_transport(self):
         with tempfile.TemporaryDirectory() as tmp, patch('evaluation.feature_extraction.llm.client.VertexSession', side_effect=AssertionError('Network forbidden')):
@@ -42,6 +62,19 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(cfg['media_resolution'],'MEDIA_RESOLUTION_MEDIUM')
             # Persistent resume cannot silently change inputs or budget.
             with self.assertRaises(ValueError):run.prepare(Path(tmp),3.)
+
+    def test_changed_prompt_does_not_overwrite_saved_run(self):
+        row = load_dataset()[0]
+        with tempfile.TemporaryDirectory() as tmp, patch.object(run, 'load_dataset', return_value=[row]):
+            output = Path(tmp)
+            run.prepare(output, 2.)
+            path = next((output / 'llm/prompts').glob('*.json'))
+            saved = json.loads(path.read_text())
+            saved['prompt']['system_instruction'] = 'Previous instructions'
+            write_json(path, saved)
+            with self.assertRaisesRegex(ValueError, 'Saved prompt differs'):
+                run.prepare(output, 2.)
+            self.assertEqual(json.loads(path.read_text()), saved)
 
     def test_unparseable_composition_is_recorded_without_dataset_rejection(self):
         rows = copy.deepcopy(load_dataset())
@@ -65,11 +98,7 @@ class PipelineTests(unittest.TestCase):
             self.assertNotIn(pid, [original['product_id'] for _, original, _ in jobs])
             summary = json.loads((output / 'keywords/summary.json').read_text())
             self.assertEqual(summary['excluded'], 1)
-            final = run.final_results(loaded, keywords, [])
-            rejected = next(r for r in final if r['product_id'] == pid)
-            self.assertEqual(len(final), 220)
-            self.assertEqual(rejected['status'], 'excluded')
-            self.assertTrue(all(not c['correct'] for c in rejected['checks']))
+            self.assertNotIn('f1', summary)
 
     def test_success_and_resume_reuses_saved_request(self):
         from evaluation.feature_extraction.llm.client import ExtractionClient
@@ -89,46 +118,37 @@ class PipelineTests(unittest.TestCase):
                 parsed, saved=client.generate('x',prompt,{})
             result=evaluate(row,original,parsed,saved)
             self.assertTrue(result['response_valid'])
-            final=run.final_results([row],[record],[result])[0]
-            self.assertEqual(final['status'],'ready')
-            self.assertTrue(all(c['correct'] for c in final['checks']))
+            self.assertEqual(result['completed_product'], row['annotation']['features'])
+            self.assertTrue(result['all_requested_correct'])
 
     def test_invalid_llm_cannot_earn_credit_or_overwrite_keywords(self):
         from evaluation.feature_extraction.llm.evaluation import evaluate
         row, original, record, response=self.fixture()
+        initial_features = copy.deepcopy(original['features'])
         response['outside_schema_reasons']={'colors':'unwanted reason'}
         result=evaluate(row,original,response,dict(status='completed'))
         self.assertFalse(result['response_valid'])
         self.assertTrue(all(not c['correct'] for c in result['checks']))
-        final=run.final_results([row],[record],[result])[0]
-        self.assertEqual(final['features'],original['features'])
-        self.assertEqual(final['status'],'needs_review')
+        self.assertIsNone(result['completed_product'])
+        self.assertEqual(original['features'], initial_features)
 
     def test_transport_failure_is_saved_and_not_retried(self):
         row,original,record,_=self.fixture()
         with tempfile.TemporaryDirectory() as tmp:
-            output=Path(tmp);write_json(output/'keywords/summary.json',summarize([dict(category='T-shirts', checks=[])]))
+            output = Path(tmp)
             saved=dict(product_id='x',status='transport_uncertain',accounted_usd=.1,error='timeout')
             write_json(output/'llm/requests/x_attempt_1.json',saved)
-            with patch.object(run.ExtractionClient,'generate',side_effect=AssertionError('No automatic retry')):
-                run.execute(output,[row],[record],[(row,original,{})],{})
+            with patch.object(llm.ExtractionClient,'generate',side_effect=AssertionError('No automatic retry')):
+                llm.execute(output, [(row, original, {})], {'budget_usd': 2.})
             summary=json.loads((output/'summary.json').read_text())
             self.assertTrue(summary['complete'])
-            self.assertEqual(summary['llm']['received_responses'],0)
-            self.assertEqual(summary['llm']['uncertain_reservation_usd'],.1)
-
-    def test_f1_partial_multilabel_and_abstention(self):
-        records=[dict(category='test',checks=checks(
-            {'colors':['Black','White'],'fit':'Slim','main_composition':{'Cotton':100}},
-            {'colors':['Black'],'fit':'outside_schema','main_composition':{'Cotton':100}},
-            ['colors','fit','main_composition']))]
-        s=summarize(records)
-        self.assertEqual(s['f1']['tp'],1)
-        self.assertEqual(s['f1']['fp'],1)
-        self.assertEqual(s['f1']['fn'],2)
-        self.assertEqual(s['f1']['label_micro_f1'],.4)
-        self.assertEqual(s['f1']['composition_checks_excluded'],1)
-        self.assertEqual(s['metrics']['all']['correct'],1)
+            variant = summary['variants']['lite_low_medium']
+            self.assertEqual(variant['valid_responses'], 0)
+            self.assertEqual(summary['accounted_usd'], .1)
+            self.assertEqual(variant, json.loads((output / 'llm/summary.json').read_text()))
+            self.assertNotIn('f1', variant)
+            self.assertFalse((output / 'combined').exists())
+            self.assertFalse((output / 'REPORT.md').exists())
 
 
 if __name__ == '__main__':

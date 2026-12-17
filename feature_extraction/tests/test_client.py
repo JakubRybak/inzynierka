@@ -11,7 +11,7 @@ from unittest.mock import Mock, patch
 from feature_extraction.embeddings.build import build, encode
 from feature_extraction.embeddings.client import EmbeddingRejected
 from feature_extraction.llm.client import APIError, ExtractionClient
-from feature_extraction.settings import load_settings, validate_embedding_settings
+from feature_extraction.shared.settings import load_settings, validate_embedding_settings
 
 
 SUCCESS = {'usageMetadata': {'promptTokenCount': 100, 'candidatesTokenCount': 10},
@@ -485,7 +485,7 @@ class ClientTests(unittest.TestCase):
             self.assertTrue(json.loads((folder / 'manifest.json').read_text())['complete'])
 
     def test_pilot_9922_state_is_ready_to_resume_from_cache(self):
-        pilot_path = Path('feature_extraction/artifacts/configs/pilot_9922.yaml')
+        pilot_path = Path('feature_extraction/results/configs/pilot_9922.yaml')
         if not pilot_path.exists():
             self.skipTest('pilot_9922 config not present')
         settings = load_settings(pilot_path)

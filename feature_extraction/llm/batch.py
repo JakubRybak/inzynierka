@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 from urllib.parse import quote
 
-from ..storage import digest, write_json, write_jsonl
+from ..shared.storage import digest, write_json, write_jsonl
 from .client import APIError, REJECTED_HTTP_STATUSES, VertexSession
 from .request import estimated_cost, parse_response, request_body
 

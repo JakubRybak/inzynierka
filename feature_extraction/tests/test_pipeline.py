@@ -7,7 +7,7 @@ from unittest.mock import patch
 from feature_extraction.keywords.engine import load_config
 from feature_extraction.schema import load_schemas
 from feature_extraction.pipeline import run
-from feature_extraction.settings import BASE
+from feature_extraction.shared.settings import BASE
 
 
 class PipelineTests(unittest.TestCase):
@@ -18,7 +18,7 @@ class PipelineTests(unittest.TestCase):
                        section='Tops', category='T-shirts', gender='Men', composition='100% cotton')
         inputs = (['target'], {'target': product}, {'target': []}, configs, schemas)
         with tempfile.TemporaryDirectory() as directory:
-            settings = {'artifacts': directory, 'embeddings': str(Path(directory) / 'embeddings'),
+            settings = {'results': directory, 'embeddings': str(Path(directory) / 'embeddings'),
                         'api': {'thinking_level': 'MEDIUM', 'media_resolution': 'MEDIA_RESOLUTION_MEDIUM',
                                 'budget_usd': 1}}
             with patch('feature_extraction.pipeline.load_inputs', return_value=inputs):

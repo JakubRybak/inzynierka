@@ -8,10 +8,10 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
 from feature_extraction.keywords.engine import assign, extract_product, load_config, validate_rule
-from feature_extraction.config_io import read_yaml
-from feature_extraction.validation import validate
+from feature_extraction.shared.config_io import read_yaml
+from feature_extraction.shared.validation import validate
 from feature_extraction.schema import load_schemas
-from feature_extraction.storage import export_products
+from feature_extraction.shared.storage import export_products
 
 
 class ExtractionTests(unittest.TestCase):

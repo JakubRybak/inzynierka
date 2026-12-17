@@ -10,10 +10,10 @@ from unittest.mock import patch
 from PIL import Image
 import pyarrow.parquet as pq
 
-from feature_extraction.data import load_inputs
+from feature_extraction.shared.data import load_inputs
 from feature_extraction.embeddings.build import inputs_for
 from feature_extraction.pipeline import apply_response, run
-from feature_extraction.storage import JSON_COLUMNS, export_products, read_jsonl
+from feature_extraction.shared.storage import JSON_COLUMNS, export_products, read_jsonl
 
 
 GOLD = {
@@ -68,7 +68,7 @@ class FeatureIOIntegrationTests(unittest.TestCase):
         self.settings = {
             'dataset': str(self.dataset), 'categories': ['T-shirts'],
             'selection': str(self.root / 'selection.csv'),
-            'embeddings': str(self.root / 'embeddings'), 'artifacts': str(self.root / 'artifacts'),
+            'embeddings': str(self.root / 'embeddings'), 'results': str(self.root / 'results'),
             'api': {
                 'model': 'fake-offline', 'thinking_level': 'LOW', 'media_resolution': 'MEDIA_RESOLUTION_MEDIUM',
                 'temperature': 0, 'max_output_tokens': 2048, 'max_input_tokens': 20000,
@@ -76,7 +76,7 @@ class FeatureIOIntegrationTests(unittest.TestCase):
                 'max_attempts': 1, 'timeout_seconds': 1, 'retry_delay_seconds': 0,
             },
         }
-        self.folder = self.root / 'artifacts/runs/integration'
+        self.folder = self.root / 'results/runs/integration'
         self.write_catalog()
 
     def write_csv(self, path, rows, fields):

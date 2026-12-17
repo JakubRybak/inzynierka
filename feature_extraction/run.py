@@ -8,7 +8,7 @@ if __package__ in {None, ''}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from feature_extraction.pipeline import run
-from feature_extraction.settings import add_selection_arguments, load_settings, select_product_scope
+from feature_extraction.shared.settings import add_selection_arguments, load_settings, select_product_scope
 from feature_extraction.schema import load_schemas
 
 

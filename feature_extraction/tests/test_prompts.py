@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from feature_extraction.keywords.engine import extract_product, load_config
-from feature_extraction.settings import BASE
+from feature_extraction.shared.settings import BASE
 from feature_extraction.llm import prompt_builder
 from feature_extraction.llm.prompt_builder import SCHEMAS, build_prompt, requested_features, choices, is_multi_value
 from feature_extraction.llm.validation import merge_result, validate_response

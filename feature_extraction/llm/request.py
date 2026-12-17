@@ -3,7 +3,7 @@ import base64
 import json
 from pathlib import Path
 
-from ..storage import digest
+from ..shared.storage import digest
 
 
 def request_body(prompt, max_output_tokens, image_uri=None):

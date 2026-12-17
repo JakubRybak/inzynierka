@@ -5,15 +5,13 @@ from pathlib import Path
 from ..schema import load_schemas
 from ..keywords.engine import load_config, extract_product
 from ..shared.storage import write_json
-from ..shared.common import BASE, DATASET, load_dataset, freeze_manifest, checks, metrics
+from ..shared.common import BASE, DATASET, load_dataset, checks, metrics
 
 
 def run(dataset, output):
     rows = load_dataset(dataset)
     schemas, _ = load_schemas()
     rules, _ = load_config(BASE / 'keywords/definitions', schemas)
-    manifest = dict(product_ids=[r['product']['product_id'] for r in rows], stage='keywords')
-    freeze_manifest(output, manifest)
     results = []
     for row in rows:
         product = row['product']
@@ -33,7 +31,7 @@ def run(dataset, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dataset', type=Path, default=DATASET)
-    parser.add_argument('--output', type=Path, default=BASE / 'keywords/results/baseline')
+    parser.add_argument('--output', type=Path, default=BASE / 'results/keywords')
     args = parser.parse_args()
     run(args.dataset, args.output)
 

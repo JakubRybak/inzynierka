@@ -1,5 +1,5 @@
 """Validate model output and enforce cross-feature constraints."""
-from ..validation import validate_features, validate_value
+from ..shared.validation import validate_features, validate_value
 from .prompt_builder import SCHEMAS, requested_features, choices
 
 def validate_response(response, record):

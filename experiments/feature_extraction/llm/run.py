@@ -213,14 +213,14 @@ def execute(args, plan):
                    complete=len(comparison) == len(plan) and all(r['complete'] for r in comparison.values())))
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def parse_args(description):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument('--dataset', type=Path, default=DATASET)
-    parser.add_argument('--keywords', type=Path, default=BASE / 'keywords/results/baseline')
+    parser.add_argument('--keywords', type=Path, default=BASE / 'results/keywords')
     parser.add_argument('--variants-file', type=Path, default=BASE / 'config/variants.json')
     parser.add_argument('--variants', nargs='+', help='E.g. lite_medium or flash_low; default all four')
     parser.add_argument('--resolutions', nargs='+', choices=['LOW', 'MEDIUM'])
-    parser.add_argument('--output', type=Path, required=True, help='Separate directory for each comparison')
+    parser.add_argument('--output', type=Path, required=True, help='Separate directory for each comparison under experiments/feature_extraction/results/llm/')
     parser.add_argument('--references', action='store_true', help='Use two fixed nearest seed references')
     parser.add_argument('--limit-per-category', type=int, choices=range(1, 11))
     parser.add_argument('--budget-usd', type=float, help='Override the total generation budget from extraction.yaml')
@@ -230,6 +230,10 @@ def main():
     args = parser.parse_args()
     if args.bucket and args.mode != 'batch':
         parser.error('--bucket requires --mode batch')
+    return args
+
+
+def run(args):
     args.output.mkdir(parents=True, exist_ok=True)
     with (args.output / '.run.lock').open('w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -238,6 +242,10 @@ def main():
             execute(args, plan)
         else:
             print(f'Prepared {sum(len(jobs) for _, _, jobs in plan)} calls. No API calls made.')
+
+
+def main():
+    run(parse_args(__doc__))
 
 
 if __name__ == '__main__':

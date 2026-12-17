@@ -3,14 +3,14 @@ import copy
 import unittest
 from unittest.mock import patch
 
-from feature_extraction.config_io import read_yaml
+from feature_extraction.shared.config_io import read_yaml
 from feature_extraction.keywords.engine import assign, extract_product, load_config, validate_rule
 from feature_extraction.llm import prompt_builder
 from feature_extraction.llm.validation import validate_response
 from feature_extraction.schema import load_schemas
 from feature_extraction.schema.loader import validate_definition
-from feature_extraction.settings import BASE
-from feature_extraction.validation import validate_features, validate_value
+from feature_extraction.shared.settings import BASE
+from feature_extraction.shared.validation import validate_features, validate_value
 
 
 class SchemaTests(unittest.TestCase):
