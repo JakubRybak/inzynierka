@@ -1,0 +1,31 @@
+import unittest
+
+from experiments.query_parsing.core.catalog import CATEGORY_CRITERIA, EXCLUDED_FILTER_VALUES, load_query_catalog
+from experiments.query_parsing.core.few_shots import PER_CATEGORY_FEW_SHOTS
+from experiments.query_parsing.core.prompts_loader import (
+    CATEGORIES_PROMPTS_DIR, PROMPTS_DIR, load_category_prompt_configs,
+)
+
+
+class CatalogTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.catalog = load_query_catalog()
+
+    def test_all_22_categories_covered_in_catalog_and_criteria(self) -> None:
+        self.assertEqual(len(self.catalog), 22)
+        self.assertEqual(len(list(CATEGORIES_PROMPTS_DIR.glob("*.yaml"))), 22)
+        self.assertTrue((PROMPTS_DIR / "category_classification.yaml").exists())
+        self.assertTrue((PROMPTS_DIR / "feature_definitions.yaml").exists())
+        self.assertTrue((PROMPTS_DIR / "full_extraction.yaml").exists())
+        self.assertEqual(set(self.catalog.keys()), set(CATEGORY_CRITERIA.keys()))
+        self.assertEqual(set(self.catalog.keys()), set(PER_CATEGORY_FEW_SHOTS.keys()))
+        self.assertEqual(set(self.catalog.keys()), set(load_category_prompt_configs().keys()))
+        for cat, features in self.catalog.items():
+            for feat, spec in features.items():
+                self.assertTrue(spec["values"], f"Empty values for {cat}.{feat}")
+                self.assertFalse(set(spec["values"]) & EXCLUDED_FILTER_VALUES)
+
+    def test_experimental_prompt_files_exist(self):
+        for name in ("closed_features", "open_extraction", "single_extraction"):
+            self.assertTrue((PROMPTS_DIR / f"{name}.yaml").is_file())

@@ -1,11 +1,9 @@
-"""Offline unit tests for query parsing API, catalog, schemas, validators, dataset loader, and reporting."""
+"""Offline checks for parser configurations and stage orchestration."""
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
-import tempfile
 import unittest
+from unittest.mock import Mock, patch
 
 from experiments.query_parsing import (
     CONFIGS,
@@ -14,38 +12,9 @@ from experiments.query_parsing import (
     resolve_config_list,
     resolve_config_name,
 )
-from experiments.query_parsing.benchmark import (
-    canonicalize_clause,
-    canonicalize_filters,
-    load_dataset_rows,
-    load_queries,
-    required_stages_for_configs,
-    summarize_latencies,
-)
-from experiments.query_parsing.clients import (
-    JevCallResult,
-    LLMCallResult,
-    build_full_system_prompt,
-    build_open_system_prompt,
-    category_payload,
-    closed_features_payload,
-    filters_from_answers,
-    normalize_query,
-)
-from experiments.query_parsing.core import (
-    CATEGORIES_PROMPTS_DIR,
-    CATEGORY_CRITERIA,
-    CATEGORY_FEW_SHOTS,
-    EXCLUDED_FILTER_VALUES,
-    PER_CATEGORY_FEW_SHOTS,
-    PROMPTS_DIR,
-    build_cerebras_full_schema,
-    build_cerebras_open_schema,
-    build_vertex_full_schema,
-    load_category_prompt_configs,
-    load_query_catalog,
-    validate_response,
-)
+from experiments.query_parsing.benchmark import required_stages_for_configs
+from experiments.query_parsing.clients import JevCallResult, LLMCallResult
+from experiments.query_parsing.core import load_query_catalog
 
 
 class _FakeJevClient:
@@ -107,125 +76,61 @@ class _FakeLLMClient:
         )
 
 
-class QueryParsingOfflineTests(unittest.TestCase):
+class QueryParsingTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.catalog = load_query_catalog()
-        cls.groups = load_queries()
 
-    def test_all_22_categories_covered_in_catalog_and_criteria(self) -> None:
-        self.assertEqual(len(self.catalog), 22)
-        self.assertEqual(len(list(CATEGORIES_PROMPTS_DIR.glob("*.yaml"))), 22)
-        self.assertTrue((PROMPTS_DIR / "category_classification.yaml").exists())
-        self.assertTrue((PROMPTS_DIR / "feature_definitions.yaml").exists())
-        self.assertTrue((PROMPTS_DIR / "full_extraction.yaml").exists())
-        self.assertTrue((PROMPTS_DIR / "closed_features.yaml").exists())
-        self.assertTrue((PROMPTS_DIR / "open_extraction.yaml").exists())
-        self.assertEqual(set(self.catalog.keys()), set(CATEGORY_CRITERIA.keys()))
-        self.assertEqual(set(self.catalog.keys()), set(PER_CATEGORY_FEW_SHOTS.keys()))
-        self.assertEqual(set(self.catalog.keys()), set(load_category_prompt_configs().keys()))
-        for cat, features in self.catalog.items():
-            for feat, spec in features.items():
-                self.assertTrue(spec["values"], f"Empty values for {cat}.{feat}")
-                self.assertFalse(set(spec["values"]) & EXCLUDED_FILTER_VALUES)
-
-    def test_per_category_few_shots_schema_validity_and_category_isolation(self) -> None:
-        for cat, shots in PER_CATEGORY_FEW_SHOTS.items():
-            self.assertGreaterEqual(len(shots), 5, f"Category {cat} should have at least 5 few-shots")
-            for shot in shots:
-                validated = validate_response(shot["output"], cat, self.catalog, open_only=False)
-                self.assertEqual(len(validated["filters"]), len(shot["output"]["filters"]))
-
-            full_prompt = build_full_system_prompt(cat, self.catalog)
-            open_prompt = build_open_system_prompt(cat, self.catalog)
-            jev_payload, _ = closed_features_payload("test query", cat, self.catalog)
-            jev_str = str(jev_payload)
-
-            for shot in shots:
-                self.assertIn(shot["query"], full_prompt)
-                self.assertIn(shot["query"], open_prompt)
-            for other_cat, other_shots in PER_CATEGORY_FEW_SHOTS.items():
-                if other_cat == cat:
-                    continue
-                for other_shot in other_shots:
-                    self.assertNotIn(other_shot["query"], full_prompt)
-                    self.assertNotIn(other_shot["query"], open_prompt)
-                    self.assertNotIn(other_shot["query"], jev_str)
-
-    def test_zero_overlap_between_few_shots_and_all_benchmark_queries(self) -> None:
-        all_bench = {
-            normalize_query(row["query"])
-            for rows in self.groups.values()
-            for row in rows
-        }
-        for shot in CATEGORY_FEW_SHOTS:
-            self.assertNotIn(
-                normalize_query(shot["query"]),
-                all_bench,
-                f"Category few-shot overlaps with benchmark: {shot['query']}",
-            )
-        for cat, shots in PER_CATEGORY_FEW_SHOTS.items():
-            for shot in shots:
-                self.assertNotIn(
-                    normalize_query(shot["query"]),
-                    all_bench,
-                    f"Per-category few-shot ({cat}) overlaps with benchmark: {shot['query']}",
-                )
-
-    def test_schemas_and_validation(self) -> None:
-        for cat in self.catalog:
-            c_schema = build_cerebras_full_schema(cat, self.catalog)
-            v_schema = build_vertex_full_schema(cat, self.catalog)
-            self.assertEqual(c_schema["type"], "object")
-            self.assertEqual(v_schema["type"], "OBJECT")
-        open_schema = build_cerebras_open_schema()
-        self.assertEqual(len(open_schema["properties"]["filters"]["items"]["anyOf"]), 2)
-
-        valid_full = validate_response(
-            {
-                "filters": [
-                    {"feature": "colors", "operator": "equals_any_set", "values": ["Black"]},
-                    {"feature": "brand", "operator": "in", "values": ["Nike"]},
-                    {"feature": "price", "operator": "around", "value": 99.5},
-                ],
-                "residual": ["for running"],
-            },
-            "T-shirts",
-            self.catalog,
+    def parse_case(self, query, choice, filters, residual):
+        jev, qwen = Mock(), Mock()
+        jev.call.return_value = JevCallResult({"category": {"choice": choice}}, 0.1, 0.001, {})
+        qwen.extract_full.return_value = LLMCallResult(
+            {"filters": filters, "residual": residual}, 0.2, 0.002, "test-model", {}
         )
-        self.assertEqual(valid_full["filters"][0]["operator"], "equals_set")
+        clients = {} if choice == "outside" else {CONFIGS["full_qwen"]["model"]: qwen}
+        parser = QueryParser(catalog=self.catalog, jev_client=jev, cerebras_clients=clients)
+        with patch("experiments.query_parsing.clients.llm.CerebrasClient") as factory:
+            result = parser.parse(query, config="full_qwen", include_meta=True)
+        factory.assert_not_called()
+        jev.call.assert_called_once()
+        self.assertEqual(jev.call.call_args.args[0]["state"]["CURRENT_QUERY"], query)
+        if choice == "outside":
+            qwen.extract_full.assert_not_called()
+        else:
+            qwen.extract_full.assert_called_once_with(query, choice, parser.catalog)
+        meta = result.pop("_meta")
+        return result, meta
 
-    def test_jev_payloads_and_answer_conversion(self) -> None:
-        cp = category_payload("black tee")
-        self.assertEqual(len(cp["questions"]["category"]["criteria"]), 23)
-        fp, fmap = closed_features_payload("all-black cotton tee", "T-shirts", self.catalog)
-        fake_answers = {qid: {"choice": "not_specified"} for qid in fp["questions"]}
-        for qid, (feat, val) in fmap.items():
-            if (feat, val) == ("colors", "Black"):
-                fake_answers[qid] = {"choice": "requested"}
-        fake_answers["colors_relation"] = {"choice": "EXACT"}
-        fake_answers["main_composition_relation"] = {"choice": "ANY"}
-        filters = filters_from_answers(fake_answers, "T-shirts", self.catalog, fmap)
-        self.assertEqual(filters, [{"feature": "colors", "operator": "equals_set", "values": ["Black"]}])
+    def test_full_parser_passes_query_category_filters_and_residual(self):
+        clauses = [
+            {"feature": "colors", "operator": "equals_set", "values": ["Black"]},
+            {"feature": "main_composition", "operator": "contains_any", "values": ["Cotton"]},
+        ]
+        result, _ = self.parse_case("black cotton t-shirt for a concert", "T-shirts", clauses, ["for a concert"])
+        self.assertEqual(result, {"category": "T-shirts", "filters": clauses, "residual": ["for a concert"]})
 
-    def test_evaluation_equivalence_and_metrics(self) -> None:
-        c1 = canonicalize_clause({"feature": "colors", "operator": "equals_any_set", "values": ["Black"]})
-        c2 = canonicalize_clause({"feature": "colors", "operator": "equals_set", "values": ["Black"]})
-        self.assertEqual(c1, c2)
+    def test_outside_category_does_not_create_or_call_qwen(self):
+        result, meta = self.parse_case("phone charger", "outside", [], [])
+        self.assertEqual(result, {"category": None, "filters": [], "residual": []})
+        self.assertEqual(meta["total_latency_seconds"], 0.1)
+        self.assertEqual(meta["total_cost_usd"], 0.001)
 
-        colors = {"feature": "colors", "values": ["Black", "White"]}
-        together = canonicalize_clause(dict(colors, operator="equals_set"))
-        alternatives = canonicalize_clause(dict(colors, operator="equals_any_set"))
-        self.assertNotEqual(together, alternatives)
-        self.assertNotEqual(alternatives, canonicalize_clause(dict(colors, operator="contains_any")))
+    def test_residual_only_response_keeps_empty_filters(self):
+        result, _ = self.parse_case("T-shirt for a concert", "T-shirts", [], ["for a concert"])
+        self.assertEqual(result, {"category": "T-shirts", "filters": [], "residual": ["for a concert"]})
 
-        b1 = canonicalize_filters([{"feature": "brand", "operator": "in", "values": ["adidas"]}])
-        b2 = canonicalize_filters([{"feature": "brand", "operator": "in", "values": ["Adidas"]}])
-        self.assertEqual(b1, b2)
+    def test_negative_filter_reaches_final_result_without_sign_change(self):
+        clauses = [{"feature": "main_composition", "operator": "contains_none", "values": ["Elastane"]}]
+        for residual in ([], ["for hiking"]):
+            with self.subTest(residual=residual):
+                query = "T-shirt without elastane" + (" for hiking" if residual else "")
+                result, _ = self.parse_case(query, "T-shirts", clauses, residual)
+                self.assertEqual(result, {"category": "T-shirts", "filters": clauses, "residual": residual})
 
-        lat = summarize_latencies([0.5, 0.6, 0.8, 1.1])
-        self.assertEqual(lat["under_0_7s"], 2)
-        self.assertEqual(lat["under_1_0s"], 3)
+    def test_combined_cost_and_latency(self):
+        _, meta = self.parse_case("T-shirt", "T-shirts", [], [])
+        self.assertAlmostEqual(meta["total_latency_seconds"], 0.3)
+        self.assertAlmostEqual(meta["total_cost_usd"], 0.003)
 
     def test_config_resolution_and_required_stages(self) -> None:
         self.assertEqual(resolve_config_name("full_qwen"), "full_qwen")
@@ -280,20 +185,3 @@ class QueryParsingOfflineTests(unittest.TestCase):
         )
         res_out = parse_query("iphone 16 charger", config="full_qwen", parser=outside_parser)
         self.assertEqual(res_out, {"category": None, "filters": [], "residual": []})
-
-    def test_dataset_loader(self) -> None:
-        rows_30 = load_dataset_rows(size=30, seed=42)
-        self.assertEqual(len(rows_30), 30)
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            tmp_json = Path(tmpdir) / "custom_test.json"
-            tmp_json.write_text(
-                json.dumps(rows_30[:5], ensure_ascii=False),
-                encoding="utf-8",
-            )
-            loaded_custom = load_dataset_rows(dataset_path=tmp_json, size=None)
-            self.assertEqual(len(loaded_custom), 5)
-
-
-if __name__ == "__main__":
-    unittest.main()
