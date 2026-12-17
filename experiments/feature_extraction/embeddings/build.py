@@ -15,7 +15,7 @@ import pyarrow.parquet as pq
 
 from ..shared.common import DATASET, load_dataset
 from ..shared.data import load_inputs
-from ..shared.settings import add_selection_arguments, load_settings, select_product_scope, validate_embedding_settings
+from ..shared.settings import load_settings, validate_embedding_settings
 from ..shared.storage import digest, write_json
 from .client import EmbeddingClient, EmbeddingRejected
 
@@ -39,8 +39,9 @@ def rate_limit_delay(retry_number, retry_after=None):
     return RATE_LIMIT_DELAYS[index]
 
 
-def inputs_for(catalog):
-    ids, source, images, references, _, _ = catalog
+def inputs_for(catalog, limit=None):
+    ids, source, images, references = catalog
+    ids = ids[:limit]
     ids = list(dict.fromkeys(ids + [r['product_id'] for r in references]))
     inputs = []
     for pid in ids:
@@ -56,14 +57,13 @@ def inputs_for(catalog):
     return inputs
 
 
-def build(settings, limit=None, execute=False, *, catalog=None, export_folder=None):
+def build(settings, limit=None, execute=False, *, dataset=DATASET, export_folder=None):
     folder = Path(settings['embeddings'])
     folder.mkdir(parents=True, exist_ok=True)
     with (folder / '.run.lock').open('w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        if catalog is None:
-            catalog = load_inputs(settings, limit)
-        return encode(settings, folder, inputs_for(catalog), execute, export_folder)
+        catalog = load_inputs(settings, load_dataset(dataset))
+        return encode(settings, folder, inputs_for(catalog, limit), execute, export_folder)
 
 
 def write_ledger(path, ledger, serialized_lines):
@@ -85,6 +85,24 @@ def validate_cached_vector(cached, dimension, pid):
     return vector.tolist()
 
 
+def exported_vectors(folder, fingerprint):
+    """Reuse the checked-in Parquet files when local JSON caches are absent."""
+    manifest = folder / 'manifest.json'
+    if not manifest.exists():
+        return {}
+    info = json.loads(manifest.read_text())
+    if not info.get('complete') or info['settings_sha256'] != fingerprint:
+        return {}
+    vectors = {}
+    for modality in ('image', 'text'):
+        table = pq.read_table(folder / f'{modality}.parquet',
+                              columns=['product_id', 'input_sha256', 'embedding'])
+        for row in table.to_pylist():
+            vectors[row['product_id'], modality] = {
+                'settings_sha256': fingerprint, 'input_sha256': row['input_sha256'], 'values': row['embedding']}
+    return vectors
+
+
 def encode(settings, folder, inputs, execute, export_folder):
     cfg = validate_embedding_settings(settings['embedding_api'])
     # Match the previous cache identity when using the same model and input recipe.
@@ -100,12 +118,18 @@ def encode(settings, folder, inputs, execute, export_folder):
     normalized_by_key = {}
     pending_tasks = deque()
     missing = 0
+    exported = None
 
     for item in inputs:
         pid, modality = item['product_id'], item['modality']
         path = folder / 'cache' / modality / f'{pid}.json'
         if path.exists():
             cached = json.loads(path.read_text())
+        else:
+            if exported is None:
+                exported = exported_vectors(folder, fingerprint)
+            cached = exported.get((pid, modality))
+        if cached is not None:
             if cached['settings_sha256'] != fingerprint or cached['input_sha256'] != item['input_sha256']:
                 raise ValueError(f'Stale embedding cache for {pid}/{modality}; choose a new embedding folder')
             normalized_by_key[(pid, modality)] = validate_cached_vector(cached, cfg['dimension'], pid)
@@ -372,26 +396,14 @@ def run_online_embeddings(api_cfg, cfg, fingerprint, ledger_path, ledger, pendin
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', type=Path)
-    parser.add_argument('--dataset', type=Path, help='Experiment dataset JSON (e.g. experiments/feature_extraction/dataset/products.json)')
-    add_selection_arguments(parser)
-    parser.add_argument('--limit', type=int)
+    parser.add_argument('--dataset', type=Path, default=DATASET, help='Annotated benchmark products JSON')
+    parser.add_argument('--limit', type=int, help='Limit benchmark products, keeping all references')
     parser.add_argument('--execute', action='store_true', help='Authorize paid embedding requests')
     args = parser.parse_args()
     if args.limit is not None and args.limit < 1:
         parser.error('--limit must be positive')
     settings = load_settings(args.config)
-    if args.dataset is not None:
-        rows = load_dataset(args.dataset)
-        ids = sorted({r['product']['product_id'] for r in rows})
-        folder = Path(settings['embeddings'])
-        folder.mkdir(parents=True, exist_ok=True)
-        selection = folder / 'selection.csv'
-        selection.write_text('product_id\n' + '\n'.join(ids) + '\n')
-        settings['selection'] = str(selection)
-        settings['categories'] = sorted({r['product']['category'] for r in rows})
-    else:
-        select_product_scope(parser, args, settings)
-    print(json.dumps(build(settings, args.limit, args.execute), indent=2))
+    print(json.dumps(build(settings, args.limit, args.execute, dataset=args.dataset), indent=2))
 
 
 if __name__ == '__main__':

@@ -8,7 +8,7 @@ from feature_extraction.keywords.engine import extract_product, load_config
 from feature_extraction.settings import BASE
 from feature_extraction.llm import prompt_builder
 from feature_extraction.llm.prompt_builder import SCHEMAS, build_prompt, requested_features, choices, is_multi_value
-from feature_extraction.llm.validation import validate_response
+from feature_extraction.llm.validation import merge_result, validate_response
 
 
 KEYWORDS, _ = load_config(BASE / 'keywords/definitions', SCHEMAS)
@@ -143,6 +143,23 @@ class PromptTests(unittest.TestCase):
             validate_response(response, record)
         response['outside_schema_reasons'] = {'rise': 'The waistband is hidden in every view.'}
         self.assertEqual(validate_response(response, record)['rise'], 'outside_schema')
+
+        final = merge_result(record, response, {'call_id': 'test'})
+        self.assertEqual(final['status'], 'needs_review')
+        self.assertNotIn('rise', final['features'])
+        self.assertEqual(final['outside_schema_reasons'], response['outside_schema_reasons'])
+
+    def test_rejection_clears_predictions_without_mutating_keywords(self):
+        record, _, _ = self.category_case('Skirts')
+        original = copy.deepcopy(record)
+        for status in ('out_of_category', 'unusable_product'):
+            response = dict(product_status=status, product_reason='Wrong garment',
+                            features=None, outside_schema_reasons={})
+            final = merge_result(record, response, {'call_id': 'test'})
+            self.assertEqual(final['status'], 'rejected_by_llm')
+            self.assertEqual(final['features'], {})
+            self.assertEqual(final['feature_metadata'], {})
+            self.assertEqual(record, original)
 
     def test_bodysuit_strap_dependency_includes_standard_sleeved(self):
         record, prompt, response = self.category_case('Bodysuits')

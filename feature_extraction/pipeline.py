@@ -134,60 +134,66 @@ def apply_response(original, parsed, metadata, error=''):
         try:
             record = merge_result(original, parsed, metadata)
             fields = ('call_id', 'model', 'prompt_fingerprint',
-                      'generation_config', 'usage', 'estimated_usd', 'batch_job')
+                      'generation_config', 'usage', 'estimated_usd', 'accounted_usd', 'status', 'batch_job')
             record['llm_metadata'] = {key: metadata[key] for key in fields if key in metadata}
             return record
         except (ValueError, KeyError, TypeError) as exc:
             error = str(exc)
     record = uniform(original, 'llm')
     record.update(status='needs_review', product_status='processing_error', product_reason=error,
-                  llm_metadata={key: metadata[key] for key in ('call_id', 'model', 'batch_job')
+                  llm_metadata={key: metadata[key] for key in ('call_id', 'model', 'batch_job', 'estimated_usd', 'accounted_usd', 'status')
                                 if key in metadata})
     return record
 
 
 def extract_batches(settings, folder, ids, source, images, keywords, records,
                     fingerprint, execute):
-    """Prepare one job for every unresolved product; resume that same job."""
+    """Keep job membership stable across retries, including partial responses."""
     client = BatchClient(settings['api'], settings['batch'], folder / 'batch', fingerprint)
     for pid in ids:
         if pid not in records and keywords[pid]['status'] in {'excluded', 'ready'}:
             records[pid] = uniform(keywords[pid], 'keywords')
-    batch_folder = client.folder / '000001'
-    manifest_path = batch_folder / 'manifest.json'
-    planned = 0
+    candidates = [pid for pid in ids if keywords[pid]['status'] == 'pending']
+    size = settings['batch']['products_per_job']
+    planned = sum(pid not in records for pid in candidates)
     reservation = 0
     active_batch = None
     completed = 0
     try:
-        pending = [pid for pid in ids if pid not in records]
-        if pending:
+        for offset in range(0, len(candidates), size):
+            chunk = candidates[offset:offset + size]
+            if all(pid in records for pid in chunk):
+                completed += 1
+                continue
+            batch_folder = client.folder / f'{offset // size + 1:06d}'
+            manifest_path = batch_folder / 'manifest.json'
             if manifest_path.exists():
                 manifest = json.loads(manifest_path.read_text())
+                if [e['product_id'] for e in manifest['entries'].values()] != chunk:
+                    raise ValueError(f'Batch membership changed: {batch_folder}')
             else:
                 prompts = ((pid, *prepare_request(keywords[pid], source, images, settings['api'], fingerprint))
-                           for pid in pending)
+                           for pid in chunk)
                 manifest = client.prepare(batch_folder, prompts)
+            if not execute:
+                reservation += manifest['reservation_usd']
+                continue
             active_batch = batch_folder.name
-            planned = len(pending)
             reservation = manifest['reservation_usd']
-            if execute:
-                state = client.start(batch_folder, manifest)
-                job = client.wait(batch_folder, state)
-                for pid, parsed, metadata, error in client.collect(batch_folder, manifest, state, job):
-                    if pid not in records:
-                        records[pid] = apply_response(keywords[pid], parsed, metadata, error)
-                missing = [pid for pid in ids if pid not in records]
-                planned = len(missing)
-                if missing:
-                    raise APIError(f'Batch returned no result for {planned} products. '
-                                   'Available results were saved. Resume to collect the same job; '
-                                   'no additional batch will be submitted')
-                active_batch = None
-                reservation = 0
-                completed = 1
-        elif manifest_path.exists():
-            completed = 1
+            state = client.start(batch_folder, manifest)
+            job = client.wait(batch_folder, state)
+            for pid, parsed, metadata, error in client.collect(batch_folder, manifest, state, job):
+                if pid not in records:
+                    records[pid] = apply_response(keywords[pid], parsed, metadata, error)
+                    planned -= 1
+            missing = sum(pid not in records for pid in chunk)
+            if missing:
+                raise APIError(f'Batch returned no result for {missing} products. '
+                               'Available results were saved. Resume to collect the same job; '
+                               'no additional batch will be submitted')
+            active_batch = None
+            reservation = 0
+            completed += 1
     finally:
         export_products(folder, (records[pid] for pid in ids if pid in records))
         summary = {'mode': 'batch', 'execute': execute, 'selected': len(ids), 'saved': len(records),

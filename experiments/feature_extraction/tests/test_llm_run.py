@@ -27,7 +27,7 @@ class PreparationTests(unittest.TestCase):
             matrix = folder / 'variants.json'
             write_json(matrix, dict(variants=[dict(name='lite_low', model='test', thinking_level='LOW')],
                                     media_resolutions=['MEDIUM']))
-            args = SimpleNamespace(dataset=folder/'products.json', keywords=keywords,
+            args = SimpleNamespace(mode='online', dataset=folder/'products.json', keywords=keywords,
                                    limit_per_category=None, variants_file=matrix, variants=None,
                                    resolutions=None, output=folder/'results', references=False, budget_usd=1.)
             settings = dict(dataset=str(folder), api=dict(temperature=0))

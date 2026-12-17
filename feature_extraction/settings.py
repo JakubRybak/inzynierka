@@ -2,6 +2,7 @@
 from pathlib import Path
 
 from .config_io import read_yaml
+from .schema import load_schemas
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = Path(__file__).resolve().parent
@@ -32,6 +33,9 @@ def load_settings(path=None):
     for field in ['dataset', 'selection', 'embeddings', 'artifacts']:
         if settings.get(field):
             settings[field] = str(resolve_path(settings[field]).resolve())
+    if settings.get('categories') is None:
+        schemas, _ = load_schemas()
+        settings['categories'] = sorted({category for _, category in schemas})
     api = settings['api']
     if api['budget_usd'] <= 0 or api['max_output_tokens'] <= 0 or api['timeout_seconds'] <= 0:
         raise ValueError('Budget, output limit and timeout must be positive')
@@ -48,10 +52,18 @@ def validate_batch_settings(settings):
     prefix = batch.get('prefix')
     if not isinstance(prefix, str) or not prefix.strip('/'):
         raise ValueError('Set a nonempty batch.prefix')
-    for key in ('budget_usd', 'poll_seconds', 'input_usd_per_million', 'output_usd_per_million'):
-        value = batch.get(key)
-        if not isinstance(value, (int, float)) or not 0 < value < float('inf'):
-            raise ValueError(f'batch.{key} must be positive and finite')
+    size = batch.get('products_per_job')
+    if type(size) is not int or size < 1:
+        raise ValueError('batch.products_per_job must be a positive integer')
+    multiplier = batch.get('batch_price_multiplier')
+    if type(multiplier) not in (int, float) or not 0 < multiplier <= 1:
+        raise ValueError('batch.batch_price_multiplier must be in (0, 1]')
+    for section, keys in [('batch', ('budget_usd', 'poll_seconds')),
+                          ('api', ('input_usd_per_million', 'output_usd_per_million'))]:
+        for key in keys:
+            value = settings[section].get(key)
+            if type(value) not in (int, float) or not 0 < value < float('inf'):
+                raise ValueError(f'{section}.{key} must be positive and finite')
 
 
 def add_selection_arguments(parser):

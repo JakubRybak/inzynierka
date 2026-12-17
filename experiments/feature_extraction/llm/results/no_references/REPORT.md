@@ -19,4 +19,4 @@ All variants now have received responses for all 220 products. No products are e
 
 Known token-based estimated cost: **$4.077447**. Additional conservative reservation for requests with unknown billing: **$0.599332**. Total accounted: **$4.676779**, below the $10 cap. These are estimates using frozen configuration prices, not a reconciled provider invoice.
 
-The original interruption is retained in lite_minimal_low/error.json. Per-request records, validation failures, token usage and predictions remain available in each variant directory. No reference-enabled experiment was executed.
+The original interruption is retained in lite_minimal_low/error.json. Per-request records, validation failures, token usage and predictions remain available in each variant directory.

@@ -78,13 +78,16 @@ def build_full_system_prompt(
         for ex in shots
     )
 
-    return full_cfg["system_template"].format(
+    rules = full_cfg["rules_template"].format(
         category=category,
         category_upper=category.upper(),
         single_feats=", ".join(single_feats),
         multi_feats=", ".join(multi_feats),
         equals_set_examples=equals_set_examples,
         substyle_lines=substyle_lines,
+    )
+    return full_cfg["system_template"].format(
+        category=category, category_upper=category.upper(), rules_text=rules,
         defs_text=defs_text,
         examples_text=examples_text,
     )

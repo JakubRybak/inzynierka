@@ -29,9 +29,8 @@ def validate_embedding_settings(cfg):
 
 def load_settings(path=None):
     settings = read_yaml(path or BASE / 'config/extraction.yaml')
-    for field in ['dataset', 'selection', 'references', 'embeddings', 'artifacts']:
-        if settings.get(field):
-            settings[field] = str(resolve_path(settings[field]).resolve())
+    for field in ['dataset', 'references', 'embeddings']:
+        settings[field] = str(resolve_path(settings[field]).resolve())
     api = settings['api']
     if api['budget_usd'] <= 0 or api['max_output_tokens'] <= 0 or api['timeout_seconds'] <= 0:
         raise ValueError('Budget, output limit and timeout must be positive')
@@ -40,21 +39,3 @@ def load_settings(path=None):
     if 'embedding_api' in settings:
         settings['embedding_api'] = validate_embedding_settings(settings['embedding_api'])
     return settings
-
-
-def add_selection_arguments(parser):
-    scope = parser.add_mutually_exclusive_group()
-    scope.add_argument('--selection', type=Path, help='CSV listing the product IDs to process')
-    scope.add_argument('--all-products', action='store_true', help='Process all products in the configured categories')
-
-
-def select_product_scope(parser, args, settings):
-    if args.selection is not None:
-        settings['selection'] = str(resolve_path(args.selection).resolve())
-    elif args.all_products:
-        settings['selection'] = None
-    elif not settings.get('selection'):
-        parser.error('set selection in the config, pass --selection CSV, or explicitly pass --all-products')
-
-    if settings.get('selection') and not Path(settings['selection']).is_file():
-        parser.error(f"selection file does not exist: {settings['selection']}")

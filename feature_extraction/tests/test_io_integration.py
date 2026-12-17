@@ -11,6 +11,7 @@ from PIL import Image
 import pyarrow.parquet as pq
 
 from feature_extraction.data import load_inputs
+from feature_extraction.embeddings.build import inputs_for
 from feature_extraction.pipeline import apply_response, run
 from feature_extraction.storage import JSON_COLUMNS, export_products, read_jsonl
 
@@ -109,7 +110,7 @@ class FeatureIOIntegrationTests(unittest.TestCase):
         self.write_catalog(selection=('target', 'second', 'excluded'), excluded=True)
         run(self.settings, 'integration', stage='keywords')
         self.settings['batch'] = dict(bucket='test', prefix='test', budget_usd=1, poll_seconds=1,
-                                      input_usd_per_million=.15, output_usd_per_million=1.25)
+                                      products_per_job=64, batch_price_multiplier=.5)
         summary = run(self.settings, 'integration')
         self.assertEqual(summary['planned_calls'], 2)
         rows = read_jsonl(self.folder / 'batch/000001/input.jsonl')
@@ -123,6 +124,10 @@ class FeatureIOIntegrationTests(unittest.TestCase):
         self.settings['batch']['bucket'] = 'different'
         with self.assertRaisesRegex(ValueError, 'configuration changed'):
             run(self.settings, 'integration')
+
+    def test_embedding_paths_are_relative_to_catalog(self):
+        inputs = inputs_for(load_inputs(self.settings))
+        self.assertEqual({item['image_path'] for item in inputs}, {'target_1.png'})
 
     def test_loader_joins_real_csv_products_and_images_in_selection_order(self):
         self.write_catalog(selection=('second', 'target'))

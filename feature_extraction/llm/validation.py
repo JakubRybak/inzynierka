@@ -48,7 +48,7 @@ def merge_result(original, response, metadata):
                   outside_schema_reasons=response.get('outside_schema_reasons', {}), llm_metadata=metadata,
                   annotation_origin='llm')
     if merged is None:
-        record['status'] = 'needs_review'
+        record.update(status='rejected_by_llm', features={}, feature_metadata={})
         return record
     for feature, value in response['features'].items():
         unresolved = value == 'outside_schema'
@@ -59,7 +59,7 @@ def merge_result(original, response, metadata):
                          **({'reason': response['outside_schema_reasons'][feature]} if unresolved else {})}}
         if not unresolved:
             record['features'][feature] = value
-    record['status'] = 'pending' if response.get('outside_schema_reasons') else 'ready'
+    record['status'] = 'needs_review' if response.get('outside_schema_reasons') else 'ready'
     if any(record['features'].get(k) != v for k, v in original['features'].items()):
         raise ValueError('Keyword assignment changed')
     return record

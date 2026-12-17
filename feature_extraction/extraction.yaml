@@ -1,6 +1,6 @@
 dataset: data/processed/fashiongen
 selection: null
-categories: [T-shirts, Dresses, Tank tops & Camisoles]
+categories: null  # All supported categories unless a list is provided.
 embeddings: feature_extraction/artifacts/embeddings
 artifacts: feature_extraction/artifacts
 api:
@@ -17,7 +17,7 @@ api:
   max_input_tokens: 20000
   # Combined ceiling for thinking and the final JSON response.
   max_output_tokens: 32768
-  thinking_level: MEDIUM
+  thinking_level: LOW
   media_resolution: MEDIA_RESOLUTION_MEDIUM
 embedding_api:
   model: gemini-embedding-2
@@ -35,7 +35,6 @@ batch:
   bucket: null
   prefix: fashiongen-extraction
   poll_seconds: 30
+  products_per_job: 64
   budget_usd: 5.0
-  # Batch rates are independent of the online rates. Check the selected model's SKU.
-  input_usd_per_million: 0.15
-  output_usd_per_million: 1.25
+  batch_price_multiplier: 0.5

@@ -4,10 +4,11 @@ import csv
 from pathlib import Path
 from ..shared.common import read_json, equal
 from .evaluation import summarize
+from .prompt_builder import reference_instructions
 
 
 def target_prompt(saved, references):
-    """Remove only the explicit reference-example block, retaining target evidence."""
+    """Remove the reference instructions and examples, retaining target evidence."""
     prompt = saved['prompt']
     parts = prompt['parts']
     if references:
@@ -23,6 +24,8 @@ def target_prompt(saved, references):
         labels = [p.get('text', '') for p in block if p.get('text', '').startswith(('REFERENCE 1\n', 'REFERENCE 2\n'))]
         if len(labels) != 2 or not labels[0].startswith('REFERENCE 1\n') or not labels[1].startswith('REFERENCE 2\n'):
             raise ValueError('Expected two reference examples')
+        prompt = {**prompt, 'system_instruction': prompt['system_instruction'].removesuffix(
+            reference_instructions())}
         parts = parts[:1] + parts[targets[0]:]
     return {**prompt, 'parts': parts}
 
@@ -81,7 +84,8 @@ def main():
         for variant, values in summary['variants'].items():
             overall = values['metrics'].get('all', {})
             categories = [v['accuracy_all'] for k, v in values['metrics'].items() if k.startswith('category:')]
-            records.append(dict(run=str(folder), variant=variant, references=manifest['references'],
+            records.append(dict(run=str(folder), mode=manifest.get('mode', 'online'),
+                variant=variant, references=manifest['references'],
                 responses=values['responses'], validity_rate=values['validity_rate'],
                 feature_accuracy=overall.get('accuracy_all'),
                 accuracy_assigned=overall.get('accuracy_assigned'), coverage=overall.get('coverage'),

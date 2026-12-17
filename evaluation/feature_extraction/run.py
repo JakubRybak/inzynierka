@@ -46,7 +46,7 @@ def prepare(output, budget):
             continue
         images = [str((ROOT / settings['image_root'] / path).resolve()) for path in row['product']['images']]
         # build_prompt never receives annotation values.
-        prompt = build_prompt(original, row['product'], images, [], use_references=False)
+        prompt = build_prompt(original, row['product'], images)
         prompt['generation_config'].update(temperature=cfg['temperature'],
             thinkingConfig={'thinkingLevel': cfg['thinking_level']}, mediaResolution=cfg['media_resolution'])
         for path in images:

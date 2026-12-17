@@ -31,7 +31,8 @@ class BatchClient:
         self.api, self.config, self.folder = api, config, Path(folder)
         self.bucket = config['bucket']
         self.prefix = f'{config["prefix"].strip("/")}/{self.folder.parent.name}-{fingerprint[:24]}'
-        self.rates = {key: config[key] for key in ('input_usd_per_million', 'output_usd_per_million')}
+        self.rates = {key: api[key] * config['batch_price_multiplier']
+                      for key in ('input_usd_per_million', 'output_usd_per_million')}
         self.transport = None
         self.uploaded = set()
         self._upload_lock = threading.Lock()
@@ -294,7 +295,8 @@ class BatchClient:
             accounted += self.per_request if cost is None else cost
             pid = entry['product_id']
             metadata = {**entry, 'call_id': f'{state["name"]}/{pid}', 'model': self.api['model'],
-                        'usage': usage, 'estimated_usd': cost, 'batch_job': state['name']}
+                        'usage': usage, 'estimated_usd': cost,
+                        'accounted_usd': self.per_request if cost is None else cost, 'batch_job': state['name']}
             error = row.get('status') or ''
             parsed = None
             if not error:
@@ -302,6 +304,7 @@ class BatchClient:
                     parsed = parse_response(response)
                 except (KeyError, IndexError, TypeError, ValueError) as exc:
                     error = f'Invalid batch response: {exc}'
+            metadata['status'] = 'invalid_response' if error else 'completed'
             yield pid, parsed, metadata, str(error)
         write_json(folder / 'job.json', {**state, 'state': status, 'accounted_usd': accounted,
                                          'missing_product_ids': missing,

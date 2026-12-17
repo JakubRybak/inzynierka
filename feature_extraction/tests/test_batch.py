@@ -11,9 +11,10 @@ from feature_extraction.pipeline import extract_batches
 from feature_extraction.storage import digest, read_jsonl
 
 
-API = {'model': 'test', 'max_input_tokens': 1000, 'max_output_tokens': 100}
+API = {'model': 'test', 'max_input_tokens': 1000, 'max_output_tokens': 100,
+       'input_usd_per_million': .30, 'output_usd_per_million': 2.50}
 CONFIG = {'bucket': 'test-bucket', 'prefix': 'fashiongen', 'poll_seconds': 1,
-          'budget_usd': 1, 'input_usd_per_million': .15, 'output_usd_per_million': 1.25}
+          'budget_usd': 1, 'products_per_job': 64, 'batch_price_multiplier': .5}
 JOB_NAME = 'projects/test/locations/global/batchPredictionJobs/123'
 JOB = {'name': JOB_NAME, 'state': 'JOB_STATE_SUCCEEDED',
        'outputInfo': {'gcsOutputDirectory': 'gs://test-bucket/batch-output'}}
@@ -185,6 +186,35 @@ class BatchTests(unittest.TestCase):
                 extract_batches(*arguments)
                 self.assertEqual(start.call_count, 1)
 
+
+    def test_resume_keeps_job_boundaries_after_interruption(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            keywords = {str(i): record(str(i)) for i in range(5)}
+            settings = {'api': API, 'batch': {**CONFIG, 'products_per_job': 2}}
+            args = (settings, folder, list(keywords), {}, {}, keywords)
+            def collect(directory, manifest, state, job):
+                for entry in manifest['entries'].values():
+                    yield entry['product_id'], {}, entry, ''
+            with patch('feature_extraction.pipeline.prepare_request',
+                       side_effect=lambda item, *_: (prompt(item['product_id']), {})), \
+                 patch('feature_extraction.pipeline.apply_response',
+                       side_effect=lambda item, *_: {**item, 'status': 'ready'}), \
+                 patch.object(BatchClient, 'start', return_value={}) as start, \
+                 patch.object(BatchClient, 'wait', side_effect=[JOB, APIError('stop'), JOB, JOB]), \
+                 patch.object(BatchClient, 'collect', side_effect=collect):
+                plan = extract_batches(*args, {}, 'fp', False)
+                self.assertEqual(plan['planned_calls'], 5)
+                start.assert_not_called()
+                with self.assertRaisesRegex(APIError, 'stop'):
+                    extract_batches(*args, {}, 'fp', True)
+                saved = {r['product_id']: r for r in read_jsonl(folder / 'products.jsonl')}
+                self.assertEqual(list(saved), ['0', '1'])
+                result = extract_batches(*args, saved, 'fp', True)
+                self.assertEqual(result['batches_completed'], 3)
+                self.assertEqual(result['planned_calls'], 0)
+                self.assertEqual([call.args[0].name for call in start.call_args_list],
+                                 ['000001', '000002', '000002', '000003'])
 
     def test_partial_job_preserves_rows_without_creating_another_batch(self):
         with tempfile.TemporaryDirectory() as directory:

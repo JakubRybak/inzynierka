@@ -7,6 +7,10 @@ from ..schema import allowed_values, is_multi_value, list_constraints, load_sche
 PROMPTS = Path(__file__).resolve().parent / 'prompts'
 
 
+def reference_instructions():
+    return '\n' + (PROMPTS / 'references.txt').read_text()
+
+
 def load_definitions(folder):
     common = json.loads((folder / 'common.json').read_text())
     categories = {}
@@ -149,7 +153,9 @@ def build_prompt(record, source, images, examples, *, use_references=True):
                 feature + ' must equal ' + dependency['value'] + ' if and only if '
                 + dependency['feature'] + ' is ' + ' or '.join(dependency['in']) + '.'])
     parts = [{'text': '\n'.join(definition_lines)}]
+    system_instruction = (PROMPTS / 'system.txt').read_text()
     if use_references:
+        system_instruction += reference_instructions()
         parts.append({'text':
             'The following two reference products illustrate the requested labels. '
             'They are not the target. Their labels are examples, not predictions for the target.'})
@@ -170,7 +176,7 @@ def build_prompt(record, source, images, examples, *, use_references=True):
         parts.extend([{'text': 'TARGET IMAGE'}, {'local_image_path': img}])
     parts.append({'text': 'Classify the TARGET PRODUCT using only the requested features.'})
     return {
-        'system_instruction': (PROMPTS / 'system.txt').read_text(),
+        'system_instruction': system_instruction,
         'parts': parts,
         'generation_config': {
             'responseMimeType': 'application/json',
