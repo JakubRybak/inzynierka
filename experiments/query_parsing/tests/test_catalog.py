@@ -1,5 +1,6 @@
 import unittest
 
+from experiments.feature_extraction.schema import load_schemas
 from experiments.query_parsing.core.catalog import CATEGORY_CRITERIA, EXCLUDED_FILTER_VALUES, load_query_catalog
 from experiments.query_parsing.core.few_shots import PER_CATEGORY_FEW_SHOTS
 from experiments.query_parsing.core.prompts_loader import (
@@ -29,3 +30,14 @@ class CatalogTests(unittest.TestCase):
     def test_experimental_prompt_files_exist(self):
         for name in ("closed_features", "open_extraction", "single_extraction"):
             self.assertTrue((PROMPTS_DIR / f"{name}.yaml").is_file())
+
+
+    def test_filter_values_follow_source_schema_order(self):
+        schemas, _ = load_schemas()
+        for (_, category), features in schemas.items():
+            for feature, spec in features.items():
+                with self.subTest(category=category, feature=feature):
+                    expected = [v for v in spec["values"] if v not in EXCLUDED_FILTER_VALUES]
+                    entry = self.catalog[category][feature]
+                    self.assertEqual(entry["values"], expected)
+                    self.assertEqual(list(entry["value_descriptions"]), expected)

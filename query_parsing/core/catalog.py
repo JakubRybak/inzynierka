@@ -7,7 +7,7 @@ import math
 from pathlib import Path
 from typing import Any, Dict, List
 
-from feature_extraction.schema import allowed_values, load_schemas
+from feature_extraction.schema import load_schemas
 
 from .prompts_loader import (
     load_category_classification_prompt,
@@ -51,7 +51,8 @@ def load_query_catalog() -> Dict[str, Dict[str, Dict[str, Any]]]:
         cat_notes: Dict[str, str] = cat_cfg.get("feature_notes", {})
 
         for feature, spec in schema.items():
-            values = [v for v in allowed_values(spec) if v not in EXCLUDED_FILTER_VALUES]
+            # Preserve YAML order in prompt definitions and response schema enums.
+            values = [v for v in spec["values"] if v not in EXCLUDED_FILTER_VALUES]
             multi = spec["type"] in ("multi_choice", "composition")
             operators = MULTI_OPERATORS if multi else SINGLE_OPERATORS
             if feature == "colors":

@@ -1,5 +1,6 @@
 import unittest
 
+from evaluation.feature_extraction.schema import load_schemas
 from evaluation.query_parsing.core.catalog import CATEGORY_CRITERIA, EXCLUDED_FILTER_VALUES, load_query_catalog
 from evaluation.query_parsing.core.few_shots import PER_CATEGORY_FEW_SHOTS
 from evaluation.query_parsing.core.prompts_loader import (
@@ -25,3 +26,14 @@ class CatalogTests(unittest.TestCase):
             for feat, spec in features.items():
                 self.assertTrue(spec["values"], f"Empty values for {cat}.{feat}")
                 self.assertFalse(set(spec["values"]) & EXCLUDED_FILTER_VALUES)
+
+
+    def test_filter_values_follow_source_schema_order(self):
+        schemas, _ = load_schemas()
+        for (_, category), features in schemas.items():
+            for feature, spec in features.items():
+                with self.subTest(category=category, feature=feature):
+                    expected = [v for v in spec["values"] if v not in EXCLUDED_FILTER_VALUES]
+                    entry = self.catalog[category][feature]
+                    self.assertEqual(entry["values"], expected)
+                    self.assertEqual(list(entry["value_descriptions"]), expected)
