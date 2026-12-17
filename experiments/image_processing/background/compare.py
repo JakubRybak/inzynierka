@@ -9,6 +9,7 @@ next to this script.
 import argparse
 import csv
 import json
+import sys
 from functools import partial
 from pathlib import Path
 from statistics import mean, median
@@ -16,10 +17,12 @@ from time import perf_counter
 
 from PIL import Image, ImageChops
 
-import birefnet
-import u2net_lite
-from grabcut import grabcut_mask
-from report import render_card, write_report
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+from experiments.image_processing.background import birefnet, u2net_lite
+from experiments.image_processing.background.grabcut import grabcut_mask
+from experiments.image_processing.background.report import render_card, write_report
 
 TINT = "#e2e4e8"
 DIRECTORY = Path(__file__).resolve().parent

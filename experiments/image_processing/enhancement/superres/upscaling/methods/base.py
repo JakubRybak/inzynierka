@@ -5,7 +5,7 @@ from abc import ABC, abstractmethod
 import torch
 from PIL import Image
 
-from ..reproducibility import configure
+from experiments.image_processing.reproducibility import configure
 
 
 class Upscaler(ABC):

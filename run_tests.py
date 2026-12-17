@@ -16,7 +16,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parent
 PRODUCTION = ['query_parsing/tests', 'dataset_preparation/tests', 'image_processing/tests',
               'feature_extraction/tests']
-TOOLING = ['experiments/query_parsing/tests', 'experiments/feature_extraction/tests',
+TOOLING = ['experiments/image_processing/tests', 'experiments/query_parsing/tests', 'experiments/feature_extraction/tests',
            'evaluation/feature_extraction/tests', 'evaluation/query_parsing/tests']
 
 

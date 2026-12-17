@@ -4,7 +4,7 @@ import torch
 from PIL import Image
 
 from ..device import empty_cache
-from ..reproducibility import seed_image
+from experiments.image_processing.reproducibility import seed_image
 from .base import Upscaler
 
 HF_REPO = "stabilityai/stable-diffusion-x4-upscaler"

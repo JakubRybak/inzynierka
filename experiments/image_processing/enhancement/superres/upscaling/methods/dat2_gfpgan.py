@@ -17,7 +17,7 @@ import torchvision.transforms.functional as TF
 from PIL import Image
 
 from ..weights import GFPGAN_V1_4, REALWEBPHOTO_DAT2
-from ..reproducibility import seed_image
+from experiments.image_processing.reproducibility import seed_image
 from .base import Upscaler
 from .spandrel_model import SpandrelUpscaler
 

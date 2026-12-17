@@ -16,13 +16,13 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-if str(HERE) not in sys.path:
-    sys.path.insert(0, str(HERE))
+if not __package__:
+    sys.path.insert(0, str(HERE.parents[2]))
 
-from superres.paths import list_sample_images
-from superres.report import build_report
-from superres.upscaling import METHOD_IDS, create_upscaler, run_upscaler
-from superres.upscaling.device import get_device
+from experiments.image_processing.enhancement.superres.paths import list_sample_images
+from experiments.image_processing.enhancement.superres.report import build_report
+from experiments.image_processing.enhancement.superres.upscaling import METHOD_IDS, create_upscaler, run_upscaler
+from experiments.image_processing.enhancement.superres.upscaling.device import get_device
 
 
 def main():
