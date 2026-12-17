@@ -13,24 +13,9 @@ def resolve_path(value):
     return path if path.is_absolute() else ROOT / path
 
 
-def validate_embedding_settings(cfg):
-    cfg = cfg.copy() if cfg else {}
-    cfg.setdefault('concurrency', 1)
-    cfg.setdefault('max_rate_limit_retries', 5)
-    cfg.setdefault('max_auth_retries', 2)
-    concurrency = cfg['concurrency']
-    if isinstance(concurrency, bool) or not isinstance(concurrency, int) or concurrency < 1:
-        raise ValueError('embedding_api.concurrency must be an integer >= 1')
-    for key in ('max_rate_limit_retries', 'max_auth_retries'):
-        value = cfg[key]
-        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-            raise ValueError(f'embedding_api.{key} must be an integer >= 0')
-    return cfg
-
-
 def load_settings(path=None):
     settings = read_yaml(path or BASE / 'config/extraction.yaml')
-    for field in ['dataset', 'selection', 'embeddings', 'results']:
+    for field in ['dataset', 'selection', 'results']:
         if settings.get(field):
             settings[field] = str(resolve_path(settings[field]).resolve())
     if settings.get('categories') is None:

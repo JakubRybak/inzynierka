@@ -1,4 +1,4 @@
-"""Atomic persistence shared by extraction and embedding jobs."""
+"""Atomic persistence for feature extraction."""
 import hashlib
 import json
 from pathlib import Path

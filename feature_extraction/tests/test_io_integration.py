@@ -12,7 +12,6 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from feature_extraction.shared.data import load_inputs
-from feature_extraction.embeddings.build import inputs_for
 from feature_extraction.pipeline import apply_response, run
 from feature_extraction.shared.storage import JSON_COLUMNS, read_jsonl, read_records, write_records
 
@@ -69,7 +68,7 @@ class FeatureIOIntegrationTests(unittest.TestCase):
         self.settings = {
             'dataset': str(self.dataset), 'categories': ['T-shirts'],
             'selection': str(self.root / 'selection.csv'),
-            'embeddings': str(self.root / 'embeddings'), 'results': str(self.root / 'results'),
+            'results': str(self.root / 'results'),
             'api': {
                 'model': 'fake-offline', 'thinking_level': 'LOW', 'media_resolution': 'MEDIA_RESOLUTION_MEDIUM',
                 'temperature': 0, 'max_output_tokens': 2048, 'max_input_tokens': 20000,
@@ -127,10 +126,6 @@ class FeatureIOIntegrationTests(unittest.TestCase):
         self.settings['batch']['bucket'] = 'different'
         with self.assertRaisesRegex(ValueError, 'configuration changed'):
             run(self.settings, 'integration')
-
-    def test_embedding_paths_are_relative_to_catalog(self):
-        inputs = inputs_for(load_inputs(self.settings))
-        self.assertEqual({item['image_path'] for item in inputs}, {'target_1.png'})
 
     def test_loader_joins_real_csv_products_and_images_in_selection_order(self):
         self.write_catalog(selection=('second', 'target'))

@@ -19,7 +19,7 @@ class PipelineTests(unittest.TestCase):
                        section='Tops', category='T-shirts', gender='Men', composition='100% cotton')
         inputs = (['target'], {'target': product}, {'target': []}, configs, schemas)
         with tempfile.TemporaryDirectory() as directory:
-            settings = {'results': directory, 'embeddings': str(Path(directory) / 'embeddings'),
+            settings = {'results': directory,
                         'api': {'thinking_level': 'MEDIUM', 'media_resolution': 'MEDIA_RESOLUTION_MEDIUM',
                                 'budget_usd': 1}}
             with patch('feature_extraction.pipeline.load_inputs', return_value=inputs):

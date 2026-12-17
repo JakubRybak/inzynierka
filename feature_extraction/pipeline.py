@@ -39,7 +39,6 @@ def run(settings, run_name, stage='all', execute=False, limit=None, mode='batch'
 
 
 def extract(settings, folder, stage, execute, mode, catalog):
-    settings = {k: v for k, v in settings.items() if k not in {'embeddings', 'embedding_api'}}
     ids, source, images, configs, schemas = catalog
     keywords = {pid: extract_product(source[pid], configs[(source[pid]['section'], source[pid]['category'])],
                                      schemas[(source[pid]['section'], source[pid]['category'])])
