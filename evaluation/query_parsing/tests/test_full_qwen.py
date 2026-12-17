@@ -15,7 +15,7 @@ class FullQwenTests(unittest.TestCase):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.output = Path(temp.name) / "checkpoint.json"
-        self.data = BASE / "test_100_seed42.csv"
+        self.data = BASE / "benchmark" / "test_100_seed42.csv"
 
     def evaluate(self):
         return run.run_benchmark(dataset_path=self.data, output_path=self.output, budget_usd=1.)

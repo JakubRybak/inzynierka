@@ -7,7 +7,7 @@ import math
 from pathlib import Path
 from typing import Any, Dict, List
 
-from ..schema import allowed_values, load_schemas
+from ...feature_extraction.schema import allowed_values, load_schemas
 
 from .prompts_loader import (
     load_category_classification_prompt,
@@ -15,7 +15,7 @@ from .prompts_loader import (
     load_feature_definitions_prompt,
 )
 
-LLM_PROMPTS_DIR = Path(__file__).resolve().parents[1] / "feature_definitions"
+LLM_PROMPTS_DIR = Path(__file__).resolve().parents[2] / "feature_extraction" / "llm" / "prompts"
 
 EXCLUDED_FILTER_VALUES = {"Other", "Not Applicable", "Unknown"}
 SINGLE_OPERATORS = ["in", "not_in"]

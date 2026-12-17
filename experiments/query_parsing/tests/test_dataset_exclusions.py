@@ -47,7 +47,7 @@ class DatasetExclusionTests(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):load_excluded_ids([Path(tmp)/'missing.csv'])
 
     def test_cli_excludes_old_benchmark_reproducibly(self):
-        old=Path('experiments/query_parsing/benchmark/results/benchmark_50_seed42.json')
+        old=Path('experiments/query_parsing/results/benchmark_50_seed42.json')
         command=[sys.executable,'-m','experiments.query_parsing.benchmark.dataset','--size','100','--seed','42','--exclude',str(old)]
         first=subprocess.run(command,capture_output=True,text=True,check=True)
         second=subprocess.run(command,capture_output=True,text=True,check=True)

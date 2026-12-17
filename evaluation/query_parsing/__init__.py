@@ -1,1 +1,1 @@
-"""Standalone full_qwen evaluation."""
+"""Evaluate full_qwen using the shared evaluation feature catalog."""

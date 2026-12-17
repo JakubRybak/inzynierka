@@ -12,7 +12,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--execute', action='store_true', help='Allow paid API requests')
     args = parser.parse_args()
-    dataset = BASE / 'test_100_seed42.csv'
+    dataset = BASE / 'benchmark' / 'test_100_seed42.csv'
     if not args.execute:
         assert_no_data_leakage(load_dataset_rows(dataset))
         print('Validated 100 queries. No API requests made.')

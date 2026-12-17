@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import argparse
 from datetime import datetime, timezone
 import json
 from pathlib import Path
@@ -30,11 +29,11 @@ from ..parser import (
     resolve_config_list,
     resolve_config_name,
 )
-from .dataset import QUERIES, load_dataset_rows, parse_size
+from .dataset import QUERIES, load_dataset_rows
 from .evaluate import evaluate_predictions
 
 HERE = Path(__file__).resolve().parent
-RESULTS_DIR = HERE / "results"
+RESULTS_DIR = HERE.parent / "results"
 
 
 def assert_no_data_leakage(sample_rows: Sequence[Dict[str, Any]]) -> None:
@@ -409,73 +408,3 @@ def run_benchmark(
     state["summaries"] = clean_summaries
     save_state()
     return state
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--configs",
-        nargs="+",
-        default=["all"],
-        help=f"Configurations to benchmark (default: all). Choices: {', '.join(CONFIGS.keys())}",
-    )
-    parser.add_argument(
-        "--dataset",
-        type=Path,
-        default=QUERIES,
-        help="Path to test dataset directory or .csv/.jsonl/.json file (default: experiments/query_parsing/benchmark/queries)",
-    )
-    parser.add_argument(
-        "--size",
-        type=parse_size,
-        default=30,
-        help="Stratified sample size or 'all' (default: 30)",
-    )
-    parser.add_argument(
-        "--all-queries",
-        action="store_true",
-        help="Run all queries from --dataset without sampling (equivalent to --size all)",
-    )
-    parser.add_argument("--seed", type=int, default=42, help="Random seed for sampling (default: 42)")
-    parser.add_argument(
-        "--category",
-        action="append",
-        default=None,
-        help="Restrict benchmark to specific category(ies). Can be repeated.",
-    )
-    parser.add_argument(
-        "--budget-usd",
-        type=float,
-        default=None,
-        help="Max Jev budget in USD (default: auto-scaled based on sample size)",
-    )
-    parser.add_argument(
-        "--output",
-        "--json-output",
-        dest="output",
-        type=Path,
-        default=None,
-        help="Path to output JSON checkpoint/results file (default: results/benchmark_<size>_seed<seed>.json)",
-    )
-    parser.add_argument(
-        "--fresh",
-        action="store_true",
-        help="Ignore existing checkpoint and run selected stages fresh",
-    )
-    args = parser.parse_args()
-
-    effective_size = None if args.all_queries else args.size
-    run_benchmark(
-        configs=args.configs,
-        dataset_path=args.dataset,
-        size=effective_size,
-        seed=args.seed,
-        categories=args.category,
-        budget_usd=args.budget_usd,
-        output_path=args.output,
-        fresh=args.fresh,
-    )
-
-
-if __name__ == "__main__":
-    main()
