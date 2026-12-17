@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 from feature_extraction.llm.batch import BatchClient
 from feature_extraction.llm.client import APIError
 from feature_extraction.pipeline import extract_batches
-from feature_extraction.shared.storage import digest, read_jsonl
+from feature_extraction.shared.storage import digest, read_jsonl, read_records
 
 
 API = {'model': 'test', 'max_input_tokens': 1000, 'max_output_tokens': 100,
@@ -38,7 +38,7 @@ class BatchTests(unittest.TestCase):
     def test_image_upload_uses_public_uploader_for_single_and_multiple_images(self):
         for count in (1, 2):
             with self.subTest(count=count), tempfile.TemporaryDirectory() as directory:
-                client = BatchClient(API, CONFIG, Path(directory), 'fp')
+                client = BatchClient(API, CONFIG, Path(directory))
                 images = {}
                 expected = []
                 for index in range(count):
@@ -56,7 +56,7 @@ class BatchTests(unittest.TestCase):
     def test_budget_blocks_upload_and_submission(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory) / '000001'
-            client = BatchClient(API, {**CONFIG, 'budget_usd': .00001}, folder.parent, 'fp')
+            client = BatchClient(API, {**CONFIG, 'budget_usd': .00001}, folder.parent)
             manifest = client.prepare(folder, [('1', prompt('1'), {})])
             client.request = Mock()
             with self.assertRaisesRegex(APIError, 'budget guard'):
@@ -67,7 +67,7 @@ class BatchTests(unittest.TestCase):
         for status in (400, 403, 429):
             with self.subTest(status=status), tempfile.TemporaryDirectory() as directory:
                 folder = Path(directory) / '000001'
-                client = BatchClient(API, CONFIG, folder.parent, 'fp')
+                client = BatchClient(API, CONFIG, folder.parent)
                 client.transport = Mock(base='https://aiplatform.googleapis.com/v1/projects/test/locations/global')
                 client.upload = Mock()
                 client.request = Mock(side_effect=[Mock(ok=False, status_code=status, text='Rejected'),
@@ -82,7 +82,7 @@ class BatchTests(unittest.TestCase):
     def test_recovers_lost_submission_without_sending_again(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory) / '000001'
-            client = BatchClient(API, CONFIG, folder.parent, 'fp')
+            client = BatchClient(API, CONFIG, folder.parent)
             client.transport = Mock(base='https://aiplatform.googleapis.com/v1/projects/test/locations/global')
             client.upload = Mock()
             client.request = Mock(side_effect=TimeoutError())
@@ -100,7 +100,7 @@ class BatchTests(unittest.TestCase):
     def test_collection_matches_out_of_order_rows_and_records_row_errors(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory) / '000001'
-            client = BatchClient(API, CONFIG, folder.parent, 'fp')
+            client = BatchClient(API, CONFIG, folder.parent)
             manifest = client.prepare(folder, [('1', prompt('1'), {}), ('2', prompt('2'), {})])
             first, second = read_jsonl(folder / 'input.jsonl')
             second['request']['contents'][0]['parts'][0]['fileData'] = None
@@ -122,7 +122,7 @@ class BatchTests(unittest.TestCase):
     def test_missing_output_from_successful_job_remains_reserved(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory) / '000001'
-            client = BatchClient(API, CONFIG, folder.parent, 'fp')
+            client = BatchClient(API, CONFIG, folder.parent)
             manifest = client.prepare(folder, [('1', prompt('1'), {}), ('2', prompt('2'), {})])
             first = read_jsonl(folder / 'input.jsonl')[0]
             first['status'] = 'Invalid input'
@@ -145,7 +145,7 @@ class BatchTests(unittest.TestCase):
     def test_cancelled_job_with_confirmed_zero_processed_releases_reservation(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory) / '000001'
-            client = BatchClient(API, CONFIG, folder.parent, 'fp')
+            client = BatchClient(API, CONFIG, folder.parent)
             manifest = client.prepare(folder, [('1', prompt('1'), {}), ('2', prompt('2'), {})])
             cancelled = {'state': 'JOB_STATE_CANCELLED',
                          'completionStats': {'successfulCount': '0', 'failedCount': '0'}}
@@ -162,14 +162,14 @@ class BatchTests(unittest.TestCase):
             keywords = {str(i): record(str(i)) for i in range(51)}
 
             def prepare(item, *args):
-                return prompt(item['product_id']), {}
+                return prompt(item['product_id'])
 
             def collect(batch_folder, manifest, state, job):
                 for entry in manifest['entries'].values():
                     yield entry['product_id'], {}, entry, ''
 
             arguments = ({'api': API, 'batch': CONFIG}, folder, list(keywords), {}, {}, keywords,
-                         records, 'fp', True)
+                         records, True)
             with patch('feature_extraction.pipeline.prepare_request', side_effect=prepare), \
                  patch('feature_extraction.pipeline.apply_response',
                        side_effect=lambda original, parsed, metadata, error: {
@@ -197,20 +197,20 @@ class BatchTests(unittest.TestCase):
                 for entry in manifest['entries'].values():
                     yield entry['product_id'], {}, entry, ''
             with patch('feature_extraction.pipeline.prepare_request',
-                       side_effect=lambda item, *_: (prompt(item['product_id']), {})), \
+                       side_effect=lambda item, *_: prompt(item['product_id'])), \
                  patch('feature_extraction.pipeline.apply_response',
                        side_effect=lambda item, *_: {**item, 'status': 'ready'}), \
                  patch.object(BatchClient, 'start', return_value={}) as start, \
                  patch.object(BatchClient, 'wait', side_effect=[JOB, APIError('stop'), JOB, JOB]), \
                  patch.object(BatchClient, 'collect', side_effect=collect):
-                plan = extract_batches(*args, {}, 'fp', False)
+                plan = extract_batches(*args, {}, False)
                 self.assertEqual(plan['planned_calls'], 5)
                 start.assert_not_called()
                 with self.assertRaisesRegex(APIError, 'stop'):
-                    extract_batches(*args, {}, 'fp', True)
-                saved = {r['product_id']: r for r in read_jsonl(folder / 'products.jsonl')}
+                    extract_batches(*args, {}, True)
+                saved = {r['product_id']: r for r in read_records(folder / 'products.parquet')}
                 self.assertEqual(list(saved), ['0', '1'])
-                result = extract_batches(*args, saved, 'fp', True)
+                result = extract_batches(*args, saved, True)
                 self.assertEqual(result['batches_completed'], 3)
                 self.assertEqual(result['planned_calls'], 0)
                 self.assertEqual([call.args[0].name for call in start.call_args_list],
@@ -253,10 +253,10 @@ class BatchTests(unittest.TestCase):
 
             def run_part(records):
                 return extract_batches({'api': API, 'batch': CONFIG}, folder, list(keywords), {}, {},
-                                       keywords, records, 'fp', True)
+                                       keywords, records, True)
 
             with patch('feature_extraction.pipeline.prepare_request',
-                       side_effect=lambda item, *_: (prompt(item['product_id']), {})), \
+                       side_effect=lambda item, *_: prompt(item['product_id'])), \
                  patch('feature_extraction.pipeline.apply_response',
                        side_effect=lambda original, parsed, metadata, error: {
                            **original, 'status': 'ready', 'llm_metadata': metadata}), \
@@ -269,7 +269,7 @@ class BatchTests(unittest.TestCase):
                 partial = json.loads((folder / 'summary.json').read_text())
                 self.assertFalse(partial['complete'])
                 self.assertEqual(partial['planned_calls'], 2)
-                saved = {item['product_id']: item for item in read_jsonl(folder / 'products.jsonl')}
+                saved = {item['product_id']: item for item in read_records(folder / 'products.parquet')}
                 self.assertEqual(set(saved), {'a'})
                 with patch.object(BatchClient, 'start', return_value={'name': JOB_NAME}), \
                      self.assertRaisesRegex(APIError, 'no result for 2 products'):
@@ -285,7 +285,7 @@ class BatchTests(unittest.TestCase):
             img1.write_bytes(b'image-one')
             img2.write_bytes(b'image-two')
             client = BatchClient({**API, 'project': 'test', 'location': 'global', 'timeout_seconds': 10},
-                                 CONFIG, folder.parent, 'fp')
+                                 CONFIG, folder.parent)
 
             refreshes = 0
             post_calls = 0

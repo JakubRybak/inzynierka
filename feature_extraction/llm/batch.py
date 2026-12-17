@@ -27,10 +27,10 @@ def request_key(request):
 
 
 class BatchClient:
-    def __init__(self, api, config, folder, fingerprint):
+    def __init__(self, api, config, folder):
         self.api, self.config, self.folder = api, config, Path(folder)
         self.bucket = config['bucket']
-        self.prefix = f'{config["prefix"].strip("/")}/{self.folder.parent.name}-{fingerprint[:24]}'
+        self.prefix = f'{config["prefix"].strip("/")}/{self.folder.parent.name}'
         self.rates = {key: api[key] * config['batch_price_multiplier']
                       for key in ('input_usd_per_million', 'output_usd_per_million')}
         self.transport = None
@@ -196,7 +196,7 @@ class BatchClient:
         if digest(data) != manifest['input_sha256']:
             raise ValueError(f'Batch input changed: {folder}')
         self._upload_images(manifest['images'])
-        root = f'{self.prefix}/{folder.name}'
+        root = f'{self.prefix}/{folder.name}-{manifest["input_sha256"][:24]}'
         self.upload(f'{root}/input.jsonl', data, 'application/jsonl')
         spec = {
             'displayName': f'fashion-{digest(self.uri(root).encode())[:24]}',

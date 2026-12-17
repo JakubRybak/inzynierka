@@ -11,8 +11,8 @@ from .llm.batch import BatchClient
 from .llm.client import APIError, ExtractionClient
 from .llm.prompt_builder import build_prompt
 from .llm.validation import merge_result
-from .shared.settings import BASE, validate_batch_settings
-from .shared.storage import digest, export_products, read_jsonl, write_json, write_jsonl
+from .shared.settings import validate_batch_settings
+from .shared.storage import read_records, write_json, write_records
 
 
 def uniform(record, origin):
@@ -45,49 +45,35 @@ def extract(settings, folder, stage, execute, mode, catalog):
                                      schemas[(source[pid]['section'], source[pid]['category'])])
                 for pid in ids}
     validate(list(keywords.values()), schemas)
-    # Check input data, prompt resources and configuration when resuming.
-    evidence_ids = set(ids)
-    files = sorted((BASE / 'llm/prompts').glob('*.txt'))
-    files += sorted((BASE / 'llm/prompts').rglob('*.json')) + sorted((BASE / 'keywords/definitions').rglob('*.yaml'))
-    files += sorted((BASE / 'schema').rglob('*.yaml'))
-    provenance = {'settings': settings, 'ids': ids,
-                  'source': {pid: source[pid] for pid in sorted(evidence_ids)},
-                  'images': {pid: [{**r, 'sha256': digest(Path(r['path']).read_bytes())} for r in images.get(pid, [])]
-                             for pid in sorted(evidence_ids)},
-                  'resources': {str(p.relative_to(BASE)): digest(p.read_bytes()) for p in files}}
     snapshot = folder / 'config.json'
     saved_snapshot = json.loads(snapshot.read_text()) if snapshot.exists() else None
-    provenance['settings'] = {k: v for k, v in settings.items() if k != 'batch'}
-    provenance['settings']['api'] = {k: v for k, v in settings['api'].items() if k != 'budget_usd'}
-    # A keyword checkpoint has no job identity yet. Check its inputs before adding batch settings.
-    input_fingerprint = digest(json.dumps(provenance, sort_keys=True).encode())
-    fingerprint = input_fingerprint
-    if mode == 'batch' and stage != 'keywords':
-        batch_settings = {k: v for k, v in settings['batch'].items() if k not in {'budget_usd', 'poll_seconds'}}
-        fingerprint = digest(json.dumps([input_fingerprint, mode, batch_settings], sort_keys=True).encode())
-    if saved_snapshot is not None:
-        expected = input_fingerprint if saved_snapshot['stage'] == 'keywords' else fingerprint
-        if saved_snapshot['fingerprint'] != expected:
-            raise ValueError('Run inputs/configuration changed; choose a new run name')
-    records = {r['product_id']: r for r in read_jsonl(folder / 'products.jsonl')
+    if saved_snapshot:
+        if saved_snapshot['product_ids'] != ids:
+            raise ValueError('Product selection changed; choose a new run name')
+        if saved_snapshot['stage'] != 'keywords' and saved_snapshot['mode'] != mode:
+            raise ValueError('Execution mode changed; choose a new run name')
+        # Prepared batch requests contain absolute Cloud Storage URIs.
+        if saved_snapshot['stage'] != 'keywords' and mode == 'batch':
+            previous = saved_snapshot['settings']['batch']
+            if any(previous[key] != settings['batch'][key] for key in ('bucket', 'prefix')):
+                raise ValueError('Batch storage configuration changed; choose a new run name')
+    records = {r['product_id']: r for r in read_records(folder / 'products.parquet')
                if r.get('annotation_origin') != 'keywords' or r['status'] != 'pending'}
     if stage == 'keywords' and (
             (saved_snapshot and saved_snapshot.get('stage', 'keywords') != 'keywords')
             or (folder / 'requests').exists()
             or any(r.get('annotation_origin') != 'keywords' for r in records.values())):
         raise ValueError('This run already contains LLM preparation or results; use a separate keyword run name')
-    write_json(snapshot, {'fingerprint': fingerprint, 'settings': settings, 'product_ids': ids,
+    write_json(snapshot, {'settings': settings, 'product_ids': ids,
                           'mode': mode, 'stage': stage})
-    write_jsonl(folder / 'keywords.jsonl', keywords.values())
     if stage == 'keywords':
         results = [uniform(keywords[pid], 'keywords') for pid in ids]
-        export_products(folder, results)
+        write_records(folder / 'products.parquet', results)
         summary = {'stage': stage, 'products': len(results), 'statuses': dict(Counter(r['status'] for r in results))}
         write_json(folder / 'summary.json', summary)
         return summary
     if mode == 'batch':
-        return extract_batches(settings, folder, ids, source, images, keywords, records,
-                               fingerprint, execute)
+        return extract_batches(settings, folder, ids, source, images, keywords, records, execute)
     client = ExtractionClient(settings['api'], folder / 'requests') if execute else None
     planned = 0
     try:
@@ -98,18 +84,18 @@ def extract(settings, folder, stage, execute, mode, catalog):
             if original['status'] in {'excluded', 'ready'}:
                 records[pid] = uniform(original, 'keywords')
                 continue
-            prompt, context = prepare_request(original, source, images, settings['api'], fingerprint)
+            prompt = prepare_request(original, source, images, settings['api'])
             write_json(folder / 'requests' / f'{pid}_prompt.json', prompt)
             planned += 1
             if not execute:
                 continue
-            parsed, metadata = client.generate(pid, prompt, context)
+            parsed, metadata = client.generate(pid, prompt, {})
             record = apply_response(original, parsed, metadata)
             records[pid] = record
-            export_products(folder, [records[p] for p in ids if p in records])
+            write_records(folder / 'products.parquet', [records[p] for p in ids if p in records])
             print(f'{len(records)}/{len(ids)} {pid} {record["status"]}', flush=True)
     finally:
-        export_products(folder, [records[p] for p in ids if p in records])
+        write_records(folder / 'products.parquet', [records[p] for p in ids if p in records])
         summary = {'stage': stage, 'execute': execute, 'selected': len(ids), 'saved': len(records),
                    'planned_calls_this_invocation': planned, 'complete': execute and len(records) == len(ids),
                    'statuses': dict(Counter(r['status'] for r in records.values())),
@@ -118,22 +104,21 @@ def extract(settings, folder, stage, execute, mode, catalog):
     return summary
 
 
-def prepare_request(record, source, images, api, fingerprint):
+def prepare_request(record, source, images, api):
     pid = record['product_id']
     prompt = build_prompt(record, source[pid], [r['path'] for r in images[pid]])
     prompt['generation_config'].update(thinkingConfig={'thinkingLevel': api['thinking_level']},
                                        mediaResolution=api['media_resolution'])
     if 'temperature' in api:
         prompt['generation_config']['temperature'] = api['temperature']
-    context = {'prompt_fingerprint': fingerprint}
-    return prompt, context
+    return prompt
 
 
 def apply_response(original, parsed, metadata, error=''):
     if not error:
         try:
             record = merge_result(original, parsed, metadata)
-            fields = ('call_id', 'model', 'prompt_fingerprint',
+            fields = ('call_id', 'model',
                       'generation_config', 'usage', 'estimated_usd', 'accounted_usd', 'status', 'batch_job')
             record['llm_metadata'] = {key: metadata[key] for key in fields if key in metadata}
             return record
@@ -146,10 +131,9 @@ def apply_response(original, parsed, metadata, error=''):
     return record
 
 
-def extract_batches(settings, folder, ids, source, images, keywords, records,
-                    fingerprint, execute):
+def extract_batches(settings, folder, ids, source, images, keywords, records, execute):
     """Keep job membership stable across retries, including partial responses."""
-    client = BatchClient(settings['api'], settings['batch'], folder / 'batch', fingerprint)
+    client = BatchClient(settings['api'], settings['batch'], folder / 'batch')
     for pid in ids:
         if pid not in records and keywords[pid]['status'] in {'excluded', 'ready'}:
             records[pid] = uniform(keywords[pid], 'keywords')
@@ -172,7 +156,7 @@ def extract_batches(settings, folder, ids, source, images, keywords, records,
                 if [e['product_id'] for e in manifest['entries'].values()] != chunk:
                     raise ValueError(f'Batch membership changed: {batch_folder}')
             else:
-                prompts = ((pid, *prepare_request(keywords[pid], source, images, settings['api'], fingerprint))
+                prompts = ((pid, prepare_request(keywords[pid], source, images, settings['api']), {})
                            for pid in chunk)
                 manifest = client.prepare(batch_folder, prompts)
             if not execute:
@@ -195,7 +179,7 @@ def extract_batches(settings, folder, ids, source, images, keywords, records,
             reservation = 0
             completed += 1
     finally:
-        export_products(folder, (records[pid] for pid in ids if pid in records))
+        write_records(folder / 'products.parquet', (records[pid] for pid in ids if pid in records))
         summary = {'mode': 'batch', 'execute': execute, 'selected': len(ids), 'saved': len(records),
                    'complete': len(records) == len(ids), 'batches_completed': completed,
                    'active_batch': active_batch, 'planned_calls': planned, 'reservation_usd': reservation,

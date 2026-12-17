@@ -3,7 +3,6 @@ import argparse
 import contextlib
 from datetime import datetime, timezone
 import io
-import hashlib
 import os
 import json
 from pathlib import Path
@@ -61,8 +60,7 @@ def main():
             result = unittest.TextTestRunner(stream=Tee(sys.stderr, log), verbosity=2).run(suite)
     report = dict(timestamp_utc=datetime.now(timezone.utc).isoformat(), suite=args.suite,
         test_modules=modules, tests_per_module=counts,
-        test_source_sha256={name: hashlib.sha256((ROOT / (name.replace('.', '/')+'.py')).read_bytes()).hexdigest()
-                            for name in modules}, tests_run=result.testsRun, successful=result.wasSuccessful(),
+        tests_run=result.testsRun, successful=result.wasSuccessful(),
         seconds=round(time.monotonic()-started, 3), network_allowed=False,
         failures=[dict(test=str(test), traceback=trace) for test, trace in result.failures],
         errors=[dict(test=str(test), traceback=trace) for test, trace in result.errors],

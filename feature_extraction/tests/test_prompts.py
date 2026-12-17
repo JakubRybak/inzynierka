@@ -149,16 +149,20 @@ class PromptTests(unittest.TestCase):
         self.assertNotIn('rise', final['features'])
         self.assertEqual(final['outside_schema_reasons'], response['outside_schema_reasons'])
 
-    def test_rejection_clears_predictions_without_mutating_keywords(self):
+    def test_rejection_preserves_rule_features_and_metadata(self):
         record, _, _ = self.category_case('Skirts')
         original = copy.deepcopy(record)
+        self.assertTrue(original['features'])
+        self.assertTrue(original['feature_metadata'])
         for status in ('out_of_category', 'unusable_product'):
             response = dict(product_status=status, product_reason='Wrong garment',
                             features=None, outside_schema_reasons={})
             final = merge_result(record, response, {'call_id': 'test'})
             self.assertEqual(final['status'], 'rejected_by_llm')
-            self.assertEqual(final['features'], {})
-            self.assertEqual(final['feature_metadata'], {})
+            self.assertEqual(final['product_status'], status)
+            self.assertEqual(final['product_reason'], response['product_reason'])
+            self.assertEqual(final['features'], original['features'])
+            self.assertEqual(final['feature_metadata'], original['feature_metadata'])
             self.assertEqual(record, original)
 
     def test_bodysuit_strap_dependency_includes_standard_sleeved(self):

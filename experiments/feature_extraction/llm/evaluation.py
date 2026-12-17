@@ -1,5 +1,6 @@
 """Score only missing features; preserve keyword assignments unchanged."""
 from collections import Counter
+from copy import deepcopy
 from .validation import validate_response
 from ..shared.common import checks, metrics
 
@@ -27,6 +28,11 @@ def evaluate(row, original, response, attempt, error=None):
                   usage=attempt.get('usage', {}), estimated_usd=attempt.get('estimated_usd'),
                   accounted_usd=attempt.get('accounted_usd', 0), seconds=attempt.get('seconds'),
                   attempt_status=attempt.get('status'))
+    if valid and merged is None:
+        # Keep rule assignments for inspection, separate from the scored LLM output.
+        result.update(status='rejected_by_llm', product_reason=response['product_reason'],
+                      completed_product=deepcopy(original['features']),
+                      feature_metadata=deepcopy(original.get('feature_metadata', {})))
     result['all_requested_correct'] = bool(missing) and all(c['correct'] for c in result['checks'])
     return result
 

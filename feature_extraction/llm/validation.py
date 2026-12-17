@@ -48,7 +48,7 @@ def merge_result(original, response, metadata):
                   outside_schema_reasons=response.get('outside_schema_reasons', {}), llm_metadata=metadata,
                   annotation_origin='llm')
     if merged is None:
-        record.update(status='rejected_by_llm', features={}, feature_metadata={})
+        record['status'] = 'rejected_by_llm'
         return record
     for feature, value in response['features'].items():
         unresolved = value == 'outside_schema'

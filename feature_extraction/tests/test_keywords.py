@@ -1,6 +1,5 @@
 """Regression checks for the supported Tops, Dresses and Skirts rules."""
 import copy
-import json
 import sys
 import tempfile
 import unittest
@@ -11,7 +10,7 @@ from feature_extraction.keywords.engine import assign, extract_product, load_con
 from feature_extraction.shared.config_io import read_yaml
 from feature_extraction.shared.validation import validate
 from feature_extraction.schema import load_schemas
-from feature_extraction.shared.storage import export_products
+from feature_extraction.shared.storage import read_records, write_records
 
 
 class ExtractionTests(unittest.TestCase):
@@ -247,8 +246,8 @@ class ExtractionTests(unittest.TestCase):
         self.assertNotIn('colors', record['features'])
         validate([record], self.schemas)
         with tempfile.TemporaryDirectory() as tmp:
-            export_products(Path(tmp), [record])
-            self.assertEqual(json.loads((Path(tmp) / 'products.jsonl').read_text()), record)
+            write_records(Path(tmp) / 'products.parquet', [record])
+            self.assertEqual(read_records(Path(tmp) / 'products.parquet'), [record])
         polo = self.product('Polos', description='Solid color. Short sleeves. Slim-fit.')
         result = extract_product(polo, self.config[('Tops', 'Polos')], self.schemas[('Tops', 'Polos')])
         self.assertEqual(result['status'], 'pending')

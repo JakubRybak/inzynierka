@@ -121,6 +121,32 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(result['completed_product'], row['annotation']['features'])
             self.assertTrue(result['all_requested_correct'])
 
+    def test_rejection_preserves_rule_features_and_metadata_without_llm_credit(self):
+        from evaluation.feature_extraction.llm.evaluation import evaluate
+
+        row, original, _, _ = self.fixture()
+        original['feature_metadata'] = {
+            'gender': {'source': 'source_column'},
+            'main_composition': {'source': 'parser'},
+            'colors': {'status': 'undefined', 'source': None},
+        }
+        before = copy.deepcopy(original)
+        for status in ('out_of_category', 'unusable_product'):
+            with self.subTest(status=status):
+                response = dict(product_status=status, product_reason='Wrong garment',
+                                features=None, outside_schema_reasons={})
+                result = evaluate(row, original, response, dict(status='completed'))
+                self.assertTrue(result['response_valid'])
+                self.assertEqual(result['status'], 'rejected_by_llm')
+                self.assertEqual(result['product_status'], status)
+                self.assertEqual(result['product_reason'], response['product_reason'])
+                self.assertEqual(result['completed_product'], before['features'])
+                self.assertEqual(result['feature_metadata'], before['feature_metadata'])
+                self.assertEqual(original, before)
+                self.assertTrue(result['checks'])
+                self.assertFalse(any(c['assigned'] or c['correct'] for c in result['checks']))
+                self.assertFalse(result['all_requested_correct'])
+
     def test_invalid_llm_cannot_earn_credit_or_overwrite_keywords(self):
         from evaluation.feature_extraction.llm.evaluation import evaluate
         row, original, record, response=self.fixture()

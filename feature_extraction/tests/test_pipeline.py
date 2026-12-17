@@ -1,4 +1,5 @@
 """A saved keyword-only dataset must still enter missing-feature preparation."""
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -27,15 +28,21 @@ class PipelineTests(unittest.TestCase):
                 self.assertEqual(summary['planned_calls_this_invocation'], 1)
                 self.assertFalse(summary['complete'])
                 self.assertEqual(summary['accounted_usd'], 0)
+                config = Path(directory) / 'runs/test/config.json'
+                self.assertNotIn('fingerprint', json.loads(config.read_text()))
                 settings['api']['budget_usd'] = 5
+                product['description'] = 'Cotton T-shirt'
                 resumed = run(settings, 'test', mode='online', stage='llm')
                 self.assertEqual(resumed['planned_calls_this_invocation'], 1)
-                products = Path(directory) / 'runs/test/products.jsonl'
-                self.assertFalse(products.with_suffix('.parquet').exists())
-                previous = products.read_bytes()
+                products = Path(directory) / 'runs/test/products.parquet'
+                self.assertFalse(products.exists())
+                keywords = products.with_name('keywords.parquet')
+                self.assertFalse(keywords.exists())
+                previous = config.read_bytes()
                 with self.assertRaisesRegex(ValueError, 'separate keyword run name'):
                     run(settings, 'test', mode='online', stage='keywords')
-                self.assertEqual(products.read_bytes(), previous)
+                self.assertEqual(config.read_bytes(), previous)
+                self.assertFalse(products.exists())
 
 
 if __name__ == '__main__':

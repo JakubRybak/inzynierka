@@ -37,21 +37,31 @@ def write_jsonl(path, records):
     temporary.replace(path)
 
 
-def export_products(folder, records):
-    """Keep existing JSONL and Parquet column representations compatible."""
-    folder = Path(folder)
-    folder.mkdir(parents=True, exist_ok=True)
+def read_records(path):
+    """Restore nested product fields when resuming an extraction."""
+    path = Path(path)
+    if not path.exists():
+        return []
+    rows = pq.ParquetFile(path).read().to_pylist()
+    for row in rows:
+        for key in JSON_COLUMNS & row.keys():
+            row[key] = json.loads(row[key])
+    return rows
+
+
+def write_records(path, records):
+    """Atomically replace a keyword or product checkpoint."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
     records = list(records)
     if not records:
-        # A keyword preview may have left pending rows in the previous export.
-        (folder / 'products.parquet').unlink(missing_ok=True)
-        write_jsonl(folder / 'products.jsonl', [])
+        # A previous keyword preview may have left pending rows.
+        path.unlink(missing_ok=True)
         return
     columns = list(records[0])
     rows = [{k: json.dumps(r[k], ensure_ascii=False, sort_keys=True) if k in JSON_COLUMNS
              else r[k] for k in columns} for r in records]
     table = pa.Table.from_pylist(rows, schema=pa.schema([(k, pa.string()) for k in columns]))
-    temporary = folder / 'products.parquet.tmp'
+    temporary = path.with_suffix('.parquet.tmp')
     pq.write_table(table, temporary, compression='zstd')
-    temporary.replace(folder / 'products.parquet')
-    write_jsonl(folder / 'products.jsonl', records)
+    temporary.replace(path)
