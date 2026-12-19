@@ -21,7 +21,6 @@ from ..core.few_shots import (
 )
 from ..core.prompts_loader import (
     load_category_classification_prompt,
-    load_category_prompt_configs,
     load_closed_features_prompt,
 )
 
@@ -82,14 +81,12 @@ def closed_features_payload(
     common_scopes: Dict[str, str] = jev_cfg.get("feature_scopes", {})
     val_q_cfg = jev_cfg["value_question"]
     rel_q_cfg = jev_cfg["relation_question"]
-    cat_scopes: Dict[str, str] = load_category_prompt_configs().get(category, {}).get("jev_scopes", {})
 
     questions: Dict[str, Any] = {}
     mapping: Dict[str, Tuple[str, str]] = {}
     for feature, spec in catalog[category].items():
         examples = build_jev_feature_examples_json(category, feature, catalog)
-        value_scopes = jev_cfg.get("value_scopes", {}).get(feature, {})
-        scopes = [common_scopes.get(feature), cat_scopes.get(feature), spec["instruction"]]
+        instruction = " ".join(filter(None, (spec["instruction"], common_scopes.get(feature))))
 
         for index, value in enumerate(spec["values"]):
             qid = f"{feature}_{index}"
@@ -100,7 +97,7 @@ def closed_features_payload(
                 value_repr=repr(value),
                 val_desc=val_desc,
                 category=category,
-                instruction=" ".join(text.strip() for text in [*scopes, value_scopes.get(value)] if text),
+                instruction=instruction,
             )
             questions[qid] = {
                 "type": "choice",

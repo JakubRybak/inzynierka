@@ -3,24 +3,9 @@ rules: >-
   A positive value does not exclude other values. Mark unmentioned values as not_specified.
   Exclusions require explicit negation targeting that specific value.
   Do not extract brand, price, or residual.
-value_scopes:
-  main_composition:
-    Leather: Faux, vegan and PU leather do not count as Leather.
-    Down: Down or feathers used as insulation do not count as main fabric.
-  lining_composition:
-    Leather: Faux, vegan and PU leather do not count as Leather.
 feature_scopes:
-  colors: >-
-    A negated shade ('not turquoise', 'not emerald') does not exclude its color family.
-    Mark colors mentioned only in details as not_specified.
-  strap_style: 'Generic ''top'', ''tank'', ''camisole'', ''straps'', strap width, or fit are
-    NOT evidence of Standard strap_style. Standard requires an explicit ordinary/standard strap description. '
-  lining_composition: Ignore outer shell materials. A 0% share excludes the named lining material.
-  coat_style: 'A bare ''coat'' does NOT request Standard coat_style; Standard requires
-    ''classic coat'', ''overcoat'', ''topcoat'', ''pea coat'', ''peacoat'', ''chesterfield'', or ''car coat''. '
-  insulation: '''quilted'' or ''puffer'' alone without stating down/feathers or synthetic padding
-    does NOT specify Synthetic Padding or Down; leave insulation not_specified in that case. '
-  leg_shape: 'Do NOT map ''skinny'', ''slim fit'', or ''elasticized waistband'' to Tapered. '
+  colors: Mark colors mentioned only in details as not_specified.
+  lining_composition: A 0% share excludes the named lining material.
 value_question:
   instructions_template: Classify direct mention and polarity of {feature}={value_repr} ({val_desc}) in CURRENT_QUERY
     for {category}. {instruction}
@@ -29,7 +14,7 @@ value_question:
     requested: CURRENT_QUERY directly requests {value} (or a synonym/shade) for {feature}.
     excluded: CURRENT_QUERY explicitly negates {value} ('without', 'no', 'not', '0%') for {feature}.
 relation_question:
-  instructions_template: How must the positively requested {feature} values be combined in CURRENT_QUERY for {category}?
+  instructions_template: How should the requested values of {feature} be combined in CURRENT_QUERY for {category}?
     Ignore exclusions.
   feature_scopes:
     colors: Ignore colors limited to details, logos, trim or accents.

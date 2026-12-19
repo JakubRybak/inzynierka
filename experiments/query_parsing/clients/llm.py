@@ -26,7 +26,7 @@ from ..core.prompts_loader import (
     load_category_prompt_configs,
     load_category_classification_prompt,
     load_single_prompt,
-    load_feature_definitions_prompt,
+    load_feature_instructions,
     load_full_extraction_prompt,
     load_open_extraction_prompt,
 )
@@ -49,33 +49,15 @@ PRICING = {
 }
 
 
-def _category_narrow_substyle_rules(category: str, cat_features: Dict[str, Dict[str, Any]]) -> List[str]:
-    """Return narrow sub-style residual rules strictly applicable to `category` from YAML."""
-    sub_cfg = load_feature_definitions_prompt()["substyle_rules"]
-    cat_sub_rules = load_category_prompt_configs().get(category, {}).get("substyle_rules", [])
-
-    rules: List[str] = list(sub_cfg.get("always", []))
-    by_feat = sub_cfg.get("by_feature_value", [])
-
-    for cond in by_feat:
-        feat = cond["feature"]
-        val = cond["value"]
-        if feat == "neckline" and feat in cat_features and (val is None or val in cat_features[feat]["values"]):
-            rules.append(cond["rule"])
-
-    if category in ("Shirts", "Classic Coats"):
-        rules.extend(cat_sub_rules)
-
-    for cond in by_feat:
-        feat = cond["feature"]
-        val = cond["value"]
-        if feat != "neckline" and feat in cat_features and (val is None or val in cat_features[feat]["values"]):
-            rules.append(cond["rule"])
-
-    if category not in ("Shirts", "Classic Coats"):
-        rules.extend(cat_sub_rules)
-
-    return rules
+def _residual_instructions(category, features):
+    common = load_feature_instructions()
+    local = load_category_prompt_configs()[category].get("feature_instructions", {})
+    return [
+        f"   - {rule}"
+        for name in ("category", *features)
+        for source in (common, local)
+        if (rule := source.get(name, {}).get("residual"))
+    ]
 
 
 def build_full_system_prompt(
@@ -94,7 +76,7 @@ def build_full_system_prompt(
         defs.append(f"### {feature} ({op_kind}; operators: {', '.join(spec['operators'])})\n{spec['definition']}")
     defs_text = "\n\n".join(defs)
 
-    substyle_lines = "\n".join(_category_narrow_substyle_rules(category, cat_spec))
+    feature_residual_lines = "\n".join(_residual_instructions(category, cat_spec))
     shots = PER_CATEGORY_FEW_SHOTS[category]
     examples_text = "\n".join(
         f"Query: {ex['query']}\nOutput: {json.dumps(ex['output'], ensure_ascii=False)}\n"
@@ -110,7 +92,7 @@ def build_full_system_prompt(
     residual_rules = full_cfg["residual_rules_template"].format(
         category=category, category_upper=category.upper(),
         multi_residual=full_cfg["multi_residual"] if multi_feats else "",
-        substyle_lines=substyle_lines,
+        feature_residual_lines=feature_residual_lines,
     )
     return full_cfg["system_template"].format(
         category=category, category_upper=category.upper(),
@@ -126,13 +108,13 @@ def build_single_system_prompt(catalog):
     single = load_single_prompt()
     definitions = {}
     sections = []
-    substyle_rules = []
+    feature_residuals = []
     for category, features in catalog.items():
         sections.append(f"{category}: {classification['categories'][category]}")
         for name, spec in features.items():
             definition = f"{name} ({', '.join(spec['operators'])})\n{spec['definition']}"
             definitions.setdefault(definition, []).append(category)
-        substyle_rules.extend(_category_narrow_substyle_rules(category, features))
+        feature_residuals.extend(_residual_instructions(category, features))
 
     filter_rules = full["filter_rules_template"].format(
         category_upper="THE SELECTED CATEGORY",
@@ -143,7 +125,7 @@ def build_single_system_prompt(catalog):
     residual_rules = full["residual_rules_template"].format(
         category="selected category", category_upper="THE SELECTED CATEGORY",
         multi_residual=full["multi_residual"],
-        substyle_lines="\n".join([single["substyle_intro"], *dict.fromkeys(substyle_rules)]),
+        feature_residual_lines="\n".join([single["feature_residual_intro"], *dict.fromkeys(feature_residuals)]),
     )
     return single["system_template"].format(
         classification_examples=json.dumps(CATEGORY_FEW_SHOTS, ensure_ascii=False),
@@ -166,7 +148,7 @@ def build_open_system_prompt(
     full_cfg = load_full_extraction_prompt()
     cat_spec = catalog[category]
     vocab = {feat: spec["values"] for feat, spec in cat_spec.items()}
-    substyle_lines = "\n".join(_category_narrow_substyle_rules(category, cat_spec))
+    feature_residual_lines = "\n".join(_residual_instructions(category, cat_spec))
     shots = PER_CATEGORY_FEW_SHOTS[category]
     examples_text = "\n".join(
         f"Already Extracted Catalog Filters: {json.dumps([f for f in ex['output']['filters'] if f['feature'] not in ('brand', 'price')], ensure_ascii=False)}\n"
@@ -181,7 +163,7 @@ def build_open_system_prompt(
         vocab_json=json.dumps(vocab, ensure_ascii=False),
         multi_residual=full_cfg["multi_residual"] if any(s["group"] == "multi_choice" for s in cat_spec.values()) else "",
         lining_residual=open_cfg["unsupported_lining"] if "lining_composition" not in cat_spec else "",
-        substyle_lines=substyle_lines,
+        feature_residual_lines=feature_residual_lines,
         examples_text=examples_text,
     )
 

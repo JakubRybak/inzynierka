@@ -20,12 +20,27 @@ class PromptTests(unittest.TestCase):
                 self.assertEqual("unsupported exclusivity" in prompt, multi)
                 self.assertEqual("full lining requirement" in prompt, "lining_composition" not in features)
                 self.assertNotIn("Category:", prompt)
+                self.assertLess(prompt.index("SUPPORTED FEATURES AND DEFINITIONS"), prompt.index("RESIDUAL RULES"))
                 colors = prompt.split("\nCOLORS\n")[1].split("MATERIAL COMPOSITION")[0]
                 self.assertNotIn("contains_any", colors)
                 self.assertNotIn("contains_all", colors)
                 for operator in ("min", "max", "around"):
                     data = dict(filters=[dict(feature="price", operator=operator, value=50)], residual=[])
                     self.assertEqual(validate_response(data, category, self.catalog), data)
+
+    def test_filter_and_residual_instructions_are_independent(self):
+        for category, features in self.catalog.items():
+            prompt = build_full_system_prompt(category, self.catalog)
+            definitions, residual = prompt.split("RESIDUAL RULES FOR ")
+            rules = residual.split("FEW-SHOT EXAMPLES")[0]
+            self.assertIn("Do not infer gender", definitions)
+            self.assertNotIn("Do not infer gender", rules)
+            self.assertNotIn("Specific high-neck styles", definitions)
+            self.assertEqual("Specific high-neck styles" in rules,
+                             "High Neck" in features.get("neckline", {}).get("values", []))
+            self.assertEqual("leg_shape=Flared" in rules,
+                             "Flared" in features.get("leg_shape", {}).get("values", []))
+            self.assertEqual("In Shirts:" in rules, category == "Shirts")
 
     def test_color_details_and_material_examples(self):
         shots = {shot["query"]: shot["output"] for shot in PER_CATEGORY_FEW_SHOTS["T-shirts"]}
@@ -67,15 +82,17 @@ class PromptTests(unittest.TestCase):
             for term in ("color", "lining", "material", "leather", "insulation", "tapered"):
                 self.assertNotIn(term, rules.lower())
             questions = payload["questions"]
+            for question in questions.values():
+                self.assertNotIn("residual", question["instructions"])
             for key, (feature, value) in mapping.items():
                 instructions = questions[key]["instructions"].split("\nExamples")[0]
                 self.assertEqual("negated shade" in instructions, feature == "colors")
-                self.assertEqual("PU leather do not count" in instructions,
-                                 feature in ("main_composition", "lining_composition") and value == "Leather")
+                if value == "Leather":
+                    self.assertIn("vegan", instructions)
                 if feature == "leg_shape":
                     self.assertIn("elasticized waistband", instructions)
                     if category == "Sweatpants & Lounge Pants":
-                        self.assertIn("joggers", instructions)
+                        self.assertIn("joggers", instructions.lower())
 
     def test_split_prompt_examples_are_isolated_by_category(self):
         for category, shots in PER_CATEGORY_FEW_SHOTS.items():

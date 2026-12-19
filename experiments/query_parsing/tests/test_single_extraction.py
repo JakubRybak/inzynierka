@@ -30,14 +30,14 @@ class SingleExtractionTests(unittest.TestCase):
         positions = [prompt.index(section) for section in sections]
         self.assertEqual(positions, sorted(positions))
 
-    def test_substyle_rules_appear_once_in_residual_only(self):
-        from experiments.query_parsing.clients.llm import _category_narrow_substyle_rules
+    def test_feature_residuals_appear_once_in_residual_only(self):
+        from experiments.query_parsing.clients.llm import _residual_instructions
 
         catalog = load_query_catalog()
         prompt = build_single_system_prompt(catalog)
         residual = prompt.split("RESIDUAL RULES FOR THE SELECTED CATEGORY")[1].split("EXTRACTION EXAMPLES")[0]
         for category, features in catalog.items():
-            for rule in _category_narrow_substyle_rules(category, features):
+            for rule in _residual_instructions(category, features):
                 self.assertIn(rule, residual)
                 self.assertEqual(prompt.count(rule), 1)
 

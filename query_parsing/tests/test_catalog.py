@@ -17,7 +17,7 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(len(self.catalog), 22)
         self.assertEqual(len(list(CATEGORIES_PROMPTS_DIR.glob("*.yaml"))), 22)
         self.assertTrue((PROMPTS_DIR / "category_classification.yaml").exists())
-        self.assertTrue((PROMPTS_DIR / "feature_definitions.yaml").exists())
+        self.assertTrue((PROMPTS_DIR / "feature_instructions.yaml").exists())
         self.assertTrue((PROMPTS_DIR / "full_extraction.yaml").exists())
         self.assertEqual(set(self.catalog.keys()), set(CATEGORY_CRITERIA.keys()))
         self.assertEqual(set(self.catalog.keys()), set(PER_CATEGORY_FEW_SHOTS.keys()))
@@ -27,6 +27,17 @@ class CatalogTests(unittest.TestCase):
                 self.assertTrue(spec["values"], f"Empty values for {cat}.{feat}")
                 self.assertFalse(set(spec["values"]) & EXCLUDED_FILTER_VALUES)
 
+
+    def test_catalog_uses_shared_definitions_without_product_instructions(self):
+        for category, features in self.catalog.items():
+            for feature, spec in features.items():
+                with self.subTest(category=category, feature=feature):
+                    self.assertNotRegex(
+                        spec["definition"],
+                        r"\b(Other|Unknown|Not Applicable|outside_schema|residual)\b"
+                        r"|Return one value|Return a nonempty|visible views|slender model|in a photo",
+                    )
+        self.assertIn("specify Athletic", self.catalog["Shorts"]["shorts_type"]["definition"])
 
     def test_filter_values_follow_source_schema_order(self):
         schemas, _ = load_schemas()

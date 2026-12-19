@@ -42,6 +42,9 @@ class PromptTests(unittest.TestCase):
                 schema = prompt['generation_config']['responseSchema']['properties']['features']['properties']
                 self.assertEqual(set(schema), requested)
                 self.assertEqual(set(prompt_builder.category_definitions(category)), requested)
+                for feature, spec in prompt_builder.category_definitions(category).items():
+                    block = '\n'.join([spec['definition'], spec['instruction'], 'Allowed values:'])
+                    self.assertIn(block, prompt['parts'][0]['text'])
                 merged = validate_response(response, record)
                 self.assertEqual(set(merged), set(SCHEMAS[(record['section'], category)]))
                 for key, value in record['features'].items():
@@ -49,6 +52,42 @@ class PromptTests(unittest.TestCase):
                 self.assertFalse(any('REFERENCE' in p.get('text', '') for p in prompt['parts']))
                 if category in ('Dresses', 'Skirts'):
                     self.assertNotIn('length', schema)
+
+    def test_shared_definitions_cover_even_fields_not_sent_to_the_llm(self):
+        for (_, category), schema in SCHEMAS.items():
+            shared = {**prompt_builder.COMMON_DEFINITIONS, **prompt_builder.DEFINITIONS[category]}
+            self.assertEqual(set(shared), set(schema))
+            for feature, spec in shared.items():
+                with self.subTest(category=category, feature=feature):
+                    self.assertTrue(spec['definition'])
+                    self.assertEqual(set(spec['values']), set(schema[feature]['values']))
+            record, _, _ = self.category_case(category)
+            del record['features']['gender']
+            with self.assertRaisesRegex(ValueError, 'Unsupported LLM features'):
+                requested_features(record)
+
+    def test_feature_headers_and_exclusive_labels_match_schema(self):
+        for category in prompt_builder.DEFINITIONS:
+            record, prompt, _ = self.category_case(category)
+            text = prompt['parts'][0]['text']
+            fields = prompt['generation_config']['responseSchema']['properties']['features']['properties']
+            for feature, rule in requested_features(record).items():
+                with self.subTest(category=category, feature=feature):
+                    block = text.split(f'\n{feature} (')[1].split('\n\n')[0]
+                    header = block.splitlines()[0]
+                    schema = fields[feature]
+                    variants = schema.get('anyOf', [schema])
+                    fallback = any('outside_schema' in item.get('enum', []) for item in variants)
+                    self.assertEqual('outside_schema allowed' in header, fallback)
+                    if is_multi_value(rule):
+                        maximum = max(item.get('maxItems', 0) for item in variants)
+                        self.assertIn(f'multi-choice, 1–{maximum} values', header)
+                        exclusive = rule.get('exclusive_values', [])
+                        self.assertEqual('Exclusive labels:' in block, bool(exclusive))
+                        if exclusive:
+                            self.assertIn('Exclusive labels: ' + ', '.join(exclusive) + '.', block)
+                    else:
+                        self.assertIn('single-choice', header)
 
     def test_shared_features_have_consistent_definitions(self):
         definitions = {category: prompt_builder.category_definitions(category)
@@ -167,8 +206,8 @@ class PromptTests(unittest.TestCase):
                 self.assertEqual(set(fields['strap_width']['enum']), expected)
                 self.assertNotIn('strap_style', fields)
                 definitions = prompt['parts'][0]['text']
-                self.assertNotIn('\nstrap_style\n', definitions)
-                width_block = definitions.split('\nstrap_width\n')[1].split('\n\n')[0]
+                self.assertNotIn('\nstrap_style (', definitions)
+                width_block = definitions.split('\nstrap_width (single-choice)\n')[1].split('\n\n')[0]
                 labels = {line[2:].split(':', 1)[0] for line in width_block.splitlines()
                           if line.startswith('- ')}
                 self.assertEqual(labels, expected)
@@ -226,7 +265,7 @@ class PromptTests(unittest.TestCase):
                 self.assertEqual(set(fields), set(missing))
                 self.assertFalse(any('REFERENCE' in p.get('text', '') for p in prompt['parts']))
                 definitions = prompt['parts'][0]['text']
-                self.assertNotIn('\nsleeve_length\n', definitions)
+                self.assertNotIn('\nsleeve_length (', definitions)
                 if category == 'Dresses':
                     self.assertNotIn('length', fields)
 
