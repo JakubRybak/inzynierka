@@ -5,7 +5,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from ..shared.storage import digest, write_json
-from .request import estimated_cost, parse_response, request_body
+from .metrics import call_metrics
+from .request import parse_response, request_body
 
 
 REJECTED_HTTP_STATUSES = {400, 401, 403, 404, 429}
@@ -53,8 +54,10 @@ class ExtractionClient:
         try:
             data = attempt['response']
             usage = data['usageMetadata']
-            cost = estimated_cost(usage, self.config)
-            attempt.update(usage=usage, estimated_usd=cost, accounted_usd=cost)
+            details = call_metrics(usage, self.config, attempt.get('seconds'))
+            attempt.update(details)
+            cost = details['cost']['total_usd']
+            attempt.update(estimated_usd=cost, accounted_usd=cost)
             parsed = parse_response(data)
         except (KeyError, IndexError, TypeError, ValueError) as error:
             attempt.update(status='invalid_response', error=str(error))

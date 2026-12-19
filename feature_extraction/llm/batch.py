@@ -8,6 +8,7 @@ from urllib.parse import quote
 
 from ..shared.storage import digest, write_json, write_jsonl
 from .client import APIError, REJECTED_HTTP_STATUSES, VertexSession
+from .metrics import call_metrics
 from .request import estimated_cost, parse_response, request_body
 
 TERMINAL_STATES = {
@@ -291,11 +292,12 @@ class BatchClient:
             row = results[key]
             response = row.get('response') or {}
             usage = response.get('usageMetadata') or {}
-            cost = estimated_cost(usage, self.rates) if 'promptTokenCount' in usage else None
+            details = call_metrics(usage, self.rates) if 'promptTokenCount' in usage else {}
+            cost = details.get('cost', {}).get('total_usd')
             accounted += self.per_request if cost is None else cost
             pid = entry['product_id']
             metadata = {**entry, 'call_id': f'{state["name"]}/{pid}', 'model': self.api['model'],
-                        'usage': usage, 'estimated_usd': cost,
+                        **details, 'estimated_usd': cost,
                         'accounted_usd': self.per_request if cost is None else cost, 'batch_job': state['name']}
             error = row.get('status') or ''
             parsed = None

@@ -14,6 +14,7 @@ import google.auth
 from google.auth.transport.requests import AuthorizedSession, Request
 import requests
 
+from .metrics import cerebras_metrics, vertex_metrics
 from ..core.catalog import (
     build_cerebras_full_schema,
     build_cerebras_open_schema,
@@ -212,18 +213,19 @@ build_auxiliary_user_message = build_open_user_message
 class InvalidModelResponse(ValueError):
     """A completed model response that cannot be used by the parser."""
 
-    def __init__(self, message, raw_response, latency_seconds, cost_usd=0.0):
+    def __init__(self, message, raw_response, latency_seconds, cost_usd=0.0, *, metrics=None):
         super().__init__(message)
         self.raw_response = raw_response
         self.latency_seconds = latency_seconds
-        self.cost_usd = cost_usd
+        self.metrics = metrics
+        self.cost_usd = metrics["cost"]["total_usd"] if metrics else cost_usd
 
 
-def validate_model_response(raw, category, catalog, elapsed, cost=0.0, **kwargs):
+def validate_model_response(raw, category, catalog, elapsed, details, **kwargs):
     try:
         return validate_response(raw, category, catalog, **kwargs)
     except (ValueError, KeyError, TypeError) as error:
-        raise InvalidModelResponse(str(error), raw, elapsed, cost) from error
+        raise InvalidModelResponse(str(error), raw, elapsed, metrics=details) from error
 
 
 @dataclass
@@ -233,6 +235,7 @@ class LLMCallResult:
     cost_usd: float
     model: str
     usage: Dict[str, Any]
+    metrics: dict | None = None
 
 
 class VertexGeminiClient:
@@ -320,19 +323,17 @@ class VertexGeminiClient:
         candidates = raw.get("candidates", [])
         if not candidates:
             raise RuntimeError(f"Vertex Gemini returned no candidates: {raw}")
+        usage = raw.get("usageMetadata", {})
+        details = vertex_metrics(usage, elapsed, *PRICING[self.model])
         parts = candidates[0].get("content", {}).get("parts", [])
         text = "".join(part.get("text", "") for part in parts if not part.get("thought"))
         try:
             parsed_raw = json.loads(text)
         except (ValueError, TypeError) as error:
-            raise InvalidModelResponse(str(error), text, elapsed) from error
-        validated = validate_model_response(parsed_raw, category, catalog, elapsed, open_only=False)
+            raise InvalidModelResponse(str(error), text, elapsed, metrics=details) from error
+        validated = validate_model_response(parsed_raw, category, catalog, elapsed, details, open_only=False)
 
-        usage = raw.get("usageMetadata", {})
-        in_tok = usage.get("promptTokenCount", 0)
-        out_tok = usage.get("candidatesTokenCount", 0) + usage.get("thoughtsTokenCount", 0)
-        in_rate, out_rate = PRICING.get(self.model, (0.0, 0.0))
-        cost = in_tok * in_rate + out_tok * out_rate
+        cost = details["cost"]["total_usd"]
         self.total_cost_usd += cost
 
         return LLMCallResult(
@@ -341,6 +342,7 @@ class VertexGeminiClient:
             cost_usd=cost,
             model=self.model,
             usage=usage,
+            metrics=details,
         )
 
     def warmup(self, catalog: Dict[str, Dict[str, Dict[str, Any]]]) -> float:
@@ -417,12 +419,13 @@ class CerebrasClient:
                         continue
                     raise RuntimeError(f"Cerebras ({self.model}) network error: {e}") from e
 
+        usage = {**raw.get("usage", {}), "time_info": raw.get("time_info")}
         content = raw["choices"][0]["message"].get("content")
         try:
             parsed_raw = json.loads(content)
         except (ValueError, TypeError) as error:
-            raise InvalidModelResponse(str(error), content, elapsed) from error
-        usage = raw.get("usage", {})
+            details = cerebras_metrics(usage, elapsed, *PRICING[self.model])
+            raise InvalidModelResponse(str(error), content, elapsed, metrics=details) from error
         return parsed_raw, elapsed, usage
 
     def extract_single(self, query, catalog) -> LLMCallResult:
@@ -430,6 +433,7 @@ class CerebrasClient:
         raw, elapsed, usage = self._post_structured(
             build_single_system_prompt(catalog), f"Query: {query}", "query_single_extraction", schema
         )
+        details = cerebras_metrics(usage, elapsed, *PRICING[self.model])
         original = dict(raw)
         try:
             if set(raw) != {"category", "filters", "residual"}:
@@ -445,10 +449,8 @@ class CerebrasClient:
                     raise ValueError(f"Unknown category: {category}")
                 validated = {"category": category, **validate_response(content, category, catalog)}
         except (ValueError, KeyError, TypeError) as error:
-            in_rate, out_rate = PRICING.get(self.model, (0.0, 0.0))
-            cost = usage.get("prompt_tokens", 0) * in_rate + usage.get("completion_tokens", 0) * out_rate
-            raise InvalidModelResponse(str(error), original, elapsed, cost) from error
-        return self._result(validated, elapsed, usage)
+            raise InvalidModelResponse(str(error), original, elapsed, metrics=details) from error
+        return self._result(validated, elapsed, usage, details)
 
     def extract_full(
         self,
@@ -462,12 +464,12 @@ class CerebrasClient:
         parsed_raw, elapsed, usage = self._post_structured(
             sys_prompt, user_msg, "query_full_extraction", schema
         )
-        validated = validate_model_response(parsed_raw, category, catalog, elapsed, open_only=False)
-        return self._result(validated, elapsed, usage)
+        details = cerebras_metrics(usage, elapsed, *PRICING[self.model])
+        validated = validate_model_response(parsed_raw, category, catalog, elapsed, details, open_only=False)
+        return self._result(validated, elapsed, usage, details)
 
-    def _result(self, validated, elapsed, usage) -> LLMCallResult:
-        in_rate, out_rate = PRICING.get(self.model, (0.0, 0.0))
-        cost = usage.get("prompt_tokens", 0) * in_rate + usage.get("completion_tokens", 0) * out_rate
+    def _result(self, validated, elapsed, usage, details) -> LLMCallResult:
+        cost = details["cost"]["total_usd"]
         self.total_cost_usd += cost
         return LLMCallResult(
             parsed=validated,
@@ -475,6 +477,7 @@ class CerebrasClient:
             cost_usd=cost,
             model=self.model,
             usage=usage,
+            metrics=details,
         )
 
     def extract_open(
@@ -490,17 +493,9 @@ class CerebrasClient:
         parsed_raw, elapsed, usage = self._post_structured(
             sys_prompt, user_msg, "query_open_extraction", schema
         )
-        validated = validate_model_response(parsed_raw, category, catalog, elapsed, open_only=True)
-        in_rate, out_rate = PRICING.get(self.model, (0.0, 0.0))
-        cost = usage.get("prompt_tokens", 0) * in_rate + usage.get("completion_tokens", 0) * out_rate
-        self.total_cost_usd += cost
-        return LLMCallResult(
-            parsed=validated,
-            latency_seconds=elapsed,
-            cost_usd=cost,
-            model=self.model,
-            usage=usage,
-        )
+        details = cerebras_metrics(usage, elapsed, *PRICING[self.model])
+        validated = validate_model_response(parsed_raw, category, catalog, elapsed, details, open_only=True)
+        return self._result(validated, elapsed, usage, details)
 
     extract_auxiliary = extract_open
 

@@ -48,6 +48,17 @@ class VertexTests(unittest.TestCase):
         self.assertEqual(config["responseSchema"], build_vertex_full_schema("T-shirts", self.catalog))
         self.assertEqual(result.parsed, {"filters": [], "residual": ["for a concert"]})
 
+    def test_cached_input_discount_is_reflected_in_both_cost_and_budget(self):
+        reply = response()
+        reply.json.return_value["usageMetadata"]["cachedContentTokenCount"] = 80
+        self.post.return_value = reply
+        result = self.extract()
+        rate, output = llm.PRICING[llm.GEMINI_MODEL]
+        self.assertAlmostEqual(result.cost_usd, 28 * rate + 25 * output)
+        self.assertEqual(self.client.total_cost_usd, result.cost_usd)
+        self.assertAlmostEqual(result.metrics["cost"]["total_without_cache_discount_usd"],
+                               100 * rate + 25 * output)
+
     def test_cost_includes_thinking_tokens(self):
         self.post.return_value = response()
         input_rate, output_rate = llm.PRICING[llm.GEMINI_MODEL]

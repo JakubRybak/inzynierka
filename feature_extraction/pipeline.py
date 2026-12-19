@@ -118,14 +118,14 @@ def apply_response(original, parsed, metadata, error=''):
         try:
             record = merge_result(original, parsed, metadata)
             fields = ('call_id', 'model',
-                      'generation_config', 'usage', 'estimated_usd', 'accounted_usd', 'status', 'batch_job')
+                      'generation_config', 'usage', 'timing', 'cost', 'estimated_usd', 'accounted_usd', 'status', 'batch_job')
             record['llm_metadata'] = {key: metadata[key] for key in fields if key in metadata}
             return record
         except (ValueError, KeyError, TypeError) as exc:
             error = str(exc)
     record = uniform(original, 'llm')
     record.update(status='needs_review', product_status='processing_error', product_reason=error,
-                  llm_metadata={key: metadata[key] for key in ('call_id', 'model', 'batch_job', 'estimated_usd', 'accounted_usd', 'status')
+                  llm_metadata={key: metadata[key] for key in ('call_id', 'model', 'batch_job', 'usage', 'timing', 'cost', 'estimated_usd', 'accounted_usd', 'status')
                                 if key in metadata})
     return record
 

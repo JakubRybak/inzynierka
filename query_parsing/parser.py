@@ -6,6 +6,7 @@ from functools import lru_cache
 from threading import Lock
 from typing import Any
 
+from .clients.metrics import cost_before_cache, stage_metrics
 from .clients.jev import JevClient, category_payload
 from .clients.qwen import QwenClient
 from .core.catalog import load_query_catalog
@@ -46,19 +47,24 @@ class QueryParser:
             extraction = qwen.extract_full(query, category, self.catalog)
             result.update(extraction.parsed)
             qwen_latency = round(extraction.latency_seconds, 4)
-            qwen_cost = round(extraction.cost_usd, 6)
+            qwen_cost = extraction.cost_usd
 
         if include_meta:
             category_latency = round(classification.latency_seconds, 4)
-            category_cost = round(classification.cost_usd, 6)
+            category_cost = classification.cost_usd
+            stages = {"category": stage_metrics(classification)}
+            if category is not None:
+                stages["two_stage_qwen"] = stage_metrics(extraction)
             result["_meta"] = {
+                "stages": stages,
+                "total_without_cache_discount_usd": cost_before_cache(stages.values()),
                 "config": "two_stage_qwen",
                 "label": "Full · Jev (Category) → Qwen 3.8 27B (Full Extraction)",
                 "category_latency_seconds": category_latency,
                 "closed_features_latency_seconds": 0.0,
                 "llm_latency_seconds": qwen_latency,
                 "total_latency_seconds": round(category_latency + qwen_latency, 4),
-                "total_cost_usd": round(category_cost + qwen_cost, 6),
+                "total_cost_usd": round(category_cost + qwen_cost, 12),
             }
         return result
 

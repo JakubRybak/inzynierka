@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional
 
 import requests
 
+from .metrics import cerebras_metrics
 from ..core.catalog import build_cerebras_full_schema, validate_response
 from ..core.few_shots import PER_CATEGORY_FEW_SHOTS
 from ..core.prompts_loader import (
@@ -94,6 +95,7 @@ class LLMCallResult:
     cost_usd: float
     model: str
     usage: Dict[str, Any]
+    metrics: dict | None = None
 
 
 class QwenClient:
@@ -162,7 +164,7 @@ class QwenClient:
 
         content = raw["choices"][0]["message"]["content"]
         parsed_raw = json.loads(content)
-        usage = raw.get("usage", {})
+        usage = {**raw.get("usage", {}), "time_info": raw.get("time_info")}
         return parsed_raw, elapsed, usage
 
     def extract_full(
@@ -178,12 +180,13 @@ class QwenClient:
             sys_prompt, user_msg, schema
         )
         validated = validate_response(parsed_raw, category, catalog)
-        in_rate, out_rate = TOKEN_COST_USD
-        cost = usage.get("prompt_tokens", 0) * in_rate + usage.get("completion_tokens", 0) * out_rate
+        details = cerebras_metrics(usage, elapsed, *TOKEN_COST_USD)
+        cost = details["cost"]["total_usd"]
         return LLMCallResult(
             parsed=validated,
             latency_seconds=elapsed,
             cost_usd=cost,
             model=QWEN_MODEL,
             usage=usage,
+            metrics=details,
         )

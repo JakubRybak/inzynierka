@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from ..shared.storage import digest
+from .metrics import call_metrics
 
 
 def request_body(prompt, max_output_tokens, image_uri=None):
@@ -35,6 +36,4 @@ def parse_response(data):
 
 
 def estimated_cost(usage, config):
-    return (usage['promptTokenCount'] * config['input_usd_per_million']
-            + (usage.get('candidatesTokenCount', 0) + usage.get('thoughtsTokenCount', 0))
-            * config['output_usd_per_million']) / 1_000_000
+    return call_metrics(usage, config)["cost"]["total_usd"]

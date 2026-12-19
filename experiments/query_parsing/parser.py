@@ -5,6 +5,8 @@ from __future__ import annotations
 import threading
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence
 
+from .clients.metrics import cost_before_cache, stage_metrics
+
 if TYPE_CHECKING:
     from .clients.jev import JevClient
     from .clients.llm import CerebrasClient, VertexGeminiClient
@@ -139,7 +141,7 @@ def assemble_stage_prediction(stages: Dict[str, Any], config: str) -> Dict[str, 
             "step2_1_latency_seconds": 0.0,
             "step2_llm_latency_seconds": 0.0,
             "total_latency_seconds": round(t1, 4),
-            "total_cost_usd": round(c1, 6),
+            "total_cost_usd": round(c1, 12),
         }
 
     stage_key = spec["stage_key"]
@@ -157,7 +159,7 @@ def assemble_stage_prediction(stages: Dict[str, Any], config: str) -> Dict[str, 
             "step2_1_latency_seconds": 0.0,
             "step2_llm_latency_seconds": t_llm,
             "total_latency_seconds": round(t1 + t_llm, 4),
-            "total_cost_usd": round(c1 + c_llm, 6),
+            "total_cost_usd": round(c1 + c_llm, 12),
         }
 
     s_feat = stages["closed_features"]
@@ -175,7 +177,7 @@ def assemble_stage_prediction(stages: Dict[str, Any], config: str) -> Dict[str, 
         "step2_1_latency_seconds": t2_1,
         "step2_llm_latency_seconds": t_open,
         "total_latency_seconds": round(t1 + t2_1 + t_open, 4),
-        "total_cost_usd": round(c1 + c2_1 + c_open, 6),
+        "total_cost_usd": round(c1 + c2_1 + c_open, 12),
     }
 
 
@@ -264,8 +266,7 @@ class QueryParser:
         spec = CONFIGS[canon]
         if spec["architecture"] == "single_stage":
             call = self._get_cerebras(spec).extract_single(query, self.catalog)
-            stages = {canon: {**call.parsed, "latency_seconds": call.latency_seconds,
-                              "cost_usd": call.cost_usd}}
+            stages = {canon: {**call.parsed, **stage_metrics(call)}}
         else:
             jev = self._get_jev()
 
@@ -276,8 +277,7 @@ class QueryParser:
             stages: Dict[str, Any] = {
                 "category": {
                     "category": category,
-                    "latency_seconds": round(cat_res.latency_seconds, 4),
-                    "cost_usd": round(cat_res.cost_usd, 6),
+                    **stage_metrics(cat_res),
                 }
             }
 
@@ -290,8 +290,7 @@ class QueryParser:
                     stages[spec["stage_key"]] = {
                         "filters": llm_res.parsed["filters"],
                         "residual": llm_res.parsed["residual"],
-                        "latency_seconds": round(llm_res.latency_seconds, 4),
-                        "cost_usd": round(llm_res.cost_usd, 6),
+                        **stage_metrics(llm_res),
                     }
                 else:
                     fp, fmap = closed_features_payload(query, category, self.catalog)
@@ -299,8 +298,7 @@ class QueryParser:
                     closed_filters = filters_from_answers(feat_res.answers, category, self.catalog, fmap)
                     stages["closed_features"] = {
                         "filters": closed_filters,
-                        "latency_seconds": round(feat_res.latency_seconds, 4),
-                        "cost_usd": round(feat_res.cost_usd, 6),
+                        **stage_metrics(feat_res),
                     }
                     open_res = self._get_cerebras(spec).extract_open(
                         query, category, closed_filters, self.catalog
@@ -308,14 +306,15 @@ class QueryParser:
                     stages[spec["stage_key"]] = {
                         "filters": open_res.parsed["filters"],
                         "residual": open_res.parsed["residual"],
-                        "latency_seconds": round(open_res.latency_seconds, 4),
-                        "cost_usd": round(open_res.cost_usd, 6),
+                        **stage_metrics(open_res),
                     }
 
         assembled = assemble_stage_prediction(stages, canon)
         result = dict(assembled["predicted"])
         if include_meta:
             result["_meta"] = {
+                "stages": stages,
+                "total_without_cache_discount_usd": cost_before_cache(stages.values()),
                 "config": canon,
                 "label": spec["label"],
                 "category_latency_seconds": assembled["step1_latency_seconds"],

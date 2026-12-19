@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, Sequence
 
+from ..clients.metrics import cost_before_cache, stage_metrics
 from ..clients.jev import JevClient, category_payload, normalize_query
 from ..clients.llm import CerebrasClient, InvalidModelResponse
 from ..core.catalog import load_query_catalog
@@ -48,7 +49,8 @@ def score_case(row):
         "step2_1_latency_seconds": 0.0,
         "step2_llm_latency_seconds": 0.0 if invalid else t2,
         "total_latency_seconds": t1 + t2 if invalid else round(t1 + t2, 4),
-        "total_cost_usd": cost if invalid else round(cost, 6),
+        "total_cost_usd": cost,
+        "total_without_cache_discount_usd": cost_before_cache(stages.values()),
     }
 
 
@@ -105,8 +107,7 @@ def run_benchmark(*, dataset_path: Path, output_path: Path, budget_usd: float, f
             choice = result.answers["category"]["choice"]
             row["stages"]["category"] = {
                 "category": None if choice == "outside" else choice,
-                "latency_seconds": round(result.latency_seconds, 4),
-                "cost_usd": round(result.cost_usd, 6),
+                **stage_metrics(result),
             }
             save_state()
             print(f"Jev {row['index'] + 1}/{len(queries)}", flush=True)
@@ -124,14 +125,13 @@ def run_benchmark(*, dataset_path: Path, output_path: Path, budget_usd: float, f
                 row["stages"]["two_stage_qwen"] = {
                     "filters": result.parsed["filters"],
                     "residual": result.parsed["residual"],
-                    "latency_seconds": round(result.latency_seconds, 4),
-                    "cost_usd": round(result.cost_usd, 6),
+                    **stage_metrics(result),
                 }
             except InvalidModelResponse as error:
                 row["stages"]["two_stage_qwen"] = {
                     "status": "invalid_response", "error": str(error),
                     "raw_response": error.raw_response,
-                    "latency_seconds": error.latency_seconds, "cost_usd": error.cost_usd,
+                    **stage_metrics(error),
                 }
             save_state()
             print(f"Qwen {row['index'] + 1}/{len(queries)}", flush=True)

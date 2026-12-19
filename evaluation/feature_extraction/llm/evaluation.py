@@ -25,7 +25,8 @@ def evaluate(row, original, response, attempt, error=None):
                   validation_error=error, response=response,
                   checks=checks(expected, scored, missing),
                   completed_product=merged,
-                  usage=attempt.get('usage', {}), estimated_usd=attempt.get('estimated_usd'),
+                  usage=attempt.get('usage', {}), timing=attempt.get('timing'),
+                  cost=attempt.get('cost'), estimated_usd=attempt.get('estimated_usd'),
                   accounted_usd=attempt.get('accounted_usd', 0), seconds=attempt.get('seconds'),
                   attempt_status=attempt.get('status'))
     if valid and merged is None:
@@ -38,13 +39,20 @@ def evaluate(row, original, response, attempt, error=None):
 
 
 def summarize(results, selected_count, accounted_usd):
+    def sum_reported(section, key):
+        values = [(row.get(section) or {}).get(key) for row in results]
+        return sum(values) if values and None not in values else None
+
     statuses = Counter(r['product_status'] for r in results)
     return dict(selected_products=selected_count, responses=len(results),
                 valid_responses=sum(r['response_valid'] for r in results),
                 validity_rate=sum(r['response_valid'] for r in results)/len(results) if results else None,
                 products_all_requested_correct=sum(r['all_requested_correct'] for r in results),
                 product_statuses=dict(statuses), metrics=metrics(results),
-                usage={key: sum(r['usage'].get(key, 0) for r in results)
-                       for key in ('promptTokenCount', 'candidatesTokenCount', 'thoughtsTokenCount', 'cachedContentTokenCount')},
+                cost={key: sum_reported('cost', key) for key in
+                      ('input_usd', 'output_usd', 'total_usd', 'total_without_cache_discount_usd')},
+                usage={key: sum_reported('usage', key)
+                       for key in ('input_tokens', 'output_tokens', 'reasoning_tokens', 'cached_tokens',
+                                   'input_text_tokens', 'input_image_tokens', 'total_tokens')},
                 accounted_usd=accounted_usd,
                 seconds=sum(r['seconds'] or 0 for r in results))

@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
+from ..clients.metrics import cost_before_cache, stage_metrics
 from ..clients.jev import (
     JevClient,
     category_payload,
@@ -164,8 +165,7 @@ def run_benchmark(
                 cat = None if choice == "outside" else choice
                 q["stages"]["category"] = {
                     "category": cat,
-                    "latency_seconds": round(res.latency_seconds, 4),
-                    "cost_usd": round(res.cost_usd, 6),
+                    **stage_metrics(res),
                 }
                 save_state()
             cat = q["stages"]["category"]["category"]
@@ -175,8 +175,7 @@ def run_benchmark(
                 closed_filters = filters_from_answers(f_res.answers, cat, catalog, fmap)
                 q["stages"]["closed_features"] = {
                     "filters": closed_filters,
-                    "latency_seconds": round(f_res.latency_seconds, 4),
-                    "cost_usd": round(f_res.cost_usd, 6),
+                    **stage_metrics(f_res),
                 }
                 save_state()
             print(
@@ -203,18 +202,17 @@ def run_benchmark(
                 q["stages"]["two_stage_gemini"] = {
                     "filters": res.parsed["filters"],
                     "residual": res.parsed["residual"],
-                    "latency_seconds": round(res.latency_seconds, 4),
-                    "cost_usd": round(res.cost_usd, 6),
+                    **stage_metrics(res),
                 }
             except InvalidModelResponse as error:
                 q["stages"]["two_stage_gemini"] = {
                     "status": "invalid_response", "error": str(error),
                     "raw_response": error.raw_response,
-                    "latency_seconds": error.latency_seconds, "cost_usd": error.cost_usd,
+                    **stage_metrics(error),
                 }
             save_state()
             print(
-                f"  [two_stage_gemini] {q['index']+1}/{len(queries)} t={res.latency_seconds:.3f}s | {q['query']}",
+                f"  [two_stage_gemini] {q['index']+1}/{len(queries)} t={q['stages']['two_stage_gemini']['latency_seconds']:.3f}s | {q['query']}",
                 flush=True,
             )
 
@@ -243,14 +241,13 @@ def run_benchmark(
                     q["stages"]["two_stage_qwen"] = {
                         "filters": res_full.parsed["filters"],
                         "residual": res_full.parsed["residual"],
-                        "latency_seconds": round(res_full.latency_seconds, 4),
-                        "cost_usd": round(res_full.cost_usd, 6),
+                        **stage_metrics(res_full),
                     }
                 except InvalidModelResponse as error:
                     q["stages"]["two_stage_qwen"] = {
                         "status": "invalid_response", "error": str(error),
                         "raw_response": error.raw_response,
-                        "latency_seconds": error.latency_seconds, "cost_usd": error.cost_usd,
+                        **stage_metrics(error),
                     }
                 save_state()
             if run_three_stage_qwen and "three_stage_qwen" not in q["stages"]:
@@ -260,14 +257,13 @@ def run_benchmark(
                     q["stages"]["three_stage_qwen"] = {
                         "filters": res_open.parsed["filters"],
                         "residual": res_open.parsed["residual"],
-                        "latency_seconds": round(res_open.latency_seconds, 4),
-                        "cost_usd": round(res_open.cost_usd, 6),
+                        **stage_metrics(res_open),
                     }
                 except InvalidModelResponse as error:
                     q["stages"]["three_stage_qwen"] = {
                         "status": "invalid_response", "error": str(error),
                         "raw_response": error.raw_response,
-                        "latency_seconds": error.latency_seconds, "cost_usd": error.cost_usd,
+                        **stage_metrics(error),
                     }
                 save_state()
             msg_parts = [f"  [Qwen 3.8 27B] {q['index']+1}/{len(queries)}"]
@@ -303,14 +299,13 @@ def run_benchmark(
                     q["stages"]["two_stage_gpt_oss"] = {
                         "filters": res_full.parsed["filters"],
                         "residual": res_full.parsed["residual"],
-                        "latency_seconds": round(res_full.latency_seconds, 4),
-                        "cost_usd": round(res_full.cost_usd, 6),
+                        **stage_metrics(res_full),
                     }
                 except InvalidModelResponse as error:
                     q["stages"]["two_stage_gpt_oss"] = {
                         "status": "invalid_response", "error": str(error),
                         "raw_response": error.raw_response,
-                        "latency_seconds": error.latency_seconds, "cost_usd": error.cost_usd,
+                        **stage_metrics(error),
                     }
                 save_state()
             if run_three_stage_gpt and "three_stage_gpt_oss" not in q["stages"]:
@@ -320,14 +315,13 @@ def run_benchmark(
                     q["stages"]["three_stage_gpt_oss"] = {
                         "filters": res_open.parsed["filters"],
                         "residual": res_open.parsed["residual"],
-                        "latency_seconds": round(res_open.latency_seconds, 4),
-                        "cost_usd": round(res_open.cost_usd, 6),
+                        **stage_metrics(res_open),
                     }
                 except InvalidModelResponse as error:
                     q["stages"]["three_stage_gpt_oss"] = {
                         "status": "invalid_response", "error": str(error),
                         "raw_response": error.raw_response,
-                        "latency_seconds": error.latency_seconds, "cost_usd": error.cost_usd,
+                        **stage_metrics(error),
                     }
                 save_state()
             msg_parts = [f"  [GPT-OSS-120B] {q['index']+1}/{len(queries)}"]
@@ -349,14 +343,13 @@ def run_benchmark(
                 try:
                     result = client.extract_single(q["query"], catalog)
                     q["stages"][name] = {
-                        **result.parsed, "latency_seconds": round(result.latency_seconds, 4),
-                        "cost_usd": round(result.cost_usd, 6),
+                        **result.parsed, **stage_metrics(result),
                     }
                 except InvalidModelResponse as error:
                     q["stages"][name] = {
                         "status": "invalid_response", "error": str(error),
                         "raw_response": error.raw_response,
-                        "latency_seconds": error.latency_seconds, "cost_usd": error.cost_usd,
+                        **stage_metrics(error),
                     }
                 save_state()
 
@@ -387,6 +380,9 @@ def run_benchmark(
                 assembled = assemble_stage_prediction(q["stages"], canon)
             cases.append(
                 {
+                    "total_without_cache_discount_usd": cost_before_cache(
+                        q["stages"][key] for key in CONFIGS[canon]["required_stages"] if key in q["stages"]
+                    ),
                     "admissible": not failed,
                     "query": q["query"],
                     "expected": q["expected"],

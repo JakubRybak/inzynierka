@@ -227,7 +227,10 @@ def evaluate_predictions(cases: List[Dict[str, Any]]) -> Dict[str, Any]:
         "residual_concepts": prf(res_tp, res_fp, res_fn),
         "full_query_exact_pct": round(100.0 * full_query_exact / n, 1) if n else 0.0,
         "full_query_exact": full_query_exact,
-        "total_cost_usd": round(total_cost, 6),
+        "total_cost_usd": round(total_cost, 12),
+        "total_without_cache_discount_usd": round(sum(
+            r.get("total_without_cache_discount_usd", r.get("total_cost_usd", 0.0)) for r in cases
+        ), 12),
         "avg_cost_per_query_usd": round(total_cost / n, 6) if n else 0.0,
         "latency": {
             "total_all_queries": summarize_latencies(total_latencies),

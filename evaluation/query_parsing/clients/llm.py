@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional
 
 import requests
 
+from .metrics import cerebras_metrics
 from ..core.catalog import (
     build_cerebras_full_schema,
     validate_response,
@@ -110,18 +111,19 @@ def build_full_user_message(
 class InvalidModelResponse(ValueError):
     """A completed model response that cannot be used by the parser."""
 
-    def __init__(self, message, raw_response, latency_seconds, cost_usd=0.0):
+    def __init__(self, message, raw_response, latency_seconds, cost_usd=0.0, *, metrics=None):
         super().__init__(message)
         self.raw_response = raw_response
         self.latency_seconds = latency_seconds
-        self.cost_usd = cost_usd
+        self.metrics = metrics
+        self.cost_usd = metrics["cost"]["total_usd"] if metrics else cost_usd
 
 
-def validate_model_response(raw, category, catalog, elapsed, cost=0.0):
+def validate_model_response(raw, category, catalog, elapsed, details):
     try:
         return validate_response(raw, category, catalog)
     except (ValueError, KeyError, TypeError) as error:
-        raise InvalidModelResponse(str(error), raw, elapsed, cost) from error
+        raise InvalidModelResponse(str(error), raw, elapsed, metrics=details) from error
 
 
 @dataclass
@@ -131,6 +133,7 @@ class LLMCallResult:
     cost_usd: float
     model: str
     usage: Dict[str, Any]
+    metrics: dict | None = None
 
 
 class CerebrasClient:
@@ -200,12 +203,13 @@ class CerebrasClient:
                         continue
                     raise RuntimeError(f"Cerebras ({self.model}) network error: {e}") from e
 
+        usage = {**raw.get("usage", {}), "time_info": raw.get("time_info")}
         content = raw["choices"][0]["message"].get("content")
         try:
             parsed_raw = json.loads(content)
         except (ValueError, TypeError) as error:
-            raise InvalidModelResponse(str(error), content, elapsed) from error
-        usage = raw.get("usage", {})
+            details = cerebras_metrics(usage, elapsed, INPUT_RATE, OUTPUT_RATE)
+            raise InvalidModelResponse(str(error), content, elapsed, metrics=details) from error
         return parsed_raw, elapsed, usage
 
     def extract_full(
@@ -220,11 +224,12 @@ class CerebrasClient:
         parsed_raw, elapsed, usage = self._post_structured(
             sys_prompt, user_msg, "query_full_extraction", schema
         )
-        validated = validate_model_response(parsed_raw, category, catalog, elapsed)
-        return self._result(validated, elapsed, usage)
+        details = cerebras_metrics(usage, elapsed, INPUT_RATE, OUTPUT_RATE)
+        validated = validate_model_response(parsed_raw, category, catalog, elapsed, details)
+        return self._result(validated, elapsed, usage, details)
 
-    def _result(self, validated, elapsed, usage) -> LLMCallResult:
-        cost = usage.get("prompt_tokens", 0) * INPUT_RATE + usage.get("completion_tokens", 0) * OUTPUT_RATE
+    def _result(self, validated, elapsed, usage, details) -> LLMCallResult:
+        cost = details["cost"]["total_usd"]
         self.total_cost_usd += cost
         return LLMCallResult(
             parsed=validated,
@@ -232,6 +237,7 @@ class CerebrasClient:
             cost_usd=cost,
             model=self.model,
             usage=usage,
+            metrics=details,
         )
 
     def warmup_full(self, catalog: Dict[str, Dict[str, Dict[str, Any]]]) -> float:
