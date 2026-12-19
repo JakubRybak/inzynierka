@@ -6,12 +6,10 @@ extra_definitions:
       Men: Explicitly for men (men, men's, mens, man, male).
       Women: Explicitly for women (women, women's, womens, woman, female, ladies).
   main_composition:
-    instruction: Main garment fabric composition. '100% X' or 'only X' or 'pure X' uses equals_set ['X']. '0% X'
-      or 'without X' / 'no X' uses contains_none ['X']. Any share between 0% and 100% (e.g. '30% wool')
-      or an unqualified material mention ('cotton', 'wool blend') uses contains_any. Two required materials ('cotton
-      and elastane') use contains_all; alternatives ('cotton or linen') use contains_any. Do NOT map faux/vegan/PU/patent
-      leather to Leather (keep 'faux leather' in residual). In Jackets & Coats, 'down' refers
-      to insulation=Down, not main_composition=Down.
+    instruction: >-
+      Main fabric only. Bare materials specify the exact set, including combinations. Alternatives each stand alone.
+      Blends, additions and partial shares indicate presence. 0% excludes a material. Ignore lining materials here.
+      Keep faux/vegan/PU/patent leather in residual. In outerwear, down refers to insulation.
     values:
       Cotton: Cotton (excluding brand names like Cotton Citizen).
       Polyester: Polyester.
@@ -29,12 +27,11 @@ extra_definitions:
       Fur: Real fur, shearling fur exterior (faux fur stays in residual unless main_composition Fur
         is explicitly meant).
   lining_composition:
-    instruction: 'Lining material or unlined state for Jackets & Coats ONLY when lining is explicitly mentioned.
-      ''unlined'' -> equals_set [''Unlined'']. ''with lining'' / ''lined'' /
-      ''with inner warming lining'' (without naming a supported lining material) -> contains_none [''Unlined''].
-      ''with silk lining'' -> contains_any [''Silk'']. ''with 100% silk lining'' -> equals_set [''Silk'']. ''with
-      cotton and viscose lining'' -> contains_all [''Cotton'', ''Viscose'']. Note: ''fleece-lined'' and ''shearling-lined''
-      map to insulation (Fleece Lined / Shearling Lined), NOT lining_composition.'
+    instruction: >-
+      Only for an explicit lining. Apply the same composition rules as for the main fabric.
+      'with silk lining' describes the complete lining (contains_exactly ['Silk']), while 'silk blend lining' uses contains_any.
+      'unlined' uses contains_exactly ['Unlined']. 'lined' without a supported material uses contains_none ['Unlined'].
+      'fleece-lined' and 'shearling-lined' describe insulation instead.
     values:
       Cotton: Cotton lining.
       Polyester: Polyester lining.
@@ -49,7 +46,7 @@ extra_definitions:
       Linen: Linen lining.
       Down: Down lining.
       Fur: Fur lining.
-      Unlined: Explicitly unlined (equals_set ['Unlined']), or negated when a lining is required (contains_none
+      Unlined: Explicitly unlined (contains_exactly ['Unlined']), or negated when a lining is required (contains_none
         ['Unlined']).
   outerwear_fit:
     instruction: 'Intended fit for Jackets & Coats. Only Oversized and Regular exist in schema. Note: ''slim-fitting''
@@ -63,6 +60,10 @@ extra_definitions:
       Mini: Mini, short skirt/dress ending above the knee.
       Midi: Midi, knee-length or calf-length skirt/dress.
       Maxi: Maxi, long, ankle-length or floor-length skirt/dress or gown.
+instruction_overrides:
+  colors: >-
+    Extract garment color families. A color confined to details, elements, accents, trim or a logo
+    does not specify the garment color. Leave those phrases in residual without a color filter.
 value_overrides:
   leg_shape:
     Tapered: Explicitly tapered or carrot-cut leg narrowing toward the ankle, or 'joggers'. Do NOT map
@@ -77,11 +78,11 @@ feature_notes:
     ''bell bottom'' in residual.'
   neckline_high_neck: 'IMPORTANT: ''turtleneck'', ''mock neck'', ''funnel neck'' map to neckline
     = High Neck AND keep specific ''turtleneck'' / ''mock neck'' in residual.'
-  colors: 'IMPORTANT: Named color shades (e.g. ''navy'', ''turquoise'', ''burgundy'', ''maroon'', ''olive'', ''khaki'',
+  colors: 'IMPORTANT: Named garment color shades (e.g. ''navy'', ''turquoise'', ''burgundy'', ''maroon'', ''olive'', ''khaki'',
     ''emerald'', ''coral'', ''fuchsia'', ''hot pink'', ''lavender'', ''lilac'', ''mustard'', ''rust'', ''charcoal'',
     ''heather grey'', ''forest green'', ''off-white'', ''cream'', ''ivory'', ''camel'', ''sky blue'', ''light blue'') map to their parent color family in filters AND MUST
     ALSO be kept in residual! However, an excluded shade (''not turquoise'') stays ONLY in residual (''not turquoise'')
-    with NO color family exclusion filter. ''black'' and ''all-black'' both use equals_set [''Black''].'
+    with NO color family exclusion filter. ''black'' and ''all-black'' both use contains_exactly [''Black''].'
 substyle_rules:
   always:
   - '   - Specific pattern sub-styles that map to a broader pattern filter stay in residual: e.g. ''leopard print''

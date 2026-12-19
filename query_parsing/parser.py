@@ -52,7 +52,7 @@ class QueryParser:
             category_latency = round(classification.latency_seconds, 4)
             category_cost = round(classification.cost_usd, 6)
             result["_meta"] = {
-                "config": "full_qwen",
+                "config": "two_stage_qwen",
                 "label": "Full · Jev (Category) → Qwen 3.8 27B (Full Extraction)",
                 "category_latency_seconds": category_latency,
                 "closed_features_latency_seconds": 0.0,

@@ -19,7 +19,8 @@ from .credentials import load_api_key
 
 CEREBRAS_ENDPOINT = "https://api.cerebras.ai/v1/chat/completions"
 QWEN_MODEL = "qwen-3.8-27b"
-TOKEN_COST_USD = (0.30 / 1_000_000, 0.60 / 1_000_000)
+# Cerebras Developer pricing per million tokens: https://www.cerebras.ai/pricing
+TOKEN_COST_USD = (0.99 / 1_000_000, 1.49 / 1_000_000)
 
 
 def _category_narrow_substyle_rules(category: str, cat_features: Dict[str, Dict[str, Any]]) -> List[str]:
@@ -59,17 +60,13 @@ def build_full_system_prompt(
     full_cfg = load_full_extraction_prompt()
     cat_spec = catalog[category]
     single_feats = [f for f, s in cat_spec.items() if not s["multi"]]
-    multi_feats = [f for f, s in cat_spec.items() if s["multi"] and f != "colors"]
+    multi_feats = [f for f, s in cat_spec.items() if s["group"] == "multi_choice"]
 
     defs = []
     for feature, spec in cat_spec.items():
-        op_kind = "multi-choice / composition" if spec["multi"] else "single-choice"
+        op_kind = spec["group"].replace("_", "-")
         defs.append(f"### {feature} ({op_kind}; operators: {', '.join(spec['operators'])})\n{spec['definition']}")
     defs_text = "\n\n".join(defs)
-
-    equals_set_examples = full_cfg["equals_set_base"]
-    if "lining_composition" in cat_spec:
-        equals_set_examples += full_cfg["equals_set_lining_suffix"]
 
     substyle_lines = "\n".join(_category_narrow_substyle_rules(category, cat_spec))
     shots = PER_CATEGORY_FEW_SHOTS[category]
@@ -82,8 +79,7 @@ def build_full_system_prompt(
         category=category,
         category_upper=category.upper(),
         single_feats=", ".join(single_feats),
-        multi_feats=", ".join(multi_feats),
-        equals_set_examples=equals_set_examples,
+        multi_feats=", ".join(multi_feats) or "none",
         substyle_lines=substyle_lines,
     )
     return full_cfg["system_template"].format(

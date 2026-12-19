@@ -6,11 +6,11 @@ rules:
     NEVER excluded).
   - Exclusions require explicit negation ('without', 'no', 'not', '0%') targeting that specific value.
   - Negating a color shade ('not turquoise', 'not emerald') does NOT exclude its color family.
-  relation_rule_base: 'Multi-choice/composition relation for features other than colors: conjunction (''and'',
-    blends) -> ALL; alternatives (''or'') or single value or <100% share -> ANY; ''only'', ''exclusively'', ''pure'', ''100% <material>'''
-  relation_rule_lining_suffix: ', or ''unlined'' -> EXACT.'
-  relation_rule_default_suffix: ' -> EXACT.'
-  color_relation_rule: "For colors, select EXACT for a single color, ALL for colors required together, and ANY for alternatives."
+  - Colors confined to details, accents, logos, trim or elements are not garment colors. Mark them not_specified.
+  - Bare material names describe the entire composition. Blends and additions allow extra materials.
+  - A positive share below 100% requires presence. Positive shares totaling 100% describe the exact set.
+  - Treat 'unlined' as a request for Unlined. 'Lined' without a supported fabric explicitly excludes Unlined.
+  - Evaluate the lining separately. A named lining fabric describes the lining, even in 'with silk lining'.
   faux_leather_rule: Faux/vegan/PU leather is NOT Leather.
   insulation_rule: Down/feathers is insulation=Down, not main_composition.
   leg_shape_rule: Do NOT map 'skinny', 'slim fit', or 'elasticized waistband' to leg_shape=Tapered.
@@ -36,12 +36,15 @@ value_question:
 relation_question:
   instructions_template: How must the positively requested {feature} values be combined in CURRENT_QUERY for {category}?
     Ignore exclusions.
-  color_criteria:
-    ANY: Alternative colors, each allowed on its own, or no requested colors.
-    ALL: Multiple colors required together as the exact color set.
-    EXACT: One requested color, or an explicitly exact set of colors.
   criteria:
-    ANY: Alternatives ('or'), or a single value without 'only'/'100%'/'unlined', or <100% material share,
-      or none requested.
-    ALL: Multiple requested values that must all occur together ('and', blends, combined closures).
-    EXACT: Explicit 'only', 'exclusively', 'pure', '100% <material>', or 'unlined'.
+    multi_choice:
+      contains_any: One value or alternatives, or no positive values.
+      contains_all: Multiple values required together, such as a zipper and buttons.
+    colors:
+      contains_exactly: One color or several required together, or no garment color.
+      contains_only_one_of: Alternative solid colors, such as full black or full brown.
+    composition:
+      contains_exactly: Bare materials alone or together, pure materials, shares totaling 100%, or unlined. Default if none requested.
+      contains_only_one_of: Alternative complete compositions, such as cotton or silk, each alone.
+      contains_any: Presence of one or any alternative material in a blend, a partial share, or a minimum share.
+      contains_all: Multiple required ingredients in a blend, additions such as cotton with elastane, or shares totaling less than 100%.

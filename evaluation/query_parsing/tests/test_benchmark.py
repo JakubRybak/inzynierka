@@ -21,13 +21,27 @@ class BenchmarkTests(unittest.TestCase):
     def evaluate(self):
         return run.run_benchmark(dataset_path=self.data, output_path=self.output, budget_usd=1.)
 
-    def test_published_results_replay_without_clients(self):
-        saved = json.loads((BASE / "results/evaluation_100.json").read_text())
-        self.output.write_text(json.dumps({**saved, "summaries": {}}))
+    def test_current_sample_replays_without_clients(self):
+        rows = run.load_dataset_rows(self.data)
+        queries = []
+        for i, row in enumerate(rows):
+            expected = row["expected"]
+            timing = dict(latency_seconds=0.1, cost_usd=0.001)
+            stages = {"category": dict(category=expected["category"], **timing)}
+            if expected["category"] is not None:
+                stages["two_stage_qwen"] = dict(filters=expected["filters"], residual=expected["residual"], **timing)
+            queries.append(dict(index=i, query=row["query"], expected=expected, stages=stages))
+        self.output.write_text(json.dumps(dict(queries=queries, selected_configs=["two_stage_qwen"])))
         with patch.object(run, "JevClient", side_effect=AssertionError), patch.object(
             run, "CerebrasClient", side_effect=AssertionError
         ):
+            saved = self.evaluate()
+            self.assertEqual(saved["summaries"]["two_stage_qwen"]["full_query_exact"], len(rows))
             self.assertEqual(self.evaluate(), saved)
+            saved["queries"][0]["expected"] = {}
+            self.output.write_text(json.dumps(saved))
+            with self.assertRaisesRegex(ValueError, "Checkpoint"):
+                self.evaluate()
 
     def test_outside_and_invalid_response_are_checkpointed(self):
         rows = [dict(query=q, language="en", source="fixture",
@@ -45,21 +59,21 @@ class BenchmarkTests(unittest.TestCase):
                 "invalid", "bad response", 0.2
             )
             state = self.evaluate()
-            self.assertEqual(state["selected_configs"], ["full_qwen"])
-            self.assertNotIn("full_qwen", state["queries"][0]["stages"])
-            self.assertEqual(state["summaries"]["full_qwen"]["admissibility"]["invalid"], 1)
+            self.assertEqual(state["selected_configs"], ["two_stage_qwen"])
+            self.assertNotIn("two_stage_qwen", state["queries"][0]["stages"])
+            self.assertEqual(state["summaries"]["two_stage_qwen"]["admissibility"]["invalid"], 1)
             self.assertEqual(self.evaluate(), state)
             self.assertEqual(jev.return_value.call.call_count, 2)
             qwen.return_value.extract_full.assert_called_once()
 
     def test_evaluation_equivalence_and_metrics(self) -> None:
-        c1 = canonicalize_clause({"feature": "colors", "operator": "equals_any_set", "values": ["Black"]})
-        c2 = canonicalize_clause({"feature": "colors", "operator": "equals_set", "values": ["Black"]})
+        c1 = canonicalize_clause({"feature": "colors", "operator": "contains_only_one_of", "values": ["Black"]})
+        c2 = canonicalize_clause({"feature": "colors", "operator": "contains_exactly", "values": ["Black"]})
         self.assertEqual(c1, c2)
 
         colors = {"feature": "colors", "values": ["Black", "White"]}
-        together = canonicalize_clause(dict(colors, operator="equals_set"))
-        alternatives = canonicalize_clause(dict(colors, operator="equals_any_set"))
+        together = canonicalize_clause(dict(colors, operator="contains_exactly"))
+        alternatives = canonicalize_clause(dict(colors, operator="contains_only_one_of"))
         self.assertNotEqual(together, alternatives)
         self.assertNotEqual(alternatives, canonicalize_clause(dict(colors, operator="contains_any")))
 

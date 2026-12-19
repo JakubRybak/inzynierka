@@ -10,6 +10,22 @@ class PromptTests(unittest.TestCase):
     def setUpClass(cls):
         cls.catalog = load_query_catalog()
 
+    def test_color_details_and_material_examples(self):
+        shots = {shot["query"]: shot["output"] for shot in PER_CATEGORY_FEW_SHOTS["T-shirts"]}
+        self.assertEqual(shots["T-shirt with black elements"],
+                         {"filters": [], "residual": ["with black elements"]})
+        self.assertEqual(shots["white T-shirt with red trim"], {
+            "filters": [dict(feature="colors", operator="contains_exactly", values=["White"])],
+            "residual": ["with red trim"],
+        })
+        for query, operator in (
+            ("cotton or viscose T-shirt", "contains_only_one_of"),
+            ("cotton T-shirt with elastane", "contains_all"),
+            ("T-shirt containing 70% cotton and 30% polyester", "contains_exactly"),
+            ("T-shirt containing 30% cotton and 20% polyester", "contains_all"),
+        ):
+            self.assertEqual(shots[query]["filters"][0]["operator"], operator)
+
     def test_per_category_few_shots_schema_validity_and_category_isolation(self) -> None:
         for cat, shots in PER_CATEGORY_FEW_SHOTS.items():
             self.assertGreaterEqual(len(shots), 5, f"Category {cat} should have at least 5 few-shots")

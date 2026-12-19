@@ -97,7 +97,7 @@ class CerebrasTests(unittest.TestCase):
     def test_rejects_unsupported_feature_value_and_operator(self):
         for feature, operator, value in (
             ("shoe_size", "in", "42"),
-            ("colors", "equals_set", "Ultraviolet"),
+            ("colors", "contains_exactly", "Ultraviolet"),
             ("colors", "approximately", "Black"),
         ):
             with self.subTest(feature=feature, operator=operator):

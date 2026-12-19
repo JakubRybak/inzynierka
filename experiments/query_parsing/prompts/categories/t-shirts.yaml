@@ -12,11 +12,11 @@ few_shots:
       values:
       - Nike
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Blue
     - feature: main_composition
-      operator: contains_any
+      operator: contains_exactly
       values:
       - Cotton
     - feature: main_composition
@@ -52,11 +52,11 @@ few_shots:
   output:
     filters:
     - feature: main_composition
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Cotton
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Black
     - feature: length
@@ -76,7 +76,7 @@ few_shots:
   output:
     filters:
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Black
       - White
@@ -98,7 +98,7 @@ few_shots:
       values:
       - Men
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Red
     - feature: neckline
@@ -116,3 +116,27 @@ few_shots:
     - 2x
     - burgundy
     - turtleneck
+- query: T-shirt with black elements
+  output:
+    filters: []
+    residual: [with black elements]
+- query: white T-shirt with red trim
+  output:
+    filters: [{feature: colors, operator: contains_exactly, values: [White]}]
+    residual: [with red trim]
+- query: cotton or viscose T-shirt
+  output:
+    filters: [{feature: main_composition, operator: contains_only_one_of, values: [Cotton, Viscose]}]
+    residual: []
+- query: cotton T-shirt with elastane
+  output:
+    filters: [{feature: main_composition, operator: contains_all, values: [Cotton, Elastane]}]
+    residual: []
+- query: T-shirt containing 70% cotton and 30% polyester
+  output:
+    filters: [{feature: main_composition, operator: contains_exactly, values: [Cotton, Polyester]}]
+    residual: []
+- query: T-shirt containing 30% cotton and 20% polyester
+  output:
+    filters: [{feature: main_composition, operator: contains_all, values: [Cotton, Polyester]}]
+    residual: []

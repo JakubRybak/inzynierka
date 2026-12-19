@@ -19,6 +19,26 @@ KEY = 'offline-typesafe-test-key'
 
 
 class TypeSafeTransportTests(unittest.TestCase):
+    def test_jev_relations_match_the_catalog(self):
+        catalog = load_query_catalog()
+        for category, features in catalog.items():
+            payload, mapping = closed_features_payload("example", category, catalog)
+            questions = payload["questions"]
+            for feature, spec in features.items():
+                relation = feature + "_relation"
+                if not spec["multi"]:
+                    self.assertNotIn(relation, questions)
+                    continue
+                choices = set(questions[relation]["criteria"])
+                self.assertEqual(choices, set(spec["operators"]) - {"contains_none"})
+                for op in choices:
+                    answers = {key: {"choice": "not_specified"} for key in mapping}
+                    answers[relation] = {"choice": op}
+                    for i in range(2):
+                        answers[f"{feature}_{i}"] = {"choice": "requested"}
+                    filters = filters_from_answers(answers, category, catalog, mapping)
+                    self.assertEqual(filters, [dict(feature=feature, operator=op, values=spec["values"][:2])])
+
     def client(self, handler):
         client = jev.JevClient(api_key=KEY)
         client.session.close()
@@ -126,9 +146,12 @@ class TypeSafeTransportTests(unittest.TestCase):
         fp, fmap = closed_features_payload("all-black cotton tee", "T-shirts", self.catalog)
         fake_answers = {qid: {"choice": "not_specified"} for qid in fp["questions"]}
         for qid, (feat, val) in fmap.items():
-            if (feat, val) == ("colors", "Black"):
+            if (feat, val) in (("colors", "Black"), ("main_composition", "Cotton")):
                 fake_answers[qid] = {"choice": "requested"}
-        fake_answers["colors_relation"] = {"choice": "EXACT"}
-        fake_answers["main_composition_relation"] = {"choice": "ANY"}
+        fake_answers["colors_relation"] = {"choice": "contains_exactly"}
+        fake_answers["main_composition_relation"] = {"choice": "contains_exactly"}
         filters = filters_from_answers(fake_answers, "T-shirts", self.catalog, fmap)
-        self.assertEqual(filters, [{"feature": "colors", "operator": "equals_set", "values": ["Black"]}])
+        self.assertCountEqual(filters, [
+            dict(feature="colors", operator="contains_exactly", values=["Black"]),
+            dict(feature="main_composition", operator="contains_exactly", values=["Cotton"]),
+        ])

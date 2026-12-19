@@ -38,17 +38,11 @@ Each price filter has exactly `feature` (always `"price"`), `operator`, and `val
 | --- | --- | --- |
 | Single-choice features, including `gender`, and `brand` | `in` | Matches any listed value (OR). |
 | Single-choice features, including `gender`, and `brand` | `not_in` | Matches only if the value is absent from the list. |
-| Other multi-choice features | `contains_any` | Contains at least one listed value (OR). Also used for a single requested value. |
-| Other multi-choice features | `contains_all` | Contains every listed value (AND). |
-| Other multi-choice features | `contains_none` | Contains none of the listed values. |
-| Other multi-choice features | `equals_set` | Contains exactly the listed values, in any order. |
-| `colors` | `equals_set` | Requires exactly the listed color families. |
-| `colors` | `equals_any_set` | Requires exactly one of the listed color families, with no additional colors. |
-| `colors` | `contains_none` | Excludes every listed color family. |
-| `main_composition` | `contains_any` | Contains at least one listed material. Also used for a single requested material. |
-| `main_composition` | `contains_all` | Contains every listed material. |
-| `main_composition` | `contains_none` | Contains none of the listed materials. |
-| `main_composition` | `equals_set` | Contains exactly the listed materials. For `100% wool`, use `["Wool"]`. |
+| Ordinary multi-choice and composition | `contains_any` | At least one listed value, with additional values allowed. |
+| Ordinary multi-choice and composition | `contains_all` | All listed values, with additional values allowed. |
+| Ordinary multi-choice, colors and composition | `contains_none` | None of the listed values. |
+| Colors and composition | `contains_exactly` | Exactly the listed values, in any order. |
+| Colors and composition | `contains_only_one_of` | Exactly one listed value and no other values. |
 | `price` | `gte` | Price is greater than or equal to `value`. |
 | `price` | `lte` | Price is less than or equal to `value`. |
 | `price` | `around` | Price is approximately `value`. The tolerance is still open. |
@@ -63,8 +57,8 @@ Encode `between X and Y` as two price clauses, `gte` for X and `lte` for Y.
   "filters": [
     {"feature": "gender", "operator": "in", "values": ["Women"]},
     {"feature": "brand", "operator": "in", "values": ["Nike"]},
-    {"feature": "colors", "operator": "equals_set", "values": ["Blue"]},
-    {"feature": "main_composition", "operator": "contains_any", "values": ["Cotton"]},
+    {"feature": "colors", "operator": "contains_exactly", "values": ["Blue"]},
+    {"feature": "main_composition", "operator": "contains_exactly", "values": ["Cotton"]},
     {"feature": "main_composition", "operator": "contains_none", "values": ["Polyester"]},
     {"feature": "price", "operator": "gte", "value": 50},
     {"feature": "price", "operator": "lte", "value": 100}
@@ -79,7 +73,7 @@ Encode `between X and Y` as two price clauses, `gte` for X and `lte` for Y.
 
 - Filters on different features combine with `AND`. A `short-sleeve tee in white or black` must have short sleeves and can be either color.
 - Multiple acceptable values for a single-choice feature combine with `OR`. A `long- or 3/4-sleeve tee` can have either sleeve length.
-- Multi-choice features preserve `AND` or `OR` as requested. In a category with closure filters, `zip and button bomber` requires both closures and `zip or button bomber` accepts either.
+- Ordinary multi-choice features (`closure_type`, `dress_type`, `skirt_type`, `distressing`) preserve `AND` or `OR` as requested. Closure type is single-choice for Cardigans and Hoodies & Zipups. In the five outerwear categories, `zip and button bomber` requires both closures and `zip or button bomber` accepts either. For unsupported exclusivity, keep the full phrase in residual as well as filtering for the named values.
 
 **Outside scope**
 
@@ -90,7 +84,7 @@ Encode `between X and Y` as two price clauses, `gte` for X and `lte` for Y.
 - All categories support explicit exclusions for the single-choice and multi-choice features they expose as filters, as well as for brand. Exclusions use the same allowed values as positive filters. A category must still be selected from the product the user wants.
 - Positive and negative requirements can apply to the same feature. Return separate clauses combined with `AND`.
 - `slim or regular T-shirt, but not oversized` gives `fit in ["Slim", "Regular"]` and `fit not_in ["Oversized"]`.
-- `white T-shirt with no red` gives `colors equals_set ["White"]` and `colors contains_none ["Red"]`.
+- `white T-shirt with no red` gives `colors contains_exactly ["White"]` and `colors contains_none ["Red"]`.
 
 **Outside scope**
 
@@ -124,12 +118,14 @@ Encode `between X and Y` as two price clauses, `gte` for X and `lte` for Y.
 
 ### Colors
 
+Keep localized color requirements in residual. For `white T-shirt with black elements`, require exactly White and retain `with black elements`. For `dress with red trim`, retain `with red trim` without a color filter.
+
 - A query can name any number of colors. `Multicolor` can appear alongside other colors in the query.
 
 **Allowed operators**
 
-- `equals_set` — `black T-shirt` and `all-black T-shirt` give `["Black"]`. `black and white T-shirt` gives `["Black", "White"]`.
-- `equals_any_set` — `white or black T-shirt` allows a white-only or a black-only T-shirt.
+- `contains_exactly` — `black T-shirt` and `all-black T-shirt` give `["Black"]`. `black and white T-shirt` gives `["Black", "White"]`.
+- `contains_only_one_of` — `white or black T-shirt` allows a white-only or a black-only T-shirt.
 - `contains_none` — `no red or black` excludes both colors individually.
 
 **Outside scope**
@@ -138,22 +134,15 @@ Encode `between X and Y` as two price clauses, `gte` for X and `lte` for Y.
 
 ### Materials
 
-- Material filters apply to the main composition.
+Apply the same rules separately to `main_composition` and an explicitly requested `lining_composition`.
 
-**Allowed operations**
-
-- `contains Wool` — wool is present. A 70% wool, 30% cotton blend matches.
-- `contains only Wool` — wool is the sole material. The same blend fails this filter.
-- `only wool and cotton` gives `{"feature":"main_composition","operator":"equals_set","values":["Wool","Cotton"]}`. A 70% wool, 30% cotton blend matches. Pure wool and any blend that also contains elastane fail this filter.
-- `without polyester` — polyester is absent.
-- `cotton and wool` requires both materials. `cotton or linen` accepts either.
-- Positive requirements can combine with exclusions. `cotton and wool without polyester` requires both cotton and wool and excludes polyester.
-
-**Material percentages**
-
-- `0% wool` → exclude `Wool` from the main composition.
-- `30% wool` → `contains Wool`. Any percentage above 0% and below 100% means the material must be present, regardless of its share.
-- `100% wool` → `contains only Wool`.
+- `cotton`, `pure cotton` and `100% cotton` use `contains_exactly` with Cotton. `cotton and silk` requires exactly those two materials.
+- `cotton or linen` uses `contains_only_one_of`. Each alternative must be the sole material.
+- `cotton blend`, `with a touch of wool`, `mostly cotton`, `at least 50% cotton` and `containing cotton or silk` use `contains_any`.
+- `cotton with elastane` and `cotton and silk blend` use `contains_all`.
+- `without wool` and `0% wool` use `contains_none`.
+- Positive shares totaling 100% require the exact set. A partial share requires presence, and multiple partial shares totaling less than 100% require all listed materials. Filters do not enforce numeric proportions.
+- `unlined` requires exactly Unlined. `lined` without a supported fabric excludes Unlined. `with silk lining` requires exactly Silk in the lining.
 
 ## Residual
 
@@ -170,4 +159,4 @@ Encode `between X and Y` as two price clauses, `gte` for X and `lte` for Y.
 **Language examples**
 
 - `turkusowa koszulka z nadrukiem gór` gives `T-shirts`, `Blue`, and `["turkusowa", "z nadrukiem gór"]`.
-- `camiseta de algodón para una reunión familiar` gives `T-shirts`, `contains Cotton`, and `["para una reunión familiar"]`.
+- `camiseta de algodón para una reunión familiar` gives `T-shirts`, `contains_exactly ["Cotton"]`, and `["para una reunión familiar"]`.

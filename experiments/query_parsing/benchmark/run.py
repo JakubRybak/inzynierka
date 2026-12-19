@@ -1,4 +1,4 @@
-"""Configurable benchmark runner for query parsing pipelines (full_* and split_*)."""
+"""Configurable benchmark runner for query parsing pipelines."""
 
 from __future__ import annotations
 
@@ -142,7 +142,7 @@ def run_benchmark(
 
     queries = state["queries"]
 
-    # 1. Jev Stage: category & closed_features (only if a split_* config is selected)
+    # 1. Jev Stage: category & closed_features (closed features only for three-stage configurations)
     run_closed_features = "closed_features" in needed_stages
     needs_jev = "category" in needed_stages and any(
         "category" not in q["stages"]
@@ -187,45 +187,45 @@ def run_benchmark(
             )
 
     # 2. Full Extraction: Gemini 3.5 Flash-Lite (Vertex AI)
-    if "full_gemini" in needed_stages and any(
-        q["stages"]["category"]["category"] is not None and "full_gemini" not in q["stages"]
+    if "two_stage_gemini" in needed_stages and any(
+        q["stages"]["category"]["category"] is not None and "two_stage_gemini" not in q["stages"]
         for q in queries
     ):
         gemini = VertexGeminiClient()
         w = gemini.warmup(catalog)
-        print(f"[full_gemini · Gemini 3.5 Flash-Lite] Warmup completed in {w:.3f}s", flush=True)
+        print(f"[two_stage_gemini · Gemini 3.5 Flash-Lite] Warmup completed in {w:.3f}s", flush=True)
         for q in queries:
             cat = q["stages"]["category"]["category"]
-            if cat is None or "full_gemini" in q["stages"]:
+            if cat is None or "two_stage_gemini" in q["stages"]:
                 continue
             try:
                 res = gemini.extract_full(q["query"], cat, catalog)
-                q["stages"]["full_gemini"] = {
+                q["stages"]["two_stage_gemini"] = {
                     "filters": res.parsed["filters"],
                     "residual": res.parsed["residual"],
                     "latency_seconds": round(res.latency_seconds, 4),
                     "cost_usd": round(res.cost_usd, 6),
                 }
             except InvalidModelResponse as error:
-                q["stages"]["full_gemini"] = {
+                q["stages"]["two_stage_gemini"] = {
                     "status": "invalid_response", "error": str(error),
                     "raw_response": error.raw_response,
                     "latency_seconds": error.latency_seconds, "cost_usd": error.cost_usd,
                 }
             save_state()
             print(
-                f"  [full_gemini] {q['index']+1}/{len(queries)} t={res.latency_seconds:.3f}s | {q['query']}",
+                f"  [two_stage_gemini] {q['index']+1}/{len(queries)} t={res.latency_seconds:.3f}s | {q['query']}",
                 flush=True,
             )
 
     # 3. Full & Split Open Extraction: Qwen 3.8 27B (Cerebras, thinking=none)
-    run_full_qwen = "full_qwen" in needed_stages
-    run_open_qwen = "open_qwen" in needed_stages
-    needs_qwen = (run_full_qwen or run_open_qwen) and any(
+    run_two_stage_qwen = "two_stage_qwen" in needed_stages
+    run_three_stage_qwen = "three_stage_qwen" in needed_stages
+    needs_qwen = (run_two_stage_qwen or run_three_stage_qwen) and any(
         q["stages"]["category"]["category"] is not None
         and (
-            (run_full_qwen and "full_qwen" not in q["stages"])
-            or (run_open_qwen and "open_qwen" not in q["stages"])
+            (run_two_stage_qwen and "two_stage_qwen" not in q["stages"])
+            or (run_three_stage_qwen and "three_stage_qwen" not in q["stages"])
         )
         for q in queries
     )
@@ -237,55 +237,55 @@ def run_benchmark(
             cat = q["stages"]["category"]["category"]
             if cat is None:
                 continue
-            if run_full_qwen and "full_qwen" not in q["stages"]:
+            if run_two_stage_qwen and "two_stage_qwen" not in q["stages"]:
                 try:
                     res_full = qwen.extract_full(q["query"], cat, catalog)
-                    q["stages"]["full_qwen"] = {
+                    q["stages"]["two_stage_qwen"] = {
                         "filters": res_full.parsed["filters"],
                         "residual": res_full.parsed["residual"],
                         "latency_seconds": round(res_full.latency_seconds, 4),
                         "cost_usd": round(res_full.cost_usd, 6),
                     }
                 except InvalidModelResponse as error:
-                    q["stages"]["full_qwen"] = {
+                    q["stages"]["two_stage_qwen"] = {
                         "status": "invalid_response", "error": str(error),
                         "raw_response": error.raw_response,
                         "latency_seconds": error.latency_seconds, "cost_usd": error.cost_usd,
                     }
                 save_state()
-            if run_open_qwen and "open_qwen" not in q["stages"]:
+            if run_three_stage_qwen and "three_stage_qwen" not in q["stages"]:
                 closed_filters = q["stages"]["closed_features"]["filters"]
                 try:
                     res_open = qwen.extract_open(q["query"], cat, closed_filters, catalog)
-                    q["stages"]["open_qwen"] = {
+                    q["stages"]["three_stage_qwen"] = {
                         "filters": res_open.parsed["filters"],
                         "residual": res_open.parsed["residual"],
                         "latency_seconds": round(res_open.latency_seconds, 4),
                         "cost_usd": round(res_open.cost_usd, 6),
                     }
                 except InvalidModelResponse as error:
-                    q["stages"]["open_qwen"] = {
+                    q["stages"]["three_stage_qwen"] = {
                         "status": "invalid_response", "error": str(error),
                         "raw_response": error.raw_response,
                         "latency_seconds": error.latency_seconds, "cost_usd": error.cost_usd,
                     }
                 save_state()
             msg_parts = [f"  [Qwen 3.8 27B] {q['index']+1}/{len(queries)}"]
-            if run_full_qwen:
-                msg_parts.append(f"full={q['stages']['full_qwen']['latency_seconds']:.3f}s")
-            if run_open_qwen:
-                msg_parts.append(f"open={q['stages']['open_qwen']['latency_seconds']:.3f}s")
+            if run_two_stage_qwen:
+                msg_parts.append(f"two_stage={q['stages']['two_stage_qwen']['latency_seconds']:.3f}s")
+            if run_three_stage_qwen:
+                msg_parts.append(f"three_stage={q['stages']['three_stage_qwen']['latency_seconds']:.3f}s")
             msg_parts.append(f"| {q['query']}")
             print(" ".join(msg_parts), flush=True)
 
     # 4. Full & Split Open Extraction: GPT-OSS-120B (Cerebras, thinking=low)
-    run_full_gpt = "full_gpt_oss" in needed_stages
-    run_open_gpt = "open_gpt_oss" in needed_stages
-    needs_gpt = (run_full_gpt or run_open_gpt) and any(
+    run_two_stage_gpt = "two_stage_gpt_oss" in needed_stages
+    run_three_stage_gpt = "three_stage_gpt_oss" in needed_stages
+    needs_gpt = (run_two_stage_gpt or run_three_stage_gpt) and any(
         q["stages"]["category"]["category"] is not None
         and (
-            (run_full_gpt and "full_gpt_oss" not in q["stages"])
-            or (run_open_gpt and "open_gpt_oss" not in q["stages"])
+            (run_two_stage_gpt and "two_stage_gpt_oss" not in q["stages"])
+            or (run_three_stage_gpt and "three_stage_gpt_oss" not in q["stages"])
         )
         for q in queries
     )
@@ -297,50 +297,50 @@ def run_benchmark(
             cat = q["stages"]["category"]["category"]
             if cat is None:
                 continue
-            if run_full_gpt and "full_gpt_oss" not in q["stages"]:
+            if run_two_stage_gpt and "two_stage_gpt_oss" not in q["stages"]:
                 try:
                     res_full = gpt.extract_full(q["query"], cat, catalog)
-                    q["stages"]["full_gpt_oss"] = {
+                    q["stages"]["two_stage_gpt_oss"] = {
                         "filters": res_full.parsed["filters"],
                         "residual": res_full.parsed["residual"],
                         "latency_seconds": round(res_full.latency_seconds, 4),
                         "cost_usd": round(res_full.cost_usd, 6),
                     }
                 except InvalidModelResponse as error:
-                    q["stages"]["full_gpt_oss"] = {
+                    q["stages"]["two_stage_gpt_oss"] = {
                         "status": "invalid_response", "error": str(error),
                         "raw_response": error.raw_response,
                         "latency_seconds": error.latency_seconds, "cost_usd": error.cost_usd,
                     }
                 save_state()
-            if run_open_gpt and "open_gpt_oss" not in q["stages"]:
+            if run_three_stage_gpt and "three_stage_gpt_oss" not in q["stages"]:
                 closed_filters = q["stages"]["closed_features"]["filters"]
                 try:
                     res_open = gpt.extract_open(q["query"], cat, closed_filters, catalog)
-                    q["stages"]["open_gpt_oss"] = {
+                    q["stages"]["three_stage_gpt_oss"] = {
                         "filters": res_open.parsed["filters"],
                         "residual": res_open.parsed["residual"],
                         "latency_seconds": round(res_open.latency_seconds, 4),
                         "cost_usd": round(res_open.cost_usd, 6),
                     }
                 except InvalidModelResponse as error:
-                    q["stages"]["open_gpt_oss"] = {
+                    q["stages"]["three_stage_gpt_oss"] = {
                         "status": "invalid_response", "error": str(error),
                         "raw_response": error.raw_response,
                         "latency_seconds": error.latency_seconds, "cost_usd": error.cost_usd,
                     }
                 save_state()
             msg_parts = [f"  [GPT-OSS-120B] {q['index']+1}/{len(queries)}"]
-            if run_full_gpt:
-                msg_parts.append(f"full={q['stages']['full_gpt_oss']['latency_seconds']:.3f}s")
-            if run_open_gpt:
-                msg_parts.append(f"open={q['stages']['open_gpt_oss']['latency_seconds']:.3f}s")
+            if run_two_stage_gpt:
+                msg_parts.append(f"two_stage={q['stages']['two_stage_gpt_oss']['latency_seconds']:.3f}s")
+            if run_three_stage_gpt:
+                msg_parts.append(f"three_stage={q['stages']['three_stage_gpt_oss']['latency_seconds']:.3f}s")
             msg_parts.append(f"| {q['query']}")
             print(" ".join(msg_parts), flush=True)
 
     for name in selected_configs:
         spec = CONFIGS[name]
-        if spec["architecture"] != "single":
+        if spec["architecture"] != "single_stage":
             continue
         pending = [q for q in queries if name not in q["stages"]]
         if pending:

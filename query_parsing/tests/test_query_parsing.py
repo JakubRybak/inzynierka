@@ -79,8 +79,8 @@ class QueryParsingTests(unittest.TestCase):
 
     def test_full_parser_passes_query_category_filters_and_residual(self):
         clauses = [
-            {"feature": "colors", "operator": "equals_set", "values": ["Black"]},
-            {"feature": "main_composition", "operator": "contains_any", "values": ["Cotton"]},
+            {"feature": "colors", "operator": "contains_exactly", "values": ["Black"]},
+            {"feature": "main_composition", "operator": "contains_exactly", "values": ["Cotton"]},
         ]
         result, _ = self.parse_case("black cotton t-shirt for a concert", "T-shirts", clauses, ["for a concert"])
         self.assertEqual(result, {"category": "T-shirts", "filters": clauses, "residual": ["for a concert"]})
@@ -111,8 +111,8 @@ class QueryParsingTests(unittest.TestCase):
     def test_http_requests_forward_query_to_both_clients(self):
         query = 'black cotton t-shirt for a concert'
         clauses = [
-            {'feature': 'colors', 'operator': 'equals_set', 'values': ['Black']},
-            {'feature': 'main_composition', 'operator': 'contains_any', 'values': ['Cotton']},
+            {'feature': 'colors', 'operator': 'contains_exactly', 'values': ['Black']},
+            {'feature': 'main_composition', 'operator': 'contains_exactly', 'values': ['Cotton']},
         ]
         jev, qwen = self.clients()
         with patch.object(jev.session, 'system_one', return_value=jev_response()) as classify, \

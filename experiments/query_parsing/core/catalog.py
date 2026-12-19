@@ -19,8 +19,15 @@ LLM_PROMPTS_DIR = Path(__file__).resolve().parents[2] / "feature_extraction" / "
 
 EXCLUDED_FILTER_VALUES = {"Other", "Not Applicable", "Unknown"}
 SINGLE_OPERATORS = ["in", "not_in"]
-MULTI_OPERATORS = ["contains_any", "contains_all", "contains_none", "equals_set"]
-COLOR_OPERATORS = ["equals_set", "equals_any_set", "contains_none"]
+MULTI_OPERATORS = ["contains_any", "contains_all", "contains_none"]
+COLOR_OPERATORS = ["contains_exactly", "contains_only_one_of", "contains_none"]
+COMPOSITION_OPERATORS = [*MULTI_OPERATORS, "contains_exactly", "contains_only_one_of"]
+FEATURE_OPERATORS = {
+    "single_choice": SINGLE_OPERATORS,
+    "multi_choice": MULTI_OPERATORS,
+    "colors": COLOR_OPERATORS,
+    "composition": COMPOSITION_OPERATORS,
+}
 PRICE_OPERATORS = ["lte", "gte", "around"]
 
 CATEGORY_CRITERIA: Dict[str, str] = dict(load_category_classification_prompt()["categories"])
@@ -52,10 +59,8 @@ def load_query_catalog() -> Dict[str, Dict[str, Dict[str, Any]]]:
         for feature, spec in schema.items():
             # Preserve YAML order in prompt definitions and response schema enums.
             values = [v for v in spec["values"] if v not in EXCLUDED_FILTER_VALUES]
-            multi = spec["type"] in ("multi_choice", "composition")
-            operators = MULTI_OPERATORS if multi else SINGLE_OPERATORS
-            if feature == "colors":
-                operators = COLOR_OPERATORS
+            group = "colors" if feature == "colors" else spec["type"]
+            operators = FEATURE_OPERATORS[group]
 
             if feature in common_prompts:
                 prompt_def = common_prompts[feature]
@@ -77,7 +82,8 @@ def load_query_catalog() -> Dict[str, Dict[str, Dict[str, Any]]]:
                     if over_val in val_descriptions:
                         val_descriptions[over_val] = over_desc
 
-            lines = [prompt_def["instruction"]]
+            instruction = common_feat_cfg.get("instruction_overrides", {}).get(feature, prompt_def["instruction"])
+            lines = [instruction]
             for v in values:
                 lines.append(f"- {v}: {val_descriptions[v]}")
 
@@ -94,9 +100,10 @@ def load_query_catalog() -> Dict[str, Dict[str, Dict[str, Any]]]:
 
             cat_dict[feature] = {
                 "values": values,
-                "multi": multi,
+                "group": group,
+                "multi": group != "single_choice",
                 "operators": operators,
-                "instruction": prompt_def["instruction"],
+                "instruction": instruction,
                 "value_descriptions": val_descriptions,
                 "definition": "\n".join(lines),
             }
@@ -156,11 +163,18 @@ def build_cerebras_single_schema(catalog):
     """Constrain the flat response format; category-specific validation runs afterwards."""
     schema = build_cerebras_open_schema()
     clauses = schema["properties"]["filters"]["items"]["anyOf"]
-    categorical = clauses[1]["properties"]
-    categorical["feature"]["enum"] = sorted({"brand"}.union(*catalog.values()))
-    categorical["operator"]["enum"] = sorted(set(SINGLE_OPERATORS).union(
-        op for features in catalog.values() for spec in features.values() for op in spec["operators"]
-    ))
+    template = clauses.pop()
+    for group, operators in FEATURE_OPERATORS.items():
+        names = {name for features in catalog.values() for name, spec in features.items()
+                 if spec["group"] == group}
+        if group == "single_choice":
+            names.add("brand")
+        if names:
+            clauses.append({**template, "properties": {
+                **template["properties"],
+                "feature": {"type": "string", "enum": sorted(names)},
+                "operator": {"type": "string", "enum": operators},
+            }})
     schema["properties"] = {
         "category": {"type": "string", "enum": [*catalog, "outside"]},
         **schema["properties"],
@@ -326,8 +340,8 @@ def validate_response(
             ):
                 raise ValueError(f"Invalid categorical filter for {category}: {clause!r}")
             dedup = list(dict.fromkeys(vals))
-            if op == "equals_any_set" and len(dedup) == 1:
-                op = "equals_set"
+            if op == "contains_only_one_of" and len(dedup) == 1:
+                op = "contains_exactly"
             if op == "contains_all" and len(dedup) == 1:
                 op = "contains_any"
             cleaned_filters.append({"feature": feat, "operator": op, "values": dedup})

@@ -9,80 +9,80 @@ if TYPE_CHECKING:
     from .clients.jev import JevClient
     from .clients.llm import CerebrasClient, VertexGeminiClient
 
-DEFAULT_CONFIG = "full_qwen"
+DEFAULT_CONFIG = "two_stage_qwen"
 GEMINI_MODEL = "gemini-3.5-flash-lite"
 QWEN_MODEL = "qwen-3.8-27b"
 GPT_OSS_MODEL = "gpt-oss-120b"
 
 CONFIGS: Dict[str, Dict[str, Any]] = {
-    "full_qwen": {
-        "name": "full_qwen",
-        "architecture": "full",
+    "two_stage_qwen": {
+        "name": "two_stage_qwen",
+        "architecture": "two_stage",
         "provider": "cerebras",
         "model": QWEN_MODEL,
         "reasoning_effort": "none",
-        "stage_key": "full_qwen",
-        "required_stages": ("category", "full_qwen"),
-        "label": "Full · Jev (Category) → Qwen 3.8 27B (Full Extraction)",
+        "stage_key": "two_stage_qwen",
+        "required_stages": ("category", "two_stage_qwen"),
+        "label": "Two-stage · Jev (Category) → Qwen 3.8 27B (Full Extraction)",
         "stage_description": "Full Extraction (closed features + brand + price + residual)",
         "model_description": "`qwen-3.8-27b` (Cerebras, `none`)",
     },
-    "full_gpt_oss": {
-        "name": "full_gpt_oss",
-        "architecture": "full",
+    "two_stage_gpt_oss": {
+        "name": "two_stage_gpt_oss",
+        "architecture": "two_stage",
         "provider": "cerebras",
         "model": GPT_OSS_MODEL,
         "reasoning_effort": "low",
-        "stage_key": "full_gpt_oss",
-        "required_stages": ("category", "full_gpt_oss"),
-        "label": "Full · Jev (Category) → GPT-OSS-120B (Full Extraction)",
+        "stage_key": "two_stage_gpt_oss",
+        "required_stages": ("category", "two_stage_gpt_oss"),
+        "label": "Two-stage · Jev (Category) → GPT-OSS-120B (Full Extraction)",
         "stage_description": "Full Extraction (closed features + brand + price + residual)",
         "model_description": "`gpt-oss-120b` (Cerebras, `low`)",
     },
-    "full_gemini": {
-        "name": "full_gemini",
-        "architecture": "full",
+    "two_stage_gemini": {
+        "name": "two_stage_gemini",
+        "architecture": "two_stage",
         "provider": "vertex",
         "model": GEMINI_MODEL,
         "reasoning_effort": "none",
-        "stage_key": "full_gemini",
-        "required_stages": ("category", "full_gemini"),
-        "label": "Full · Jev (Category) → Gemini 3.5 Flash-Lite (Full Extraction)",
+        "stage_key": "two_stage_gemini",
+        "required_stages": ("category", "two_stage_gemini"),
+        "label": "Two-stage · Jev (Category) → Gemini 3.5 Flash-Lite (Full Extraction)",
         "stage_description": "Full Extraction (closed features + brand + price + residual)",
         "model_description": "`gemini-3.5-flash-lite` (Vertex AI)",
     },
-    "split_qwen": {
-        "name": "split_qwen",
-        "architecture": "split",
+    "three_stage_qwen": {
+        "name": "three_stage_qwen",
+        "architecture": "three_stage",
         "provider": "cerebras",
         "model": QWEN_MODEL,
         "reasoning_effort": "none",
-        "stage_key": "open_qwen",
-        "required_stages": ("category", "closed_features", "open_qwen"),
-        "label": "Split · Jev (Category) → Jev (Closed Features) → Qwen 3.8 27B (Open Extraction)",
+        "stage_key": "three_stage_qwen",
+        "required_stages": ("category", "closed_features", "three_stage_qwen"),
+        "label": "Three-stage · Jev (Category) → Jev (Closed Features) → Qwen 3.8 27B (Open Extraction)",
         "stage_description": "Open Extraction (brand + price + residual after Jev Closed Features)",
         "model_description": "`qwen-3.8-27b` (Cerebras, `none`)",
     },
-    "split_gpt_oss": {
-        "name": "split_gpt_oss",
-        "architecture": "split",
+    "three_stage_gpt_oss": {
+        "name": "three_stage_gpt_oss",
+        "architecture": "three_stage",
         "provider": "cerebras",
         "model": GPT_OSS_MODEL,
         "reasoning_effort": "low",
-        "stage_key": "open_gpt_oss",
-        "required_stages": ("category", "closed_features", "open_gpt_oss"),
-        "label": "Split · Jev (Category) → Jev (Closed Features) → GPT-OSS-120B (Open Extraction)",
+        "stage_key": "three_stage_gpt_oss",
+        "required_stages": ("category", "closed_features", "three_stage_gpt_oss"),
+        "label": "Three-stage · Jev (Category) → Jev (Closed Features) → GPT-OSS-120B (Open Extraction)",
         "stage_description": "Open Extraction (brand + price + residual after Jev Closed Features)",
         "model_description": "`gpt-oss-120b` (Cerebras, `low`)",
     },
 }
 
 for model_name in ("qwen", "gpt_oss"):
-    name = f"single_{model_name}"
+    name = f"single_stage_{model_name}"
     CONFIGS[name] = {
-        **CONFIGS[f"full_{model_name}"],
-        "name": name, "architecture": "single", "stage_key": name,
-        "required_stages": (name,), "label": f"Single · {CONFIGS[f'full_{model_name}']['model']}",
+        **CONFIGS[f"two_stage_{model_name}"],
+        "name": name, "architecture": "single_stage", "stage_key": name,
+        "required_stages": (name,), "label": f"Single-stage · {CONFIGS[f'two_stage_{model_name}']['model']}",
         "stage_description": "Category, filters and residual in one call",
     }
 
@@ -119,7 +119,7 @@ def assemble_stage_prediction(stages: Dict[str, Any], config: str) -> Dict[str, 
     """Assemble predicted output and stage latencies/costs for a single query from recorded stages."""
     canon = resolve_config_name(config)
     spec = CONFIGS[canon]
-    if spec["architecture"] == "single":
+    if spec["architecture"] == "single_stage":
         stage = stages[canon]
         return {
             "predicted": {key: stage[key] for key in ("category", "filters", "residual")},
@@ -144,7 +144,7 @@ def assemble_stage_prediction(stages: Dict[str, Any], config: str) -> Dict[str, 
 
     stage_key = spec["stage_key"]
     s_llm = stages[stage_key]
-    if spec["architecture"] == "full":
+    if spec["architecture"] == "two_stage":
         t_llm = float(s_llm["latency_seconds"])
         c_llm = float(s_llm["cost_usd"])
         return {
@@ -234,7 +234,7 @@ class QueryParser:
         """Warm up network connections for the specified configurations."""
         resolved = resolve_config_list(configs)
         timings: Dict[str, float] = {}
-        if any(CONFIGS[c]["architecture"] != "single" for c in resolved):
+        if any(CONFIGS[c]["architecture"] != "single_stage" for c in resolved):
             timings["jev"] = self._get_jev().warmup()
         for cfg_name in resolved:
             spec = CONFIGS[cfg_name]
@@ -262,7 +262,7 @@ class QueryParser:
 
         canon = resolve_config_name(config)
         spec = CONFIGS[canon]
-        if spec["architecture"] == "single":
+        if spec["architecture"] == "single_stage":
             call = self._get_cerebras(spec).extract_single(query, self.catalog)
             stages = {canon: {**call.parsed, "latency_seconds": call.latency_seconds,
                               "cost_usd": call.cost_usd}}
@@ -282,7 +282,7 @@ class QueryParser:
             }
 
             if category is not None:
-                if spec["architecture"] == "full":
+                if spec["architecture"] == "two_stage":
                     if spec["provider"] == "vertex":
                         llm_res = self._get_gemini().extract_full(query, category, self.catalog)
                     else:

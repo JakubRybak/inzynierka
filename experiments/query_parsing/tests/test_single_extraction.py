@@ -20,6 +20,24 @@ class SingleExtractionTests(unittest.TestCase):
             for spec in features.values():
                 self.assertIn(spec["definition"], prompt)
 
+    def test_single_stage_schema_enforces_operator_groups(self):
+        from experiments.query_parsing.core.catalog import build_cerebras_single_schema
+
+        catalog = load_query_catalog()
+        schema = build_cerebras_single_schema(catalog)
+        clauses = schema["properties"]["filters"]["items"]["anyOf"]
+        for features in catalog.values():
+            for feature, spec in features.items():
+                self.assertTrue(any(
+                    feature in branch["properties"]["feature"]["enum"]
+                    and spec["operators"] == branch["properties"]["operator"]["enum"]
+                    for branch in clauses
+                ))
+        for branch in clauses:
+            props = branch["properties"]
+            if "colors" in props["feature"]["enum"]:
+                self.assertNotIn("contains_any", props["operator"]["enum"])
+
     def test_same_classification_examples_as_jev(self):
         examples = category_payload("test")["state"]["EXAMPLES_NOT_CURRENT_QUERY"]
         prompt = build_single_system_prompt(load_query_catalog())
@@ -30,7 +48,7 @@ class SingleExtractionTests(unittest.TestCase):
         with patch.object(parser, "_get_jev", side_effect=AssertionError), patch.object(
             CerebrasClient, "_post_structured"
         ) as post, patch.dict("os.environ", {"CEREBRAS_API_KEY": "test"}):
-            for name in ("single_qwen", "single_gpt_oss"):
+            for name in ("single_stage_qwen", "single_stage_gpt_oss"):
                 post.return_value = ({"category": "Dresses", "filters": [], "residual": ["for work"]}, 0.5, {})
                 result = parser.parse("dress for work", name, include_meta=True)
                 self.assertEqual(result["residual"], ["for work"])
@@ -44,12 +62,12 @@ class SingleExtractionTests(unittest.TestCase):
             post.return_value = ({"category": "outside", "filters": [], "residual": ["invalid"]}, 0.5, {})
             path = Path(tmp) / "result.json"
             for _ in range(2):
-                result = run_benchmark(configs=["single_qwen"], size=2, output_path=path)
-                summary = result["summaries"]["single_qwen"]
+                result = run_benchmark(configs=["single_stage_qwen"], size=2, output_path=path)
+                summary = result["summaries"]["single_stage_qwen"]
                 self.assertEqual(summary["admissibility"]["invalid"], 2)
                 self.assertEqual(summary["full_query_exact"], 0)
                 for query in result["queries"]:
-                    stage = query["stages"]["single_qwen"]
+                    stage = query["stages"]["single_stage_qwen"]
                     self.assertEqual(stage["raw_response"]["residual"], ["invalid"])
                     self.assertIn("Outside", stage["error"])
             self.assertEqual(post.call_count, 2)
@@ -59,7 +77,7 @@ class SingleExtractionTests(unittest.TestCase):
             "experiments.query_parsing.benchmark.run.JevClient", side_effect=AssertionError
         ), patch.object(CerebrasClient, "_post_structured") as post:
             post.side_effect = lambda *args: ({"category": "outside", "filters": [], "residual": []}, 0.5, {})
-            configs = ["single_qwen", "single_gpt_oss"]
+            configs = ["single_stage_qwen", "single_stage_gpt_oss"]
             for _ in range(2):
                 result = run_benchmark(configs=configs, size=1, output_path=Path(tmp) / "run.json")
                 self.assertEqual(set(result["summaries"]), set(configs))

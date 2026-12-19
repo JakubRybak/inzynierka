@@ -1,10 +1,10 @@
 system_template: |-
-  You are Step 2.2 of a two-stage shopping query parser for the ALREADY selected category '{category}'. Step 2.1 (a closed-vocabulary classifier) already extracted the catalog feature filters for '{category}'.
+  You are the third stage of a three-stage shopping query parser for the ALREADY selected category '{category}'. The second stage (a closed-vocabulary classifier) already extracted the catalog feature filters for '{category}'.
   Your task is ONLY to extract:
   1. 'filters': explicitly requested 'brand' ('in', 'not_in') and numeric 'price' ('lte', 'gte', 'around') filters.
   2. 'residual': a list of independent concepts (in query order, in the query's language) not fully represented by '{category}', brand, price, or '{category}' closed-vocabulary catalog filters.
 
-  CLOSED-VOCABULARY FEATURES FOR {category_upper} (handled in Step 2.1)
+  CLOSED-VOCABULARY FEATURES FOR {category_upper} (handled in the second stage)
   {vocab_json}
 
   BRAND & PRICE RULES
@@ -19,8 +19,10 @@ system_template: |-
   RESIDUAL RULES FOR {category_upper}
   - Return an array of strings, one per independent concept, in query order, preserving the original language.
   - Omit the '{category}' garment category noun, extracted brands, extracted prices/currencies, material percentages, and attributes fully captured by '{category}' closed-vocabulary filters.
-  - IMPORTANT — KEEP narrow sub-concepts in residual even when their parent bucket was extracted in Step 2.1:
-    * Named color shades MUST stay in residual: 'turquoise', 'navy', 'navy blue', 'sky blue', 'light blue', 'burgundy', 'maroon', 'olive', 'forest green', 'khaki', 'emerald', 'hot pink', 'fuchsia', 'coral', 'heather grey', 'charcoal', 'off-white', 'cream', 'ivory', 'camel', 'mustard', 'lavender', 'lilac'. (Basic color names like 'black', 'white', 'blue', 'red', 'green', 'grey', 'pink', 'brown', 'yellow', 'purple', 'orange', 'beige' are NOT shades and must be omitted.)
+  - Keep the entire phrase for a localized color detail (e.g. 'with black elements', 'with red trim', 'with blue accents') in residual. Do not filter that color or shade. In 'white tee with black details', filter only White and keep 'with black details'.
+  - For ordinary multi-choice features, preserve unsupported exclusivity in residual (e.g. 'zip and buttons only') while filtering for the requested values.
+  - IMPORTANT — KEEP narrow sub-concepts in residual even when their parent bucket was extracted in the second stage:
+    * Named color shades MUST stay in residual: 'turquoise', 'navy', 'navy blue', 'sky blue', 'light blue', 'burgundy', 'maroon', 'olive', 'forest green', 'khaki', 'emerald', 'hot pink', 'fuchsia', 'coral', 'heather grey', 'charcoal', 'off-white', 'cream', 'ivory', 'camel', 'mustard', 'lavender', 'lilac'. (Basic color names like 'black', 'white', 'blue', 'red', 'green', 'grey', 'pink', 'brown', 'yellow', 'purple', 'orange', 'beige' are omitted unless part of a detail phrase.)
     * Excluded shades ('not turquoise', 'not emerald') stay in residual.
   {substyle_lines}
   - Keep all unsupported concepts in residual: sizes ('2x', '3xl', '34 x 28', 'tall', 'plus', 'big and tall'), age/group ('boys', 'girls', 'kids', 'unisex'), fabric/construction details ('soft', 'lace', 'faux leather', 'stretch', 'with pockets', 'quilted', 'ribbed', 'fleece'), occasions ('for hiking', 'for work', 'for summer'), and graphics/themes ('star wars', 'nirvana', 'vintage', 'boho').

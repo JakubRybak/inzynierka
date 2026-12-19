@@ -5,13 +5,13 @@ from experiments.query_parsing.benchmark import canonicalize_clause, canonicaliz
 
 class BenchmarkTests(unittest.TestCase):
     def test_evaluation_equivalence_and_metrics(self) -> None:
-        c1 = canonicalize_clause({"feature": "colors", "operator": "equals_any_set", "values": ["Black"]})
-        c2 = canonicalize_clause({"feature": "colors", "operator": "equals_set", "values": ["Black"]})
+        c1 = canonicalize_clause({"feature": "colors", "operator": "contains_only_one_of", "values": ["Black"]})
+        c2 = canonicalize_clause({"feature": "colors", "operator": "contains_exactly", "values": ["Black"]})
         self.assertEqual(c1, c2)
 
         colors = {"feature": "colors", "values": ["Black", "White"]}
-        together = canonicalize_clause(dict(colors, operator="equals_set"))
-        alternatives = canonicalize_clause(dict(colors, operator="equals_any_set"))
+        together = canonicalize_clause(dict(colors, operator="contains_exactly"))
+        alternatives = canonicalize_clause(dict(colors, operator="contains_only_one_of"))
         self.assertNotEqual(together, alternatives)
         self.assertNotEqual(alternatives, canonicalize_clause(dict(colors, operator="contains_any")))
 
