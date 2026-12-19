@@ -33,6 +33,9 @@ class PromptTests(unittest.TestCase):
             prompt = build_full_system_prompt(category, self.catalog)
             definitions, residual = prompt.split("RESIDUAL RULES FOR ")
             rules = residual.split("FEW-SHOT EXAMPLES")[0]
+            bullets = rules.splitlines()[1:]
+            self.assertTrue(all(line.startswith("- ") for line in bullets if line))
+            self.assertNotIn("", bullets[:-1])
             self.assertIn("Do not infer gender", definitions)
             self.assertNotIn("Do not infer gender", rules)
             self.assertNotIn("Specific high-neck styles", definitions)

@@ -49,27 +49,16 @@ PRICING = {
 }
 
 
-def _format_residual_section(prompt):
-    """Render optional residual rules as one consistent bullet list."""
-    before, marker, after = prompt.partition("RESIDUAL RULES FOR ")
-    if not marker:
-        return prompt
-    lines = after.splitlines()
-    result = [lines[0]]
-    for index, line in enumerate(lines[1:], 1):
-        if line.startswith(("FEW-SHOT EXAMPLES", "EXTRACTION EXAMPLES")):
-            result.extend(["", *lines[index:]])
-            break
-        if line.strip():
-            result.append("- " + line.strip().lstrip("-* "))
-    return before + marker + "\n".join(result)
+def _residual_bullets(*rules: str) -> str:
+    """Append optional rules to the preceding bullet without leaving empty lines."""
+    return "".join(f"\n- {rule}" for rule in rules if rule)
 
 
 def _residual_instructions(category, features):
     common = load_feature_instructions()
     local = load_category_prompt_configs()[category].get("feature_instructions", {})
     return [
-        f"   - {rule}"
+        rule
         for name in ("category", *features)
         for source in (common, local)
         if (rule := source.get(name, {}).get("residual"))
@@ -92,10 +81,9 @@ def build_full_system_prompt(
         defs.append(f"### {feature} ({op_kind}; operators: {', '.join(spec['operators'])})\n{spec['definition']}")
     defs_text = "\n\n".join(defs)
 
-    feature_residual_lines = "\n".join(_residual_instructions(category, cat_spec))
     shots = PER_CATEGORY_FEW_SHOTS[category]
-    examples_text = "\n".join(
-        f"Query: {ex['query']}\nOutput: {json.dumps(ex['output'], ensure_ascii=False)}\n"
+    examples_text = "\n\n".join(
+        f"Query: {ex['query']}\nOutput: {json.dumps(ex['output'], ensure_ascii=False)}"
         for ex in shots
     )
 
@@ -107,15 +95,15 @@ def build_full_system_prompt(
     )
     residual_rules = full_cfg["residual_rules_template"].format(
         category=category, category_upper=category.upper(),
-        multi_residual=full_cfg["multi_residual"] if multi_feats else "",
-        feature_residual_lines=feature_residual_lines,
+        multi_residual=_residual_bullets(full_cfg["multi_residual"]) if multi_feats else "",
+        feature_residual_lines=_residual_bullets(*_residual_instructions(category, cat_spec)),
     )
-    return _format_residual_section(full_cfg["system_template"].format(
+    return full_cfg["system_template"].format(
         category=category, category_upper=category.upper(),
         filter_rules=filter_rules, residual_rules=residual_rules,
         defs_text=defs_text,
         examples_text=examples_text,
-    ))
+    )
 
 
 def build_single_system_prompt(catalog):
@@ -140,10 +128,10 @@ def build_single_system_prompt(catalog):
     )
     residual_rules = full["residual_rules_template"].format(
         category="selected category", category_upper="THE SELECTED CATEGORY",
-        multi_residual=full["multi_residual"],
-        feature_residual_lines="\n".join([single["feature_residual_intro"], *dict.fromkeys(feature_residuals)]),
+        multi_residual=_residual_bullets(full["multi_residual"]),
+        feature_residual_lines=_residual_bullets(single["feature_residual_intro"], *dict.fromkeys(feature_residuals)),
     )
-    return _format_residual_section(single["system_template"].format(
+    return single["system_template"].format(
         classification_examples=json.dumps(CATEGORY_FEW_SHOTS, ensure_ascii=False),
         classification=classification["instructions"], outside=classification["outside_description"],
         filter_rules=filter_rules, residual_rules=residual_rules, categories="\n".join(sections),
@@ -152,7 +140,7 @@ def build_single_system_prompt(catalog):
         examples="\n".join(json.dumps({"query": ex["query"], "category": category, **ex["output"]},
                                       ensure_ascii=False)
                            for category in catalog for ex in PER_CATEGORY_FEW_SHOTS[category]),
-    ))
+    )
 
 
 def build_open_system_prompt(
@@ -164,24 +152,25 @@ def build_open_system_prompt(
     full_cfg = load_full_extraction_prompt()
     cat_spec = catalog[category]
     vocab = {feat: spec["values"] for feat, spec in cat_spec.items()}
-    feature_residual_lines = "\n".join(_residual_instructions(category, cat_spec))
     shots = PER_CATEGORY_FEW_SHOTS[category]
-    examples_text = "\n".join(
+    examples_text = "\n\n".join(
         f"Already Extracted Catalog Filters: {json.dumps([f for f in ex['output']['filters'] if f['feature'] not in ('brand', 'price')], ensure_ascii=False)}\n"
         f"Query: {ex['query']}\n"
-        f"Output: {json.dumps({'filters': [f for f in ex['output']['filters'] if f['feature'] in ('brand', 'price')], 'residual': ex['output']['residual']}, ensure_ascii=False)}\n"
+        f"Output: {json.dumps({'filters': [f for f in ex['output']['filters'] if f['feature'] in ('brand', 'price')], 'residual': ex['output']['residual']}, ensure_ascii=False)}"
         for ex in shots
     )
 
-    return _format_residual_section(open_cfg["system_template"].format(
+    return open_cfg["system_template"].format(
         category=category,
         category_upper=category.upper(),
         vocab_json=json.dumps(vocab, ensure_ascii=False),
-        multi_residual=full_cfg["multi_residual"] if any(s["group"] == "multi_choice" for s in cat_spec.values()) else "",
-        lining_residual=open_cfg["unsupported_lining"] if "lining_composition" not in cat_spec else "",
-        feature_residual_lines=feature_residual_lines,
+        optional_rules=_residual_bullets(
+            full_cfg["multi_residual"] if any(s["group"] == "multi_choice" for s in cat_spec.values()) else "",
+            open_cfg["unsupported_lining"] if "lining_composition" not in cat_spec else "",
+        ),
+        feature_residual_lines=_residual_bullets(*_residual_instructions(category, cat_spec)),
         examples_text=examples_text,
-    ))
+    )
 
 
 build_auxiliary_system_prompt = build_open_system_prompt

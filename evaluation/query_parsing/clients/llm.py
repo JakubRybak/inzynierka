@@ -32,27 +32,16 @@ INPUT_RATE = 0.99 / 1_000_000
 OUTPUT_RATE = 1.49 / 1_000_000
 
 
-def _format_residual_section(prompt):
-    """Render optional residual rules as one consistent bullet list."""
-    before, marker, after = prompt.partition("RESIDUAL RULES FOR ")
-    if not marker:
-        return prompt
-    lines = after.splitlines()
-    result = [lines[0]]
-    for index, line in enumerate(lines[1:], 1):
-        if line.startswith(("FEW-SHOT EXAMPLES", "EXTRACTION EXAMPLES")):
-            result.extend(["", *lines[index:]])
-            break
-        if line.strip():
-            result.append("- " + line.strip().lstrip("-* "))
-    return before + marker + "\n".join(result)
+def _residual_bullets(*rules: str) -> str:
+    """Append optional rules to the preceding bullet without leaving empty lines."""
+    return "".join(f"\n- {rule}" for rule in rules if rule)
 
 
 def _residual_instructions(category, features):
     common = load_feature_instructions()
     local = load_category_prompt_configs()[category].get("feature_instructions", {})
     return [
-        f"   - {rule}"
+        rule
         for name in ("category", *features)
         for source in (common, local)
         if (rule := source.get(name, {}).get("residual"))
@@ -75,10 +64,9 @@ def build_full_system_prompt(
         defs.append(f"### {feature} ({op_kind}; operators: {', '.join(spec['operators'])})\n{spec['definition']}")
     defs_text = "\n\n".join(defs)
 
-    feature_residual_lines = "\n".join(_residual_instructions(category, cat_spec))
     shots = PER_CATEGORY_FEW_SHOTS[category]
-    examples_text = "\n".join(
-        f"Query: {ex['query']}\nOutput: {json.dumps(ex['output'], ensure_ascii=False)}\n"
+    examples_text = "\n\n".join(
+        f"Query: {ex['query']}\nOutput: {json.dumps(ex['output'], ensure_ascii=False)}"
         for ex in shots
     )
 
@@ -90,15 +78,15 @@ def build_full_system_prompt(
     )
     residual_rules = full_cfg["residual_rules_template"].format(
         category=category, category_upper=category.upper(),
-        multi_residual=full_cfg["multi_residual"] if multi_feats else "",
-        feature_residual_lines=feature_residual_lines,
+        multi_residual=_residual_bullets(full_cfg["multi_residual"]) if multi_feats else "",
+        feature_residual_lines=_residual_bullets(*_residual_instructions(category, cat_spec)),
     )
-    return _format_residual_section(full_cfg["system_template"].format(
+    return full_cfg["system_template"].format(
         category=category, category_upper=category.upper(),
         filter_rules=filter_rules, residual_rules=residual_rules,
         defs_text=defs_text,
         examples_text=examples_text,
-    ))
+    )
 
 
 def load_cerebras_key() -> str:
