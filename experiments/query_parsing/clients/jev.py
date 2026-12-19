@@ -30,21 +30,9 @@ ENDPOINT = "https://api.typesafe.ai/v1/systemone"
 MODEL = "jev-1.14.0"
 
 
-def build_closed_features_rules(category: str, catalog: Dict[str, Dict[str, Dict[str, Any]]]) -> str:
-    """Build category-scoped Jev closed-feature extraction rules from YAML configuration."""
-    rules_cfg = load_closed_features_prompt()["rules"]
-    cat_features = set(catalog[category].keys())
-    parts = [
-        rules_cfg["intro_template"].format(category=category),
-        *rules_cfg["base_rules"],
-    ]
-    parts.append(rules_cfg["faux_leather_rule"])
-    if "insulation" in cat_features:
-        parts.append(rules_cfg["insulation_rule"])
-    if "leg_shape" in cat_features:
-        parts.append(rules_cfg["leg_shape_rule"])
-    parts.append(rules_cfg["closing_rule"])
-    return " ".join(parts)
+def build_closed_features_rules(category: str) -> str:
+    """Return rules shared by every closed-feature question."""
+    return load_closed_features_prompt()["rules"].format(category=category)
 
 
 build_jev_rules = build_closed_features_rules
@@ -100,7 +88,8 @@ def closed_features_payload(
     mapping: Dict[str, Tuple[str, str]] = {}
     for feature, spec in catalog[category].items():
         examples = build_jev_feature_examples_json(category, feature, catalog)
-        scope = cat_scopes.get(feature, common_scopes.get(feature, ""))
+        value_scopes = jev_cfg.get("value_scopes", {}).get(feature, {})
+        scopes = [common_scopes.get(feature), cat_scopes.get(feature), spec["instruction"]]
 
         for index, value in enumerate(spec["values"]):
             qid = f"{feature}_{index}"
@@ -111,8 +100,7 @@ def closed_features_payload(
                 value_repr=repr(value),
                 val_desc=val_desc,
                 category=category,
-                scope=scope,
-                instruction=spec["instruction"],
+                instruction=" ".join(text.strip() for text in [*scopes, value_scopes.get(value)] if text),
             )
             questions[qid] = {
                 "type": "choice",
@@ -124,6 +112,9 @@ def closed_features_payload(
             }
         if spec["multi"]:
             rel_instr = rel_q_cfg["instructions_template"].format(feature=feature, category=category)
+            relation_scope = rel_q_cfg.get("feature_scopes", {}).get(feature)
+            if relation_scope:
+                rel_instr += " " + relation_scope
             questions[f"{feature}_relation"] = {
                 "type": "choice",
                 "instructions": rel_instr + (f"\nExamples ({category}): {examples}" if examples != "[]" else ""),
@@ -134,7 +125,7 @@ def closed_features_payload(
         "state": {
             "CURRENT_QUERY": query,
             "category": category,
-            "rules": build_closed_features_rules(category, catalog),
+            "rules": build_closed_features_rules(category),
         },
         "questions": questions,
     }

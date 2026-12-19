@@ -43,11 +43,11 @@ Each price filter has exactly `feature` (always `"price"`), `operator`, and `val
 | Ordinary multi-choice, colors and composition | `contains_none` | None of the listed values. |
 | Colors and composition | `contains_exactly` | Exactly the listed values, in any order. |
 | Colors and composition | `contains_only_one_of` | Exactly one listed value and no other values. |
-| `price` | `gte` | Price is greater than or equal to `value`. |
-| `price` | `lte` | Price is less than or equal to `value`. |
+| `price` | `min` | Price is greater than or equal to `value`. |
+| `price` | `max` | Price is less than or equal to `value`. |
 | `price` | `around` | Price is approximately `value`. The tolerance is still open. |
 
-Encode `between X and Y` as two price clauses, `gte` for X and `lte` for Y.
+Encode `between X and Y` as two price clauses, `min` for X and `max` for Y.
 
 **Example** — `women’s turquoise Nike T-shirt, cotton without polyester, between 50 and 100 PLN, for hiking`
 
@@ -60,8 +60,8 @@ Encode `between X and Y` as two price clauses, `gte` for X and `lte` for Y.
     {"feature": "colors", "operator": "contains_exactly", "values": ["Blue"]},
     {"feature": "main_composition", "operator": "contains_exactly", "values": ["Cotton"]},
     {"feature": "main_composition", "operator": "contains_none", "values": ["Polyester"]},
-    {"feature": "price", "operator": "gte", "value": 50},
-    {"feature": "price", "operator": "lte", "value": 100}
+    {"feature": "price", "operator": "min", "value": 50},
+    {"feature": "price", "operator": "max", "value": 100}
   ],
   "residual": ["turquoise", "for hiking"]
 }
@@ -134,7 +134,7 @@ Keep localized color requirements in residual. For `white T-shirt with black ele
 
 ### Materials
 
-Apply the same rules separately to `main_composition` and an explicitly requested `lining_composition`.
+Apply these rules separately to `main_composition` and `lining_composition` when the selected category supports both. Otherwise, keep the full lining requirement in residual and exclude it from the main fabric interpretation.
 
 - `cotton`, `pure cotton` and `100% cotton` use `contains_exactly` with Cotton. `cotton and silk` requires exactly those two materials.
 - `cotton or linen` uses `contains_only_one_of`. Each alternative must be the sole material.

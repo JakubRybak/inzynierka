@@ -10,6 +10,22 @@ class PromptTests(unittest.TestCase):
     def setUpClass(cls):
         cls.catalog = load_query_catalog()
 
+    def test_category_specific_rules(self):
+        for category, features in self.catalog.items():
+            with self.subTest(category=category):
+                prompt = build_full_system_prompt(category, self.catalog)
+                multi = any(s["group"] == "multi_choice" for s in features.values())
+                self.assertEqual("ORDINARY MULTI-CHOICE FEATURES" in prompt, multi)
+                self.assertEqual("unsupported exclusivity" in prompt, multi)
+                self.assertEqual("full lining requirement" in prompt, "lining_composition" not in features)
+                self.assertNotIn("Category:", prompt)
+                colors = prompt.split("\nCOLORS\n")[1].split("MATERIAL COMPOSITION")[0]
+                self.assertNotIn("contains_any", colors)
+                self.assertNotIn("contains_all", colors)
+                for operator in ("min", "max", "around"):
+                    data = dict(filters=[dict(feature="price", operator=operator, value=50)], residual=[])
+                    self.assertEqual(validate_response(data, category, self.catalog), data)
+
     def test_color_details_and_material_examples(self):
         shots = {shot["query"]: shot["output"] for shot in PER_CATEGORY_FEW_SHOTS["T-shirts"]}
         self.assertEqual(shots["T-shirt with black elements"],

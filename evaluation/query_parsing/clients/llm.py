@@ -80,19 +80,24 @@ def build_full_system_prompt(
     substyle_lines = "\n".join(_category_narrow_substyle_rules(category, cat_spec))
     shots = PER_CATEGORY_FEW_SHOTS[category]
     examples_text = "\n".join(
-        f"Category: {category}\nQuery: {ex['query']}\nOutput: {json.dumps(ex['output'], ensure_ascii=False)}\n"
+        f"Query: {ex['query']}\nOutput: {json.dumps(ex['output'], ensure_ascii=False)}\n"
         for ex in shots
     )
 
-    rules = full_cfg["rules_template"].format(
-        category=category,
+    filter_rules = full_cfg["filter_rules_template"].format(
         category_upper=category.upper(),
         single_feats=", ".join(single_feats),
-        multi_feats=", ".join(multi_feats) or "none",
+        multi_rules=full_cfg["multi_rules"].format(multi_feats=", ".join(multi_feats)) if multi_feats else "",
+        lining_rule=full_cfg["lining_rule" if "lining_composition" in cat_spec else "unsupported_lining"],
+    )
+    residual_rules = full_cfg["residual_rules_template"].format(
+        category=category, category_upper=category.upper(),
+        multi_residual=full_cfg["multi_residual"] if multi_feats else "",
         substyle_lines=substyle_lines,
     )
     return full_cfg["system_template"].format(
-        category=category, category_upper=category.upper(), rules_text=rules,
+        category=category, category_upper=category.upper(),
+        filter_rules=filter_rules, residual_rules=residual_rules,
         defs_text=defs_text,
         examples_text=examples_text,
     )

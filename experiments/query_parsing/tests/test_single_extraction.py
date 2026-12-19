@@ -20,6 +20,27 @@ class SingleExtractionTests(unittest.TestCase):
             for spec in features.values():
                 self.assertIn(spec["definition"], prompt)
 
+    def test_single_stage_section_order(self):
+        prompt = build_single_system_prompt(load_query_catalog())
+        sections = [
+            "CATEGORY DEFINITIONS", "CATEGORY CLASSIFICATION EXAMPLES",
+            "Return exactly category, filters and residual.", "FILTER RULES FOR THE SELECTED CATEGORY",
+            "FEATURE DEFINITIONS", "RESIDUAL RULES FOR THE SELECTED CATEGORY", "EXTRACTION EXAMPLES",
+        ]
+        positions = [prompt.index(section) for section in sections]
+        self.assertEqual(positions, sorted(positions))
+
+    def test_substyle_rules_appear_once_in_residual_only(self):
+        from experiments.query_parsing.clients.llm import _category_narrow_substyle_rules
+
+        catalog = load_query_catalog()
+        prompt = build_single_system_prompt(catalog)
+        residual = prompt.split("RESIDUAL RULES FOR THE SELECTED CATEGORY")[1].split("EXTRACTION EXAMPLES")[0]
+        for category, features in catalog.items():
+            for rule in _category_narrow_substyle_rules(category, features):
+                self.assertIn(rule, residual)
+                self.assertEqual(prompt.count(rule), 1)
+
     def test_single_stage_schema_enforces_operator_groups(self):
         from experiments.query_parsing.core.catalog import build_cerebras_single_schema
 

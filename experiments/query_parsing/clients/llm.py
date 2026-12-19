@@ -97,19 +97,24 @@ def build_full_system_prompt(
     substyle_lines = "\n".join(_category_narrow_substyle_rules(category, cat_spec))
     shots = PER_CATEGORY_FEW_SHOTS[category]
     examples_text = "\n".join(
-        f"Category: {category}\nQuery: {ex['query']}\nOutput: {json.dumps(ex['output'], ensure_ascii=False)}\n"
+        f"Query: {ex['query']}\nOutput: {json.dumps(ex['output'], ensure_ascii=False)}\n"
         for ex in shots
     )
 
-    rules = full_cfg["rules_template"].format(
-        category=category,
+    filter_rules = full_cfg["filter_rules_template"].format(
         category_upper=category.upper(),
         single_feats=", ".join(single_feats),
-        multi_feats=", ".join(multi_feats) or "none",
+        multi_rules=full_cfg["multi_rules"].format(multi_feats=", ".join(multi_feats)) if multi_feats else "",
+        lining_rule=full_cfg["lining_rule" if "lining_composition" in cat_spec else "unsupported_lining"],
+    )
+    residual_rules = full_cfg["residual_rules_template"].format(
+        category=category, category_upper=category.upper(),
+        multi_residual=full_cfg["multi_residual"] if multi_feats else "",
         substyle_lines=substyle_lines,
     )
     return full_cfg["system_template"].format(
-        category=category, category_upper=category.upper(), rules_text=rules,
+        category=category, category_upper=category.upper(),
+        filter_rules=filter_rules, residual_rules=residual_rules,
         defs_text=defs_text,
         examples_text=examples_text,
     )
@@ -118,24 +123,32 @@ def build_full_system_prompt(
 def build_single_system_prompt(catalog):
     classification = load_category_classification_prompt()
     full = load_full_extraction_prompt()
+    single = load_single_prompt()
     definitions = {}
     sections = []
+    substyle_rules = []
     for category, features in catalog.items():
         sections.append(f"{category}: {classification['categories'][category]}")
         for name, spec in features.items():
             definition = f"{name} ({', '.join(spec['operators'])})\n{spec['definition']}"
             definitions.setdefault(definition, []).append(category)
-        sections.extend(_category_narrow_substyle_rules(category, features))
+        substyle_rules.extend(_category_narrow_substyle_rules(category, features))
 
-    rules = full["rules_template"].format(
-        category="selected category", category_upper="THE SELECTED CATEGORY",
-        single_feats="see feature operators below", multi_feats="see feature operators below",
-        substyle_lines="Apply the substyle rules listed under the selected category.",
+    filter_rules = full["filter_rules_template"].format(
+        category_upper="THE SELECTED CATEGORY",
+        single_feats="the selected category's single-choice features",
+        multi_rules=full["multi_rules"].format(multi_feats="the selected category's ordinary multi-choice features"),
+        lining_rule=f"If the category supports lining_composition: {full['lining_rule']} Otherwise: {full['unsupported_lining']}",
     )
-    return load_single_prompt()["system_template"].format(
+    residual_rules = full["residual_rules_template"].format(
+        category="selected category", category_upper="THE SELECTED CATEGORY",
+        multi_residual=full["multi_residual"],
+        substyle_lines="\n".join([single["substyle_intro"], *dict.fromkeys(substyle_rules)]),
+    )
+    return single["system_template"].format(
         classification_examples=json.dumps(CATEGORY_FEW_SHOTS, ensure_ascii=False),
         classification=classification["instructions"], outside=classification["outside_description"],
-        rules=rules, categories="\n".join(sections),
+        filter_rules=filter_rules, residual_rules=residual_rules, categories="\n".join(sections),
         definitions="\n\n".join(f"{', '.join(categories)}\n{definition}"
                                 for definition, categories in definitions.items()),
         examples="\n".join(json.dumps({"query": ex["query"], "category": category, **ex["output"]},
@@ -150,12 +163,12 @@ def build_open_system_prompt(
 ) -> str:
     """Build an open_extraction system prompt (brand, price, residual) strictly scoped to `category` from YAML."""
     open_cfg = load_open_extraction_prompt()
+    full_cfg = load_full_extraction_prompt()
     cat_spec = catalog[category]
     vocab = {feat: spec["values"] for feat, spec in cat_spec.items()}
     substyle_lines = "\n".join(_category_narrow_substyle_rules(category, cat_spec))
     shots = PER_CATEGORY_FEW_SHOTS[category]
     examples_text = "\n".join(
-        f"Category: {category}\n"
         f"Already Extracted Catalog Filters: {json.dumps([f for f in ex['output']['filters'] if f['feature'] not in ('brand', 'price')], ensure_ascii=False)}\n"
         f"Query: {ex['query']}\n"
         f"Output: {json.dumps({'filters': [f for f in ex['output']['filters'] if f['feature'] in ('brand', 'price')], 'residual': ex['output']['residual']}, ensure_ascii=False)}\n"
@@ -166,6 +179,8 @@ def build_open_system_prompt(
         category=category,
         category_upper=category.upper(),
         vocab_json=json.dumps(vocab, ensure_ascii=False),
+        multi_residual=full_cfg["multi_residual"] if any(s["group"] == "multi_choice" for s in cat_spec.values()) else "",
+        lining_residual=open_cfg["unsupported_lining"] if "lining_composition" not in cat_spec else "",
         substyle_lines=substyle_lines,
         examples_text=examples_text,
     )

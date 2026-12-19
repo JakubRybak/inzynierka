@@ -28,7 +28,7 @@ FEATURE_OPERATORS = {
     "colors": COLOR_OPERATORS,
     "composition": COMPOSITION_OPERATORS,
 }
-PRICE_OPERATORS = ["lte", "gte", "around"]
+PRICE_OPERATORS = ["max", "min", "around"]
 
 CATEGORY_CRITERIA: Dict[str, str] = dict(load_category_classification_prompt()["categories"])
 EXTRA_FEATURE_DEFINITIONS: Dict[str, Dict[str, Any]] = dict(

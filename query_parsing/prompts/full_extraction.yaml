@@ -5,47 +5,68 @@ system_template: |-
   OUTPUT FORMAT
   Return JSON with exactly 'filters' and 'residual'.
   - Categorical filters: {{"feature": "<feature>", "operator": "<op>", "values": ["<label>", ...]}}
-  - Price filters: {{"feature": "price", "operator": "lte" | "gte" | "around", "value": <number>}}
+  - Price filters: {{"feature": "price", "operator": "max" | "min" | "around", "value": <number>}}
   - Residual: ["<concept 1>", ...] (empty array [] when no residual concepts remain).
 
-  {rules_text}
+  {filter_rules}
+
+  {residual_rules}
 
   SUPPORTED FEATURES AND DEFINITIONS FOR {category_upper}
   {defs_text}
 
-  FEW-SHOT EXAMPLES (Category: {category})
+  FEW-SHOT EXAMPLES
   {examples_text}
 user_template: |-
   Category: {category}
   Query: {query}
-rules_template: |-
+filter_rules_template: |-
   FILTER RULES FOR {category_upper}
-  1. Extract only requirements explicitly expressed in the query. Never infer unmentioned features from the garment category or from another feature.
-  2. Single-choice features ({single_feats}) and 'brand' use 'in' (positive, OR for multiple values) and 'not_in' (explicit exclusions).
-  3. Ordinary multi-choice features ({multi_feats}) use 'contains_any' for one value or alternatives and 'contains_all' for required combinations. Additional values are allowed.
-  4. Colors and composition use 'contains_exactly' for the complete set and 'contains_only_one_of' for alternatives, each allowed alone with no other values.
-     - Colors: 'black', 'full black' -> contains_exactly ['Black']. 'black and white' -> contains_exactly ['Black', 'White']. 'black or white' -> contains_only_one_of ['Black', 'White'].
-     - Composition: apply the following rules independently to the main fabric and any explicitly specified lining.
-       Bare materials are exact. 'cotton' -> contains_exactly ['Cotton']. 'cotton and viscose' -> contains_exactly ['Cotton', 'Viscose']. 'cotton or linen' -> contains_only_one_of ['Cotton', 'Linen'].
-       Presence, blends, admixtures and partial shares allow additional materials. Use 'contains_any' for one or alternatives ('cotton blend', 'with a touch of cashmere', 'containing cotton or silk', 'mostly cotton', 'at least 50% cotton') and 'contains_all' for joint requirements ('cotton with elastane', 'cotton and silk blend').
-       Positive shares totaling 100% require the exact material set ('70% cotton and 30% polyester'). Below 100%, require presence ('30% wool') or all named components ('30% wool and 20% cotton'). Do not encode proportions.
-     - All three multi-valued groups use 'contains_none' for explicit exclusions, including '0% wool' and 'no red'. Do not infer exclusions from positive values.
-  5. Positive and negative clauses on the same feature are separate filter objects combined with AND.
-  6. Brand: use conventional brand capitalization (e.g. 'Nike', 'Adidas', 'Calvin Klein', 'Levi\'s', 'Under Armour', 'ASICS'). 'Off-White' in 'by Off-White' is a brand; 'off-white' as a color is a shade (White + residual 'off-white').
-  7. Price: preserve decimal numbers, ignore currency symbols/names without conversion:
-     - up to / under / below / less than / at most / <= X -> 'lte'
-     - at least / over / above / more than / minimum / >= X -> 'gte'
-     - between X and Y / from X to Y -> two clauses: 'gte' X and 'lte' Y
+  Extract only explicit requirements. Never infer unmentioned features from the category or another feature.
+  Combine separate positive and negative filters on the same feature with AND. Never infer exclusions from positive values.
+
+  SINGLE-CHOICE FEATURES
+  Use 'in' for one value or alternatives and 'not_in' for explicit exclusions. This applies to {single_feats} and brand.
+  Use conventional brand capitalization (e.g. 'Nike', 'Adidas', 'Calvin Klein', 'Levi’s', 'Under Armour', 'ASICS'). 'Off-White' in 'by Off-White' is a brand; 'off-white' as a color is a shade (White + residual 'off-white').
+  {multi_rules}
+  COLORS
+  Use only 'contains_exactly', 'contains_only_one_of' and 'contains_none'.
+  - 'black' or 'full black' -> contains_exactly ['Black']. 'black and white' -> contains_exactly ['Black', 'White'].
+  - 'black or white' -> contains_only_one_of ['Black', 'White']. Each alternative must be the sole color.
+  - 'no red' -> contains_none ['Red'].
+
+  MATERIAL COMPOSITION
+  {lining_rule}
+  Bare materials are exact. 'cotton' -> contains_exactly ['Cotton']. 'cotton and viscose' -> contains_exactly ['Cotton', 'Viscose']. 'cotton or linen' -> contains_only_one_of ['Cotton', 'Linen'].
+  Presence, blends, admixtures and partial shares allow additional materials. Use 'contains_any' for one or alternatives ('cotton blend', 'with a touch of cashmere', 'containing cotton or silk', 'mostly cotton', 'at least 50% cotton') and 'contains_all' for joint requirements ('cotton with elastane', 'cotton and silk blend').
+  Positive shares totaling 100% require the exact material set ('70% cotton and 30% polyester'). Below 100%, require presence ('30% wool') or all named components ('30% wool and 20% cotton'). Do not encode proportions.
+  Use 'contains_none' for explicit exclusions, including '0% wool'.
+
+  PRICE
+  Preserve decimal numbers, ignore currency symbols/names without conversion:
+     - up to / under / below / less than / at most / <= X -> 'max'
+     - at least / over / above / more than / minimum / >= X -> 'min'
+     - between X and Y / from X to Y -> two clauses: 'min' X and 'max' Y
      - around X / approximately X -> 'around'
      Never treat sizes ('2x', '34 x 28', '20'), pack counts, model numbers ('501'), or material percentages as prices.
 
+residual_rules_template: |-
   RESIDUAL RULES FOR {category_upper}
   1. Residual is a list of strings (one string per independent concept, in query order, preserving the query's language).
   2. Omit the '{category}' garment category noun, and omit requirements fully captured by filters (basic colors, materials, percentages, brands, prices, currencies, genders, fits, lengths).
   3. Keep the entire phrase for a localized color detail (e.g. 'with black elements', 'with red trim', 'with blue accents') in residual. Do not filter that color or shade. In 'white tee with black details', filter only White and keep 'with black details'.
-     For ordinary multi-choice features, preserve unsupported exclusivity in residual (e.g. 'zip and buttons only') while filtering for the requested values.
+  {multi_residual}
   4. KEEP in residual any specific sub-concept that is narrower than the assigned catalog filter bucket:
      - Specific garment color shades map to their color family filter AND stay in residual: 'turquoise' (Blue), 'navy' / 'navy blue' (Blue), 'sky blue' / 'light blue' (Blue), 'burgundy' / 'maroon' (Red), 'olive' / 'forest green' / 'khaki' / 'emerald' (Green), 'hot pink' / 'fuchsia' / 'coral' (Pink), 'heather grey' / 'charcoal' (Grey), 'off-white' / 'cream' / 'ivory' (White), 'camel' (Brown), 'mustard' (Yellow), 'lavender' / 'lilac' (Purple). (Basic color words like 'blue', 'black', 'white', 'red', 'green', 'grey', 'pink', 'brown', 'yellow', 'purple', 'orange', 'beige' do NOT go to residual unless part of a detail phrase.)
      - Excluded shade ('not turquoise', 'not emerald') stays in residual with NO color filter.
   {substyle_lines}
   5. Keep unsupported attributes in residual: sizes ('2x', '3xl', '34 x 28', 'tall', 'plus', 'big and tall'), target age ('boys', 'girls', 'kids', 'unisex'), fabric/construction details ('soft', 'lace', 'faux leather', 'stretch', 'with pockets', 'quilted', 'ribbed', 'fleece'), occasions ('for hiking', 'for work', 'for summer'), and graphics/themes ('star wars', 'nirvana', 'vintage', 'boho').
+
+multi_rules: |
+
+  ORDINARY MULTI-CHOICE FEATURES
+  For {multi_feats}, use 'contains_any' for one value or alternatives and 'contains_all' for required combinations. Additional values are allowed.
+  Use 'contains_none' for explicit exclusions.
+multi_residual: Keep unsupported exclusivity for ordinary multi-choice features in residual while filtering for the requested values.
+lining_rule: Apply these rules independently to the main fabric and any explicitly specified lining.
+unsupported_lining: Keep the full lining requirement in residual. Never use lining materials as main fabric filters.
