@@ -82,6 +82,19 @@ def load_query_catalog() -> Dict[str, Dict[str, Dict[str, Any]]]:
     return catalog
 
 
+def _categorical_clause(feature, operators, values):
+    return {
+        "type": "object",
+        "properties": {
+            "feature": {"type": "string", "enum": [feature]},
+            "operator": {"type": "string", "enum": operators},
+            "values": {"type": "array", "items": {"type": "string", "enum": values}},
+        },
+        "required": ["feature", "operator", "values"],
+        "additionalProperties": False,
+    }
+
+
 def build_cerebras_full_schema(category: str, catalog: Dict[str, Dict[str, Dict[str, Any]]]) -> Dict[str, Any]:
     """Build strict JSON schema (draft-07/OpenAI style) for full LLM extraction."""
     branches: List[Dict[str, Any]] = [
@@ -107,18 +120,7 @@ def build_cerebras_full_schema(category: str, catalog: Dict[str, Dict[str, Dict[
         },
     ]
     for feature, spec in catalog[category].items():
-        branches.append(
-            {
-                "type": "object",
-                "properties": {
-                    "feature": {"type": "string", "enum": [feature]},
-                    "operator": {"type": "string", "enum": spec["operators"]},
-                    "values": {"type": "array", "items": {"type": "string", "enum": spec["values"]}},
-                },
-                "required": ["feature", "operator", "values"],
-                "additionalProperties": False,
-            }
-        )
+        branches.append(_categorical_clause(feature, spec["operators"], spec["values"]))
     return {
         "type": "object",
         "properties": {
@@ -134,18 +136,16 @@ def build_cerebras_single_schema(catalog):
     """Constrain the flat response format; category-specific validation runs afterwards."""
     schema = build_cerebras_open_schema()
     clauses = schema["properties"]["filters"]["items"]["anyOf"]
-    template = clauses.pop()
-    for group, operators in FEATURE_OPERATORS.items():
-        names = {name for features in catalog.values() for name, spec in features.items()
-                 if spec["group"] == group}
-        if group == "single_choice":
-            names.add("brand")
-        if names:
-            clauses.append({**template, "properties": {
-                **template["properties"],
-                "feature": {"type": "string", "enum": sorted(names)},
-                "operator": {"type": "string", "enum": operators},
-            }})
+    # Keep separate branches when a feature (e.g. closure_type) changes type by category.
+    labels = {}
+    for features in catalog.values():
+        for feature, spec in features.items():
+            key = (feature, spec["group"])
+            labels.setdefault(key, set()).update(spec["values"])
+
+    for (feature, group), values in sorted(labels.items()):
+        clauses.append(_categorical_clause(feature, FEATURE_OPERATORS[group], sorted(values)))
+
     schema["properties"] = {
         "category": {"type": "string", "enum": [*catalog, "outside"]},
         **schema["properties"],

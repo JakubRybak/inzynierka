@@ -59,6 +59,30 @@ class SingleExtractionTests(unittest.TestCase):
             if "colors" in props["feature"]["enum"]:
                 self.assertNotIn("contains_any", props["operator"]["enum"])
 
+    def test_single_stage_limits_values_per_feature_and_operator_group(self):
+        from experiments.query_parsing.core.catalog import build_cerebras_single_schema
+
+        catalog = load_query_catalog()
+        schema = build_cerebras_single_schema(catalog)
+        clauses = schema["properties"]["filters"]["items"]["anyOf"]
+        for branch in clauses:
+            props = branch["properties"]
+            feature, = props["feature"]["enum"]
+            if feature == "price":
+                self.assertEqual(props["value"], {"type": "number"})
+                continue
+            items = props["values"]["items"]
+            if feature == "brand":
+                self.assertEqual(items, {"type": "string"})
+                continue
+            expected = {
+                value for features in catalog.values() if feature in features
+                if features[feature]["operators"] == props["operator"]["enum"]
+                for value in features[feature]["values"]
+            }
+            self.assertTrue(expected)
+            self.assertEqual(items["enum"], sorted(expected))
+
     def test_same_classification_examples_as_jev(self):
         examples = category_payload("test")["state"]["EXAMPLES_NOT_CURRENT_QUERY"]
         prompt = build_single_system_prompt(load_query_catalog())
