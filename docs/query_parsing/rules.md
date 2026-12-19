@@ -3,7 +3,7 @@
 ## Purpose and Language
 
 - Query parsing turns a shopping query into one product category, hard filters, and a list of residual concepts.
-- English is the main language, followed by Polish and Spanish. The intended weighting is 94% English, 5% Polish, and 1% Spanish.
+- The benchmark contains approximately 95% English queries and 5% Polish queries.
 - Category, feature, and value names follow the [taxonomy](../catalog/categories_and_features.md). Filters reflect requirements expressed in the query.
 
 ## Category
@@ -159,4 +159,4 @@ Apply these rules separately to `main_composition` and `lining_composition` when
 **Language examples**
 
 - `turkusowa koszulka z nadrukiem gór` gives `T-shirts`, `Blue`, and `["turkusowa", "z nadrukiem gór"]`.
-- `camiseta de algodón para una reunión familiar` gives `T-shirts`, `contains_exactly ["Cotton"]`, and `["para una reunión familiar"]`.
+- `cotton T-shirt for a family gathering` gives `T-shirts`, `contains_exactly ["Cotton"]`, and `["for a family gathering"]`.
