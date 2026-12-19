@@ -38,6 +38,7 @@ class SingleExtractionTests(unittest.TestCase):
         residual = prompt.split("RESIDUAL RULES FOR THE SELECTED CATEGORY")[1].split("EXTRACTION EXAMPLES")[0]
         for category, features in catalog.items():
             for rule in _residual_instructions(category, features):
+                rule = rule.strip()
                 self.assertIn(rule, residual)
                 self.assertEqual(prompt.count(rule), 1)
 

@@ -91,16 +91,6 @@ def build_schema(rules, category, assigned=None):
             if not has_other:
                 variants.append(enum(['outside_schema']))
             value_schema = variants[0] if len(variants) == 1 else {'anyOf': variants}
-        elif rule['type'] == 'composition':
-            specials = rule.get('special_values', [])
-            materials = {value: {'type': 'NUMBER', 'minimum': 0, 'maximum': rule['total']}
-                         for value in values if value not in specials}
-            variants = [obj(materials, required=[])]
-            if specials:
-                variants.append(enum(specials))
-            if not has_other:
-                variants.append(enum(['outside_schema']))
-            value_schema = {'anyOf': variants}
         else:
             value_schema = enum(values if has_other else values + ['outside_schema'])
         fields[feature] = value_schema

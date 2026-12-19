@@ -49,6 +49,22 @@ PRICING = {
 }
 
 
+def _format_residual_section(prompt):
+    """Render optional residual rules as one consistent bullet list."""
+    before, marker, after = prompt.partition("RESIDUAL RULES FOR ")
+    if not marker:
+        return prompt
+    lines = after.splitlines()
+    result = [lines[0]]
+    for index, line in enumerate(lines[1:], 1):
+        if line.startswith(("FEW-SHOT EXAMPLES", "EXTRACTION EXAMPLES")):
+            result.extend(["", *lines[index:]])
+            break
+        if line.strip():
+            result.append("- " + line.strip().lstrip("-* "))
+    return before + marker + "\n".join(result)
+
+
 def _residual_instructions(category, features):
     common = load_feature_instructions()
     local = load_category_prompt_configs()[category].get("feature_instructions", {})
@@ -94,12 +110,12 @@ def build_full_system_prompt(
         multi_residual=full_cfg["multi_residual"] if multi_feats else "",
         feature_residual_lines=feature_residual_lines,
     )
-    return full_cfg["system_template"].format(
+    return _format_residual_section(full_cfg["system_template"].format(
         category=category, category_upper=category.upper(),
         filter_rules=filter_rules, residual_rules=residual_rules,
         defs_text=defs_text,
         examples_text=examples_text,
-    )
+    ))
 
 
 def build_single_system_prompt(catalog):
@@ -127,7 +143,7 @@ def build_single_system_prompt(catalog):
         multi_residual=full["multi_residual"],
         feature_residual_lines="\n".join([single["feature_residual_intro"], *dict.fromkeys(feature_residuals)]),
     )
-    return single["system_template"].format(
+    return _format_residual_section(single["system_template"].format(
         classification_examples=json.dumps(CATEGORY_FEW_SHOTS, ensure_ascii=False),
         classification=classification["instructions"], outside=classification["outside_description"],
         filter_rules=filter_rules, residual_rules=residual_rules, categories="\n".join(sections),
@@ -136,7 +152,7 @@ def build_single_system_prompt(catalog):
         examples="\n".join(json.dumps({"query": ex["query"], "category": category, **ex["output"]},
                                       ensure_ascii=False)
                            for category in catalog for ex in PER_CATEGORY_FEW_SHOTS[category]),
-    )
+    ))
 
 
 def build_open_system_prompt(
@@ -157,7 +173,7 @@ def build_open_system_prompt(
         for ex in shots
     )
 
-    return open_cfg["system_template"].format(
+    return _format_residual_section(open_cfg["system_template"].format(
         category=category,
         category_upper=category.upper(),
         vocab_json=json.dumps(vocab, ensure_ascii=False),
@@ -165,7 +181,7 @@ def build_open_system_prompt(
         lining_residual=open_cfg["unsupported_lining"] if "lining_composition" not in cat_spec else "",
         feature_residual_lines=feature_residual_lines,
         examples_text=examples_text,
-    )
+    ))
 
 
 build_auxiliary_system_prompt = build_open_system_prompt
@@ -185,7 +201,6 @@ def load_cerebras_key() -> str:
 def build_full_user_message(
     query: str,
     category: str,
-    catalog: Optional[Dict[str, Dict[str, Dict[str, Any]]]] = None,
 ) -> str:
     return load_full_extraction_prompt()["user_template"].format(category=category, query=query)
 
@@ -194,7 +209,6 @@ def build_open_user_message(
     query: str,
     category: str,
     closed_filters: List[Dict[str, Any]],
-    catalog: Optional[Dict[str, Dict[str, Dict[str, Any]]]] = None,
 ) -> str:
     return load_open_extraction_prompt()["user_template"].format(
         category=category,
@@ -279,7 +293,7 @@ class VertexGeminiClient:
     ) -> LLMCallResult:
         schema = build_vertex_full_schema(category, catalog)
         sys_prompt = build_full_system_prompt(category, catalog)
-        user_msg = build_full_user_message(query, category, catalog)
+        user_msg = build_full_user_message(query, category)
         payload = {
             "systemInstruction": {"parts": [{"text": sys_prompt}]},
             "contents": [{"role": "user", "parts": [{"text": user_msg}]}],
@@ -455,7 +469,7 @@ class CerebrasClient:
     ) -> LLMCallResult:
         schema = build_cerebras_full_schema(category, catalog)
         sys_prompt = build_full_system_prompt(category, catalog)
-        user_msg = build_full_user_message(query, category, catalog)
+        user_msg = build_full_user_message(query, category)
         parsed_raw, elapsed, usage = self._post_structured(
             sys_prompt, user_msg, "query_full_extraction", schema
         )
@@ -483,7 +497,7 @@ class CerebrasClient:
     ) -> LLMCallResult:
         schema = build_cerebras_open_schema()
         sys_prompt = build_open_system_prompt(category, catalog)
-        user_msg = build_open_user_message(query, category, closed_filters, catalog)
+        user_msg = build_open_user_message(query, category, closed_filters)
         parsed_raw, elapsed, usage = self._post_structured(
             sys_prompt, user_msg, "query_open_extraction", schema
         )
