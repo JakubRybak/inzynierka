@@ -1,4 +1,4 @@
-"""Embeddings of the 1024 px front photos, next to the original ones (about $1.15 for the pilot).
+"""Embeddings of the 1024 px front photos in ranking/data (about $1.15 for the pilot).
 
     python ranking/offline/image_embeddings.py [--execute]
 """
