@@ -1,137 +1,181 @@
-"""Check experiment preparation with products rejected by keyword extraction."""
+"""Offline checks for preparation, request recovery and raw results."""
 import copy
 import json
 from pathlib import Path
-from types import SimpleNamespace
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from experiments.feature_extraction import run as pipeline
+from experiments.feature_extraction.keywords import run as keywords
 from experiments.feature_extraction.llm import run
+from experiments.feature_extraction.llm.client import APIError, ExtractionClient, VertexSession
+from experiments.feature_extraction.llm.results import product_result
+from experiments.feature_extraction.shared.common import load_dataset, read_json, run_lock
+from experiments.feature_extraction.shared.settings import load_settings
 from experiments.feature_extraction.shared.storage import write_json
 
 
 class PipelineTests(unittest.TestCase):
-    def fixture(self):
-        expected = dict(gender='Men', colors=['Black'], main_composition={'Cotton':100},
-                        pattern='Solid', neckline='Crewneck', fit='Regular', length='Regular', sleeve_length='Short Sleeve')
-        row = dict(product=dict(product_id='x', category='T-shirts', section='Tops'),
-                   annotation=dict(features=expected))
-        original = dict(product_id='x', category='T-shirts', section='Tops', status='pending',
-                        exclusion_reasons=[], features={k:expected[k] for k in ('gender','main_composition')})
-        record = dict(product_id='x', category='T-shirts', prediction=original)
-        response = dict(product_status='ok', product_reason='', outside_schema_reasons={},
-                        features={k:v for k,v in expected.items() if k not in original['features']})
-        return row, original, record, response
-    def test_pipeline_prepares_baseline_and_selected_variant_offline(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            args = ['run', '--keywords', str(root / 'keywords'), '--output', str(root / 'llm'),
-                    '--variants', 'lite_low', '--resolutions', 'MEDIUM', '--limit-per-category', '1']
-            with patch('sys.argv', args), patch.object(run, 'execute', side_effect=AssertionError):
-                pipeline.main()
-            self.assertFalse((root / 'keywords/manifest.json').exists())
-            self.assertTrue((root / 'keywords/summary.json').is_file())
-            self.assertTrue((root / 'llm/manifest.json').is_file())
-            self.assertEqual(len(json.loads((root / 'keywords/products.json').read_text())), 220)
-            self.assertEqual(json.loads((root / 'llm/plan.json').read_text())['calls'], 22)
-            self.assertEqual(len(list((root / 'llm/lite_low_medium/prompts').glob('*.json'))), 22)
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.argv = ['run', '--output', tmp.name]
+        self.folder = self.root / 'llm/lite_low_medium'
+        self.rows = load_dataset()[:2]
+        self.cfg = load_settings()['api']
 
-    def test_keyword_rejection_keeps_sample_and_prepares_other_products(self):
-        rows = [dict(product=dict(product_id=pid, section='Tops', category='T-shirts', images=[]),
-                     annotation=dict(features=dict(gender='Men', colors=['Black'])))
-                for pid in ('excluded', 'pending')]
-        records = [dict(product_id=row['product']['product_id'], prediction=dict(
-            product_id=row['product']['product_id'], section='Tops', category='T-shirts',
-            features=dict(gender='Men'), status=row['product']['product_id'],
-            exclusion_reasons=[dict(feature='main_composition', reason='unparsed_composition')]
-                             if row['product']['product_id'] == 'excluded' else [])) for row in rows]
-        with tempfile.TemporaryDirectory() as tmp:
-            folder = Path(tmp)
-            keywords = folder / 'keywords'
-            write_json(keywords / 'products.json', records)
-            matrix = folder / 'variants.json'
-            write_json(matrix, dict(variants=[dict(name='lite_low', model='test', thinking_level='LOW')],
-                                    media_resolutions=['MEDIUM']))
-            args = SimpleNamespace(mode='online', dataset=folder/'products.json', keywords=keywords,
-                                   limit_per_category=None, variants_file=matrix, variants=None,
-                                   resolutions=None, output=folder/'results', references=False, budget_usd=1.)
-            settings = dict(dataset=str(folder), api=dict(temperature=0))
-            prompt = dict(parts=[], generation_config={})
-            with patch.object(run, 'load_dataset', return_value=rows), \
-                 patch.object(run, 'load_settings', return_value=settings), \
-                 patch.object(run, 'build_prompt', return_value=prompt) as build:
-                plan = run.prepare(args)
-            build.assert_called_once()
-            self.assertEqual(plan[0][2][0][1]['product_id'], 'pending')
-            manifest = json.loads((args.output/'manifest.json').read_text())
-            self.assertEqual(manifest['product_ids'], ['excluded', 'pending'])
-            self.assertEqual(manifest['llm_product_ids'], ['pending'])
-            saved_plan = json.loads((args.output/'plan.json').read_text())
-            self.assertEqual(saved_plan['products'], 2)
-            self.assertEqual(saved_plan['keyword_excluded_products'], 1)
-            self.assertEqual(saved_plan['calls'], 1)
-            self.assertEqual(json.loads((keywords/'products.json').read_text()), records)
+    def prepare(self, *extra):
+        with patch('sys.argv', self.argv + list(extra)):
+            args = run.parse_args('test')
+        return run.prepare(args, self.rows, keywords.save(self.root, self.rows))
 
-    def test_success_and_resume_reuses_saved_request(self):
-        from experiments.feature_extraction.llm.client import ExtractionClient
-        from experiments.feature_extraction.llm.evaluation import evaluate
-        from experiments.feature_extraction.llm.request import request_body
-        from experiments.feature_extraction.shared.storage import digest
-        row, original, record, response = self.fixture()
-        prompt=dict(system_instruction='test',parts=[{'text':'test'}],generation_config={})
-        body,_=request_body(prompt,2048)
-        with tempfile.TemporaryDirectory() as tmp:
-            folder=Path(tmp)/'requests'
-            attempt=dict(product_id='x',status='completed',request_sha256=digest(json.dumps(body,sort_keys=True).encode()),
-                         parsed_output=response,accounted_usd=.01,usage={})
-            write_json(folder/'x_attempt_1.json',attempt)
-            client=ExtractionClient(dict(max_output_tokens=2048),folder)
-            with patch('experiments.feature_extraction.llm.client.VertexSession',side_effect=AssertionError('Must reuse cache')):
-                parsed, saved=client.generate('x',prompt,{})
-            result=evaluate(row,original,parsed,saved)
-            self.assertTrue(result['response_valid'])
-            self.assertEqual(result['completed_product'], row['annotation']['features'])
-            self.assertTrue(result['all_requested_correct'])
+    def test_real_dataset_prepares_without_transport_or_scoring(self):
+        with patch('sys.argv', self.argv), patch.object(run, 'execute', side_effect=AssertionError):
+            pipeline.main()
+        records = read_json(self.root / 'keywords/products.json')
+        self.assertEqual(len(records), 220)
+        self.assertNotIn('checks', records[0])
+        self.assertFalse(list(self.root.rglob('summary.json')))
+        self.assertFalse(list(self.root.rglob('plan.json')))
+        self.assertEqual(len(list((self.folder / 'prompts').glob('*.json'))), 220)
+        for row, record in zip(load_dataset(), records):
+            pred = record['prediction']
+            saved = read_json(self.folder / 'prompts' / (pred['product_id'] + '.json'))
+            prompt = saved['prompt']
+            self.assertNotIn('annotation', prompt)
+            self.assertNotIn('REFERENCE 1', str(prompt))
+            config = prompt['generation_config']
+            self.assertEqual(config['thinkingConfig']['thinkingLevel'], 'LOW')
+            self.assertEqual(config['mediaResolution'], 'MEDIA_RESOLUTION_MEDIUM')
+            actual = config['responseSchema']['properties']['features']['properties']
+            self.assertEqual(set(actual), set(row['annotation']['features']) - set(pred['features']))
 
-    def test_rejection_preserves_rule_features_and_metadata_without_llm_credit(self):
-        from experiments.feature_extraction.llm.evaluation import evaluate
+    def test_separate_stages_reuse_saved_keywords(self):
+        with self.assertRaisesRegex(ValueError, 'keywords.run'):
+            keywords.load_keyword_output(self.root, self.rows)
+        with patch.object(keywords, 'load_dataset', return_value=self.rows), patch('sys.argv', self.argv):
+            keywords.main()
+        with patch('sys.argv', self.argv), patch.object(run, 'load_dataset', return_value=self.rows), \
+                patch.object(keywords, 'keyword_results', side_effect=AssertionError):
+            run.main()
+        with self.assertRaisesRegex(ValueError, 'identity or order'):
+            keywords.load_keyword_output(self.root, self.rows[::-1])
 
-        row, original, _, _ = self.fixture()
-        original['feature_metadata'] = {
-            'gender': {'source': 'source_column'},
-            'main_composition': {'source': 'parser'},
-            'colors': {'status': 'undefined', 'source': None},
-        }
+    def test_unchanged_inputs_resume_but_changes_are_blocked(self):
+        self.prepare()
+        self.prepare()
+        for path, label in [(next((self.folder / 'prompts').glob('*.json')), 'prompt'),
+                            (self.root / 'keywords/products.json', 'keyword predictions')]:
+            original = path.read_bytes()
+            write_json(path, {'older': True})
+            with self.assertRaisesRegex(ValueError, label):
+                self.prepare()
+            self.assertEqual(read_json(path), {'older': True})
+            path.write_bytes(original)
+        with self.assertRaisesRegex(ValueError, 'configuration'):
+            self.prepare('--budget-usd', '99')
+
+    def test_budget_override_and_retry_count_from_yaml(self):
+        settings = load_settings()
+        settings['api'].update(budget_usd=12, max_attempts=3)
+        with patch.object(run, 'load_settings', return_value=settings):
+            _, cfg, _ = self.prepare('--budget-usd', '7')[0]
+        self.assertEqual(cfg['budget_usd'], 7)
+        self.assertEqual(cfg['max_attempts'], 3)
+
+    def test_lock_is_exclusive(self):
+        with run_lock(self.root), self.assertRaises(BlockingIOError), run_lock(self.root):
+            self.fail('Concurrent writer acquired the lock')
+
+    def test_invalid_annotation_is_rejected(self):
+        rows = load_dataset()
+        rows[0]['annotation']['features']['colors'] = ['Invalid']
+        path = self.root / 'invalid.json'
+        write_json(path, rows)
+        with self.assertRaisesRegex(ValueError, 'Invalid annotation'):
+            load_dataset(path)
+
+    def test_keyword_exclusion_preserves_product_without_llm_call(self):
+        self.rows[0]['product']['composition'] = 'bad composition'
+        _, config, jobs = self.prepare()[0]
+        self.assertEqual(config['budget_usd'], self.cfg['budget_usd'])
+        self.assertEqual(config['max_attempts'], self.cfg['max_attempts'])
+        records = read_json(self.root / 'keywords/products.json')
+        self.assertEqual(records[0]['prediction']['status'], 'excluded')
+        self.assertEqual(len(jobs), 1)
+        self.assertEqual(jobs[0][0]['product_id'], records[1]['product_id'])
+
+    def test_rejection_and_invalid_response_preserve_keywords(self):
+        original = self.prepare()[0][2][0][0]
         before = copy.deepcopy(original)
         for status in ('out_of_category', 'unusable_product'):
-            with self.subTest(status=status):
-                response = dict(product_status=status, product_reason='Wrong garment',
-                                features=None, outside_schema_reasons={})
-                result = evaluate(row, original, response, dict(status='completed'))
-                self.assertTrue(result['response_valid'])
-                self.assertEqual(result['status'], 'rejected_by_llm')
-                self.assertEqual(result['product_status'], status)
-                self.assertEqual(result['product_reason'], response['product_reason'])
-                self.assertEqual(result['completed_product'], before['features'])
-                self.assertEqual(result['feature_metadata'], before['feature_metadata'])
-                self.assertEqual(original, before)
-                self.assertTrue(result['checks'])
-                self.assertFalse(any(c['assigned'] or c['correct'] for c in result['checks']))
-                self.assertFalse(result['all_requested_correct'])
+            response = dict(product_status=status, product_reason='Wrong garment',
+                            features=None, outside_schema_reasons={})
+            result = product_result(original, response, dict(status='completed'))
+            self.assertTrue(result['response_valid'])
+            self.assertEqual(result['status'], 'rejected_by_llm')
+            self.assertEqual(result['completed_product'], before['features'])
+            self.assertEqual(result['feature_metadata'], before['feature_metadata'])
+        for response in ([], {'product_status': 'ok'}):
+            result = product_result(original, response, dict(status='completed'))
+            self.assertFalse(result['response_valid'])
+            self.assertIsNone(result['completed_product'])
+        self.assertEqual(original, before)
 
-    def test_invalid_llm_cannot_earn_credit_or_overwrite_keywords(self):
-        from experiments.feature_extraction.llm.evaluation import evaluate
-        row, original, record, response=self.fixture()
-        initial_features = copy.deepcopy(original['features'])
-        response['outside_schema_reasons']={'colors':'unwanted reason'}
-        result=evaluate(row,original,response,dict(status='completed'))
-        self.assertFalse(result['response_valid'])
-        self.assertTrue(all(not c['correct'] for c in result['checks']))
-        self.assertIsNone(result['completed_product'])
-        self.assertEqual(original['features'], initial_features)
+    def test_failures_continue_and_replay_without_payment(self):
+        name, config, jobs = self.prepare('--budget-usd', '3')[0]
+        self.assertEqual(config['budget_usd'], 3)
+        count = Mock(ok=True)
+        count.json.return_value = {'totalTokens': 100}
+        invalid = Mock(ok=True, status_code=200)
+        invalid.json.return_value = {'usageMetadata': {'promptTokenCount': 100}, 'candidates': []}
+        with patch.object(VertexSession, '__init__',
+                          return_value=None), patch.object(
+                VertexSession, 'post',
+                side_effect=[count, TimeoutError('timeout'), count, invalid]) as post:
+            for _ in range(2):
+                run.execute(self.root, [(name, config, jobs)])
+            self.assertEqual(post.call_count, 4)
+        results = read_json(self.root / 'llm' / name / 'products.json')
+        self.assertEqual([r['attempt_status'] for r in results], ['transport_uncertain', 'invalid_response'])
+        self.assertGreater(results[0]['accounted_usd'], 0)
+        self.assertNotIn('checks', results[0])
+        self.assertIsNotNone(results[1]['cost'])
+        original, prompt, context = jobs[0]
+        prompt['system_instruction'] += ' changed'
+        client = ExtractionClient(config, self.root / 'llm' / name / 'requests')
+        with self.assertRaisesRegex(APIError, 'Changed request'):
+            client.generate(original['product_id'], prompt, context)
 
+    def test_success_and_resume_reuses_saved_request(self):
+        _, config, jobs = self.prepare()[0]
+        original, prompt, context = jobs[0]
+        expected = self.rows[0]['annotation']['features']
+        missing = {k: v for k, v in expected.items() if k not in original['features']}
+        response = dict(product_status='ok', product_reason='', features=missing, outside_schema_reasons={})
+        client = ExtractionClient(config, self.folder / 'requests')
+        client.transport = Mock()
+        count = Mock(ok=True)
+        count.json.return_value = {'totalTokens': 100}
+        reply = Mock(ok=True, status_code=200)
+        reply.json.return_value = dict(usageMetadata=dict(promptTokenCount=100, candidatesTokenCount=50),
+            candidates=[dict(finishReason='STOP', content=dict(parts=[dict(text=json.dumps(response))]))])
+        client.transport.post.side_effect = [count, reply]
+        for _ in range(2):
+            parsed, attempt = client.generate(original['product_id'], prompt, context)
+            result = product_result(original, parsed, attempt)
+            self.assertTrue(result['response_valid'], result['validation_error'])
+            self.assertEqual(result['completed_product'], {**original['features'], **missing})
+            self.assertEqual(result['usage']['total_tokens'], 150)
+            self.assertIn('total_without_cache_discount_usd', result['cost'])
+        self.assertEqual(client.transport.post.call_count, 2)
 
-if __name__ == '__main__':
-    unittest.main()
+    def test_selected_configuration_and_category_limit(self):
+        self.rows = load_dataset()
+        plan = self.prepare('--variants', 'lite_low', '--resolutions', 'MEDIUM', '--limit-per-category', '1')
+        self.assertEqual([name for name, _, _ in plan], ['lite_low_medium'])
+        jobs = plan[0][2]
+        self.assertEqual(len(jobs), 22)
+        self.assertEqual(len({pred['category'] for pred, _, _ in jobs}), 22)

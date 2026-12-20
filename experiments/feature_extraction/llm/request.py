@@ -3,12 +3,9 @@ import base64
 import json
 from pathlib import Path
 
-from ..shared.storage import digest
-from .metrics import call_metrics
 
-
-def request_body(prompt, max_output_tokens, image_uri=None):
-    parts, images = [], []
+def request_body(prompt, max_output_tokens):
+    parts = []
     for part in prompt['parts']:
         if 'text' in part:
             parts.append(part)
@@ -16,15 +13,10 @@ def request_body(prompt, max_output_tokens, image_uri=None):
         path = Path(part['local_image_path'])
         content = path.read_bytes()
         mime = 'image/jpeg' if path.suffix.lower() in {'.jpg', '.jpeg'} else 'image/png'
-        sha = digest(content)
-        images.append({'path': str(path), 'sha256': sha})
-        if image_uri is None:
-            parts.append({'inlineData': {'mimeType': mime, 'data': base64.b64encode(content).decode()}})
-        else:
-            parts.append({'fileData': {'mimeType': mime, 'fileUri': image_uri(sha, mime, path)}})
+        parts.append({'inlineData': {'mimeType': mime, 'data': base64.b64encode(content).decode()}})
     return {'systemInstruction': {'parts': [{'text': prompt['system_instruction']}]},
             'contents': [{'role': 'user', 'parts': parts}],
-            'generationConfig': {**prompt['generation_config'], 'maxOutputTokens': max_output_tokens}}, images
+            'generationConfig': {**prompt['generation_config'], 'maxOutputTokens': max_output_tokens}}
 
 
 def parse_response(data):
@@ -33,7 +25,3 @@ def parse_response(data):
         raise ValueError(f'Incomplete output: {candidate.get("finishReason")}')
     text = ''.join(p.get('text', '') for p in candidate['content']['parts'] if not p.get('thought'))
     return json.loads(text)
-
-
-def estimated_cost(usage, config):
-    return call_metrics(usage, config)["cost"]["total_usd"]

@@ -1,130 +1,120 @@
-"""Evaluate Flash-Lite using saved keyword predictions from the same run."""
+"""Prepare or execute online extraction from saved keyword predictions."""
 import argparse
-import copy
-import hashlib
-import json
 from pathlib import Path
 
-from .client import APIError, ExtractionClient
-from .evaluation import evaluate, summarize
-from .prompt_builder import build_prompt
-from ..shared.common import BASE, DEFAULT_OUTPUT, ROOT, freeze_manifest, load_dataset, read_json
-from ..shared.config_io import read_yaml
+from ..keywords import run as keywords
+from ..shared.common import BASE, add_dataset_args, load_dataset, read_json, run_lock, save_once
+from ..shared.settings import load_settings
 from ..shared.storage import write_json
+from .client import ExtractionClient
+from .prompt_builder import build_prompt
+from .results import product_result
 
 
-def load_keyword_output(output, rows):
-    folder = output / 'keywords'
-    if not (folder / 'products.json').is_file():
-        raise ValueError(f'Run evaluation.feature_extraction.keywords.run first with --output {output}')
-    records = read_json(folder / 'products.json')
-    if len(records) != len(rows):
-        raise ValueError('Keyword sample size mismatch')
-    for row, record in zip(rows, records):
-        product = row['product']
-        prediction = record['prediction']
-        if (record['product_id'] != product['product_id'] or record['category'] != product['category']
-                or any(prediction[k] != product[k] for k in ('product_id', 'category', 'section'))):
-            raise ValueError('Keyword product identity or order mismatch')
-    return records
-
-
-def prepare(output, budget, rows, keywords):
-    settings = read_yaml(BASE / 'config/extraction.yaml')
-    if settings['variant'] != 'lite_low_medium' or settings['references']:
-        raise ValueError('This evaluation is frozen to lite_low_medium without references')
-    cfg = copy.deepcopy(settings['api'])
-    if (cfg['model'], cfg['thinking_level'], cfg['media_resolution'], cfg['temperature']) != (
-            'gemini-3.5-flash-lite', 'LOW', 'MEDIA_RESOLUTION_MEDIUM', 0):
-        raise ValueError('Selected model configuration changed')
-    cfg.update(budget_usd=budget, max_attempts=1)
-    jobs, image_hashes = [], {}
-    for row, record in zip(rows, keywords):
-        original = record['prediction']
-        if original['status'] == 'excluded' or set(original['features']) == set(row['annotation']['features']):
+def configurations(matrix, names, resolutions, settings):
+    definitions = matrix['variants']
+    known = {v['name'] for v in definitions}
+    if names and set(names) - known:
+        raise ValueError(f'Unknown variant: {set(names) - known}')
+    for variant in definitions:
+        if names and variant['name'] not in names:
             continue
-        images = [str((ROOT / settings['image_root'] / path).resolve()) for path in row['product']['images']]
-        # build_prompt never receives annotation values.
-        prompt = build_prompt(original, row['product'], images)
-        prompt['generation_config'].update(temperature=cfg['temperature'],
-            thinkingConfig={'thinkingLevel': cfg['thinking_level']}, mediaResolution=cfg['media_resolution'])
-        for path in images:
-            image_hashes[path] = hashlib.sha256(Path(path).read_bytes()).hexdigest()
-        jobs.append((row, original, prompt))
-    manifest = dict(product_ids=[r['product']['product_id'] for r in rows],
-        configuration=cfg, references=False, image_hashes=image_hashes)
-    # A previous run may use the same dataset and model with different prompts.
-    for row, _, prompt in jobs:
-        path = output / 'llm/prompts' / (row['product']['product_id'] + '.json')
-        if path.exists() and json.loads(path.read_text())['prompt'] != prompt:
-            raise ValueError(f'Saved prompt differs at {path}. Use --output with a new directory.')
-    freeze_manifest(output, manifest)
-    for row, _, prompt in jobs:
-        write_json(output / 'llm/prompts' / (row['product']['product_id']+'.json'),
-                   dict(prompt=prompt, context=dict(neighbors=[], references_enabled=False)))
-    write_json(output / 'plan.json', dict(products=len(rows), llm_calls=len(jobs), references=False,
-                                        variant='lite_low_medium', budget_usd=budget))
-    return jobs, cfg
+        for resolution in resolutions or matrix['media_resolutions']:
+            if resolution not in {'LOW', 'MEDIUM'}:
+                raise ValueError('Resolution must be LOW or MEDIUM')
+            config = settings['api'].copy()
+            config.update({k: v for k, v in variant.items() if k != 'name'})
+            config['media_resolution'] = 'MEDIA_RESOLUTION_' + resolution
+            yield variant['name'] + '_' + resolution.lower(), config
 
 
-def execute(output, jobs, config):
-    client = ExtractionClient(config, output/'llm/requests')
-    results = []
-    try:
-        for row, original, prompt in jobs:
+def prepare(args, rows, records):
+    settings = load_settings()
+    if args.budget_usd is not None:
+        settings['api']['budget_usd'] = args.budget_usd
+    if not 0 < settings['api']['budget_usd'] < float('inf'):
+        raise ValueError('Budget must be positive and finite')
+    matrix = read_json(args.variants_file)
+    configs = list(configurations(matrix, args.variants, args.resolutions, settings))
+    if len(configs) != 1:
+        raise ValueError('Evaluation requires exactly one model and resolution')
+    pairs = [(row['product'], record['prediction']) for row, record in zip(rows, records)]
+    targets = [(product, pred) for product, pred in pairs if pred['status'] == 'pending']
+    plan = []
+    for name, config in configs:
+        jobs = []
+        for product, original in targets:
+            images = [str(Path(settings['dataset']) / path) for path in product['images']]
+            prompt = build_prompt(original, product, images)
+            context = {}
+            prompt['generation_config'].update(
+                thinkingConfig={'thinkingLevel': config['thinking_level']},
+                mediaResolution=config['media_resolution'])
+            if 'temperature' in config:
+                prompt['generation_config']['temperature'] = config['temperature']
+            for part in prompt['parts']:
+                if 'local_image_path' in part and not Path(part['local_image_path']).is_file():
+                    raise FileNotFoundError(part['local_image_path'])
+            jobs.append((original, prompt, context))
+        plan.append((name, config, jobs))
+
+    folder = args.output / 'llm'
+    manifest = dict(product_ids=[prod['product_id'] for prod, _ in pairs],
+                    configurations=dict(configs))
+    save_once(folder / 'manifest.json', manifest, 'configuration or selection')
+    for name, _, jobs in plan:
+        for original, prompt, context in jobs:
+            path = folder / name / 'prompts' / (original['product_id'] + '.json')
+            save_once(path, dict(prompt=prompt, context=context), 'prompt')
+    return plan
+
+
+def spent(folder):
+    return sum(read_json(p)['accounted_usd'] for p in folder.glob('*/requests/*_attempt_*.json'))
+
+
+def execute(output, plan):
+    root = output / 'llm'
+    for name, config, jobs in plan:
+        folder = root / name
+        # The configured budget covers every variant in this run.
+        client = ExtractionClient(config.copy(), folder / 'requests')
+        client.config['budget_usd'] -= spent(root) - client.spent()
+        results = []
+        for original, prompt, context in jobs:
             pid = original['product_id']
-            prior = sorted(client.folder.glob(f'{pid}_attempt_*.json'), key=lambda p:int(p.stem.rsplit('_',1)[-1]))
-            saved = json.loads(prior[-1].read_text()) if prior else {}
-            if saved.get('status') in ('invalid_response', 'transport_uncertain'):
-                result = evaluate(row, original, None, saved, saved.get('error', saved['status']))
-            else:
-                try:
-                    parsed, attempt = client.generate(pid, prompt, dict(neighbors=[], references_enabled=False))
-                    result = evaluate(row, original, parsed, attempt)
-                except APIError as error:
-                    paths = sorted(client.folder.glob(f'{pid}_attempt_*.json'), key=lambda p:int(p.stem.rsplit('_',1)[-1]))
-                    attempt = json.loads(paths[-1].read_text()) if paths else {}
-                    if attempt.get('status') not in ('invalid_response', 'transport_uncertain'):
-                        write_json(output/'llm/error.json', dict(product_id=pid, error=str(error)))
-                        raise
-                    result = evaluate(row, original, None, attempt, str(error))
-            results.append(result)
-            write_json(output/'llm/products.json', results)
-            print(f'LLM: {len(results)}/{len(jobs)} {pid}', flush=True)
-    finally:
-        summary = summarize(results, len(jobs), client.spent())
-        summary['complete'] = len(results) == len(jobs)
-        write_json(output / 'llm/summary.json', summary)
-        write_json(output / 'summary.json', dict(
-            mode='online', variants={'lite_low_medium': summary},
-            accounted_usd=summary['accounted_usd'], budget_usd=config['budget_usd'],
-            complete=summary['complete']))
+            parsed, attempt = client.generate(pid, prompt, context)
+            results.append(product_result(original, parsed, attempt))
+            print(f'{name}: {len(results)}/{len(jobs)} {pid} {attempt["status"]}', flush=True)
+        # Each paid attempt is already checkpointed by the client.
+        write_json(folder / 'products.json', results)
 
 
 def parse_args(description):
     parser = argparse.ArgumentParser(description=description)
-    parser.add_argument('--output', type=Path, default=DEFAULT_OUTPUT, help='Evaluation run directory')
-    parser.add_argument('--budget-usd', type=float, default=2.)
-    parser.add_argument('--execute', action='store_true', help='Allow paid LLM calls for the prepared products')
-    args = parser.parse_args()
-    if not 0 < args.budget_usd < float('inf'):
-        parser.error('Budget must be positive and finite')
-    return args
+    add_dataset_args(parser)
+    parser.set_defaults(variants_file=BASE / 'config/variants.json', variants=None, resolutions=None)
+    parser.add_argument('--budget-usd', type=float, help='Override the total budget from extraction.yaml')
+    parser.add_argument('--execute', action='store_true', help='Allow paid API calls')
+    return parser.parse_args()
 
 
-def run(args, jobs, config):
-    if args.execute:
-        execute(args.output, jobs, config)
-    else:
-        print(f'Prepared {len(jobs)} LLM prompts. No API requests made.')
+def run(args, *, extract_keywords=False):
+    with run_lock(args.output):
+        rows = load_dataset(args.dataset)
+        if extract_keywords:
+            records = keywords.save(args.output, rows)
+        else:
+            records = keywords.load_keyword_output(args.output, rows)
+        plan = prepare(args, rows, records)
+        if args.execute:
+            execute(args.output, plan)
+        else:
+            print(f'Prepared {sum(len(jobs) for _, _, jobs in plan)} calls. No API calls made.')
 
 
 def main():
-    args = parse_args(__doc__)
-    rows = load_dataset()
-    keywords = load_keyword_output(args.output, rows)
-    jobs, config = prepare(args.output, args.budget_usd, rows, keywords)
-    run(args, jobs, config)
+    run(parse_args(__doc__))
 
 
 if __name__ == '__main__':

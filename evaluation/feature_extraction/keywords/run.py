@@ -1,43 +1,53 @@
-"""Evaluate keyword extraction on the fixed sample without calling an API."""
+"""Extract and save deterministic features without calling an API."""
 import argparse
-from pathlib import Path
 
-from .engine import load_config, extract_product
+from .engine import extract_product, load_config
 from ..schema import load_schemas
-from ..shared.common import BASE, DEFAULT_OUTPUT, checks, load_dataset, metrics, read_json
-from ..shared.storage import write_json
+from ..shared.common import BASE, add_dataset_args, load_dataset, read_json, run_lock, save_once
 
 
 def keyword_results(rows):
     schemas, _ = load_schemas()
     rules, _ = load_config(BASE / 'keywords/definitions', schemas)
-    results = []
+    records = []
     for row in rows:
-        product = row['product']; key = product['section'], product['category']
-        predicted = extract_product(product, rules[key], schemas[key])
-        results.append(dict(product_id=product['product_id'], category=product['category'],
-            prediction=predicted, checks=checks(row['annotation']['features'], predicted['features'],
-                                               schemas[key], predicted['feature_metadata'])))
-    return results
+        product = row['product']
+        key = product['section'], product['category']
+        prediction = extract_product(product, rules[key], schemas[key])
+        records.append(dict(product_id=product['product_id'], category=product['category'],
+                            prediction=prediction))
+    return records
 
 
-def save(output, keywords):
+def save(output, rows):
+    records = keyword_results(rows)
+    save_once(output / 'keywords/products.json', records, 'keyword predictions')
+    return records
+
+
+def load_keyword_output(output, rows):
     path = output / 'keywords/products.json'
-    if (output / 'manifest.json').exists() and path.exists() and read_json(path) != keywords:
-        raise ValueError('Saved keyword predictions differ. Use --output with a new directory.')
-    summary = dict(products=len(keywords), metrics=metrics(keywords),
-                   excluded=sum(r['prediction']['status'] == 'excluded' for r in keywords))
-    write_json(path, keywords)
-    write_json(output / 'keywords/summary.json', summary)
+    if not path.is_file():
+        raise ValueError(f'Run keywords.run first with --output {output}')
+    records = read_json(path)
+    if len(records) != len(rows):
+        raise ValueError('Keyword sample size mismatch')
+    for row, record in zip(rows, records):
+        product = row['product']
+        prediction = record['prediction']
+        if (record['product_id'] != product['product_id'] or record['category'] != product['category']
+                or any(prediction[k] != product[k] for k in ('product_id', 'category', 'section'))):
+            raise ValueError('Keyword product identity or order mismatch')
+    return records
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, default=DEFAULT_OUTPUT, help='Evaluation run directory')
+    add_dataset_args(parser)
     args = parser.parse_args()
-    keywords = keyword_results(load_dataset())
-    save(args.output, keywords)
-    print(f'Saved {len(keywords)} products to {args.output / "keywords"}')
+    with run_lock(args.output):
+        records = save(args.output, load_dataset(args.dataset))
+    print(f'Saved {len(records)} products to {args.output / "keywords/products.json"}')
 
 
 if __name__ == '__main__':
