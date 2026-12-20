@@ -26,11 +26,6 @@ def stage_metrics(call):
             **(getattr(call, "metrics", None) or {})}
 
 
-def cost_before_cache(stages):
-    return sum(stage.get("cost", {}).get("total_without_cache_discount_usd", stage["cost_usd"])
-               for stage in stages)
-
-
 def jev_metrics(raw, elapsed, cost):
     tokens = raw["input_tokens"]
     output = raw.get("output_tokens")

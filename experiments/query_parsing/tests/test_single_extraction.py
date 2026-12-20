@@ -123,6 +123,27 @@ class SingleExtractionTests(unittest.TestCase):
                     self.assertIn("Outside", stage["error"])
             self.assertEqual(post.call_count, 2)
 
+    def test_changed_dataset_requires_fresh_before_overwriting_checkpoint(self):
+        rows = load_dataset_rows()[:1]
+        with tempfile.TemporaryDirectory() as tmp, patch(
+            "experiments.query_parsing.benchmark.run.load_dataset_rows", return_value=rows
+        ), patch("experiments.query_parsing.benchmark.run.CerebrasClient") as client:
+            path = Path(tmp) / "run.json"
+            client.return_value.extract_single.return_value.parsed = {"category": None, "filters": [], "residual": []}
+            call = client.return_value.extract_single.return_value
+            call.latency_seconds, call.cost_usd, call.metrics = 0.1, 0.001, {}
+            options = dict(configs=["single_stage_qwen"], output_path=path)
+            run_benchmark(**options)
+            original = path.read_bytes()
+            rows[0]["expected"] = {"category": None, "filters": [], "residual": []}
+            with self.assertRaisesRegex(ValueError, "--fresh"):
+                run_benchmark(**options)
+            self.assertEqual(path.read_bytes(), original)
+            client.return_value.extract_single.assert_called_once()
+            run_benchmark(**options, fresh=True)
+            self.assertNotEqual(path.read_bytes(), original)
+            self.assertFalse(path.with_suffix(".json.tmp").exists())
+
     def test_single_only_benchmark_and_resume(self):
         loader = patch("experiments.query_parsing.benchmark.run.load_dataset_rows", return_value=load_dataset_rows()[:1])
         loader.start()

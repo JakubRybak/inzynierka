@@ -31,7 +31,7 @@ def load_dataset_rows(dataset=None):
         with (DATASETS / f"{name}.csv").open(encoding="utf-8", newline="") as stream:
             for line, row in enumerate(csv.DictReader(stream), 2):
                 query = row["query"]
-                key = " ".join(query.casefold().split())
+                key = normalize_query(query)
                 if not key or key in seen:
                     raise ValueError(f"{name}:{line}: empty or duplicate query")
                 seen.add(key)

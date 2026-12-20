@@ -3,77 +3,42 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 
-from ..clients.metrics import cost_before_cache, stage_metrics
+from ..clients.metrics import stage_metrics
 from ..clients.jev import JevClient, category_payload
 from ..clients.llm import CerebrasClient, InvalidModelResponse
 from ..core.catalog import load_query_catalog
 from .dataset import load_dataset_rows
-from .evaluate import evaluate_predictions
+
+RESULTS_DIR = Path(__file__).resolve().parents[1] / "results"
 
 
-def score_case(row):
-    stages = row["stages"]
-    category = stages["category"]
-    label = category["category"]
-    extraction = stages["two_stage_loose_qwen"] if label is not None else {}
-    invalid = extraction.get("status") == "invalid_response"
-    t1 = category["latency_seconds"]
-    t2 = extraction.get("latency_seconds", 0.0)
-    cost = category["cost_usd"] + extraction.get("cost_usd", 0.0)
-    return {
-        "query": row["query"],
-        "expected": row["expected"],
-        "admissible": not invalid,
-        "predicted": {
-            "category": "__invalid_response__" if invalid else label,
-            "filters": extraction.get("filters", []),
-            "residual": extraction.get("residual", []),
-        },
-        "step1_latency_seconds": 0.0 if invalid else t1,
-        "step2_1_latency_seconds": 0.0,
-        "step2_llm_latency_seconds": 0.0 if invalid else t2,
-        "total_latency_seconds": t1 + t2 if invalid else round(t1 + t2, 4),
-        "total_cost_usd": cost,
-        "total_without_cache_discount_usd": cost_before_cache(stages.values()),
-    }
-
-
-def run_benchmark(*, dataset_path: Path, output_path: Path, budget_usd: float, fresh: bool = False):
-    sample_rows = load_dataset_rows(dataset_path)
-    target_dataset = dataset_path.resolve()
+def run_benchmark(*, dataset=None, output_path=None, budget_usd=None, fresh=False):
+    sample_rows = load_dataset_rows(dataset)
+    dataset_name = dataset or "all"
+    if output_path is None:
+        output_path = RESULTS_DIR / f"benchmark_{dataset_name}.json"
+    if budget_usd is None:
+        budget_usd = max(0.20, round(len(sample_rows) * 0.0035, 3))
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        dataset_rel = str(target_dataset.relative_to(Path(__file__).resolve().parents[3]))
-    except ValueError:
-        dataset_rel = str(target_dataset)
-
+    state = {
+        "schema_version": 2,
+        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        "dataset": dataset_name,
+        "sample_size": len(sample_rows),
+        "selected_configs": ["two_stage_loose_qwen"],
+        "queries": [dict(index=i, **row, stages={}) for i, row in enumerate(sample_rows)],
+    }
     if output_path.exists() and not fresh:
-        state = json.loads(output_path.read_text(encoding="utf-8"))
-        saved = [(r["query"], r["expected"]) for r in state["queries"]]
-        current = [(r["query"], r["expected"]) for r in sample_rows]
-        if saved != current or state["selected_configs"] != ["two_stage_loose_qwen"]:
-            raise ValueError("Checkpoint does not match the two_stage_loose_qwen evaluation sample. Use --fresh to start over.")
-        state["dataset"] = dataset_rel
-    else:
-        state = {
-            "timestamp_utc": datetime.now(timezone.utc).isoformat(),
-            "dataset": dataset_rel,
-            "sample_size": len(sample_rows),
-            "seed": None,
-            "selected_configs": ["two_stage_loose_qwen"],
-            "queries": [
-                {
-                    "index": idx,
-                    "query": row["query"],
-                    "language": row["language"],
-                    "source": row["source"],
-                    "expected": row["expected"],
-                    "stages": {},
-                }
-                for idx, row in enumerate(sample_rows)
-            ],
-            "summaries": {},
-        }
+        saved = json.loads(output_path.read_text(encoding="utf-8"))
+        keys = ("schema_version", "dataset", "sample_size", "selected_configs")
+        if (any(saved.get(key) != state[key] for key in keys)
+                or len(saved["queries"]) != len(sample_rows)
+                or any(any(old.get(k) != value for k, value in row.items())
+                       for old, row in zip(saved["queries"], sample_rows))):
+            raise ValueError("Checkpoint does not match the evaluation dataset. Use --fresh to start over.")
+        state["timestamp_utc"] = saved["timestamp_utc"]
+        for row, old in zip(state["queries"], saved["queries"]):
+            row["stages"] = old["stages"]
 
     def save_state():
         temporary = output_path.with_suffix(".json.tmp")
@@ -119,13 +84,5 @@ def run_benchmark(*, dataset_path: Path, output_path: Path, budget_usd: float, f
             save_state()
             print(f"Qwen {row['index'] + 1}/{len(queries)}", flush=True)
 
-    cases = [score_case(row) for row in queries]
-    summary = evaluate_predictions(cases)
-    valid = sum(case["admissible"] for case in cases)
-    summary["admissibility"] = {
-        "valid": valid, "invalid": len(cases) - valid,
-        "valid_pct": round(100 * valid / len(cases), 1),
-    }
-    state["summaries"] = {"two_stage_loose_qwen": summary}
     save_state()
     return state

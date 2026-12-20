@@ -1,25 +1,59 @@
-"""Read the fixed, annotated evaluation CSV without resampling."""
+"""Read the fixed English and Polish benchmarks in CSV order."""
 import csv
 import json
 from pathlib import Path
-import unicodedata
 
 from ..clients import llm
 from ..clients.jev import category_payload, normalize_query
-from ..core.catalog import load_query_catalog
+from ..core.catalog import load_query_catalog, validate_response
+
+DATASETS = Path(__file__).parent / "datasets"
+NAMES = ("en_simple", "en_complex", "pl_simple", "pl_complex")
 
 
-def load_dataset_rows(dataset_path: Path) -> list[dict]:
-    with dataset_path.open(encoding="utf-8", newline="") as stream:
-        rows = list(csv.DictReader(stream))
-    identities = set()
-    for row in rows:
-        normalized = unicodedata.normalize("NFC", row["query"]).casefold()
-        identities.add(" ".join(normalized.split()))
-        row["expected"] = json.loads(row.pop("expected_output"))
-    if len(rows) != 100 or len(identities) != 100:
-        raise ValueError("Expected 100 distinct evaluation queries")
-    assert_no_data_leakage(rows, load_query_catalog())
+def complexity(query, expected):
+    values = sum(len(f["values"]) if "values" in f else 1 for f in expected["filters"])
+    if len(query.split()) <= 4 and values <= 1 and len(expected["residual"]) <= 1:
+        return "simple"
+    return "complex"
+
+
+def load_dataset_rows(dataset=None):
+    if dataset is not None and dataset not in NAMES:
+        raise ValueError(f"Unknown dataset: {dataset}")
+    catalog = load_query_catalog()
+    rows = []
+    seen = set()
+    for name in (dataset,) if dataset else NAMES:
+        language, level = name.split("_")
+        amazon = "amazon_esci" if language == "en" else "amazon_esci_translated"
+        remaining = {(category, source) for category in [*catalog, None]
+                     for source in (amazon, "synthetic")}
+        with (DATASETS / f"{name}.csv").open(encoding="utf-8", newline="") as stream:
+            for line, row in enumerate(csv.DictReader(stream), 2):
+                query = row["query"]
+                key = normalize_query(query)
+                if not key or key in seen:
+                    raise ValueError(f"{name}:{line}: empty or duplicate query")
+                seen.add(key)
+                expected = json.loads(row["expected_output"])
+                category = expected["category"]
+                pair = (category, row["source"])
+                if pair not in remaining:
+                    raise ValueError(f"{name}:{line}: unexpected or repeated category/source {pair}")
+                remaining.remove(pair)
+                output = {k: v for k, v in expected.items() if k != "category"}
+                if category is not None:
+                    validate_response(output, category, catalog)
+                elif output != {"filters": [], "residual": []}:
+                    raise ValueError(f"{name}:{line}: invalid out-of-scope answer")
+                if complexity(query, expected) != level:
+                    raise ValueError(f"{name}:{line}: incorrect complexity for {query!r}")
+                rows.append(dict(query=query, expected=expected, language=language,
+                                 complexity=level, source=row["source"]))
+        if remaining:
+            raise ValueError(f"{name}: missing category/source pairs: {remaining}")
+    assert_no_data_leakage(rows, catalog)
     return rows
 
 

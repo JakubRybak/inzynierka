@@ -63,51 +63,34 @@ def run_benchmark(
     )
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    state: Optional[Dict[str, Any]] = None
+    state = {
+        "schema_version": 2,
+        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        "dataset": dataset_name,
+        "sample_size": len(rows),
+        "selected_configs": selected_configs,
+        "queries": [dict(index=i, **row, stages={}) for i, row in enumerate(rows)],
+    }
     if output_path.exists() and not fresh:
-        loaded = json.loads(output_path.read_text(encoding="utf-8"))
-        loaded_queries = loaded.get("queries", [])
-        saved_cases = [(q["query"], q["expected"]) for q in loaded_queries]
-        current_cases = [(r["query"], r["expected"]) for r in rows]
-        if saved_cases == current_cases and loaded.get("dataset") == dataset_name:
-            if loaded.get("schema_version") != 2 and any(key in row["stages"]
-                   for row in loaded_queries for key in ("two_stage_qwen", "two_stage_gpt_oss")):
-                raise ValueError("Legacy two-stage checkpoint. Use a new output file or --fresh.")
-            state = loaded
-            state.pop("summaries", None)
-            state["schema_version"] = 2
-            state["dataset"] = dataset_name
-            state["selected_configs"] = selected_configs
-            print(f"Resuming from existing checkpoint: {output_path}", flush=True)
-        else:
-            print(
-                f"Existing file {output_path} has a different queries or expected outputs; initializing new state.",
-                flush=True,
-            )
-
-    if state is None:
-        state = {
-            "schema_version": 2,
-            "timestamp_utc": datetime.now(timezone.utc).isoformat(),
-            "dataset": dataset_name,
-            "sample_size": len(rows),
-            "selected_configs": selected_configs,
-            "queries": [
-                {
-                    "index": idx,
-                    "query": row["query"],
-                    "language": row["language"],
-                    "complexity": row["complexity"],
-                    "source": row["source"],
-                    "expected": row["expected"],
-                    "stages": {},
-                }
-                for idx, row in enumerate(rows)
-            ],
-        }
+        saved = json.loads(output_path.read_text(encoding="utf-8"))
+        if saved.get("schema_version") != 2:
+            raise ValueError("Legacy or incompatible checkpoint. Use a new output file or --fresh.")
+        # Additional configurations can reuse completed stages for the same dataset.
+        keys = ("dataset", "sample_size")
+        if (any(saved.get(key) != state[key] for key in keys)
+                or len(saved["queries"]) != len(rows)
+                or any(any(old.get(k) != value for k, value in row.items())
+                       for old, row in zip(saved["queries"], rows))):
+            raise ValueError("Checkpoint does not match the benchmark dataset. Use --fresh to start over.")
+        print(f"Resuming from existing checkpoint: {output_path}", flush=True)
+        state["timestamp_utc"] = saved["timestamp_utc"]
+        for row, old in zip(state["queries"], saved["queries"]):
+            row["stages"] = old["stages"]
 
     def save_state() -> None:
-        output_path.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        temporary = output_path.with_suffix(".json.tmp")
+        temporary.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        temporary.replace(output_path)
 
     queries = state["queries"]
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import threading
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence
 
-from .clients.metrics import cost_before_cache, stage_metrics
+from .clients.metrics import stage_metrics
 
 if TYPE_CHECKING:
     from .clients.jev import JevClient
@@ -325,7 +325,10 @@ class QueryParser:
         if include_meta:
             result["_meta"] = {
                 "stages": stages,
-                "total_without_cache_discount_usd": cost_before_cache(stages.values()),
+                "total_without_cache_discount_usd": sum(
+                    stage.get("cost", {}).get("total_without_cache_discount_usd", stage["cost_usd"])
+                    for stage in stages.values()
+                ),
                 "config": canon,
                 "label": spec["label"],
                 "category_latency_seconds": assembled["step1_latency_seconds"],
