@@ -3,7 +3,7 @@ import argparse
 from pathlib import Path
 
 from .benchmark.dataset import load_dataset_rows
-from .benchmark.run import assert_no_data_leakage, run_benchmark
+from .benchmark.run import run_benchmark
 
 BASE = Path(__file__).resolve().parent
 
@@ -15,7 +15,7 @@ def main():
     args = parser.parse_args()
     dataset = BASE / 'benchmark' / 'test_100_seed42.csv'
     if not args.execute:
-        assert_no_data_leakage(load_dataset_rows(dataset))
+        load_dataset_rows(dataset)
         print('Validated 100 queries. No API requests made.')
         return
     run_benchmark(dataset_path=dataset, budget_usd=1., fresh=args.fresh,

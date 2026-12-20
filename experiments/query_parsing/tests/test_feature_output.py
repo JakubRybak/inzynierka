@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from experiments.query_parsing.benchmark.dataset import load_dataset_rows
 from experiments.query_parsing.benchmark.run import run_benchmark
 from experiments.query_parsing.clients.jev import JevCallResult
 from experiments.query_parsing.clients.llm import (
@@ -93,6 +94,9 @@ class FeatureOutputTests(unittest.TestCase):
                     client.extract_features("black tee", self.category, self.catalog)
 
     def test_shared_classification_separate_results_and_resume(self):
+        loader = patch("experiments.query_parsing.benchmark.run.load_dataset_rows", return_value=load_dataset_rows()[:1])
+        loader.start()
+        self.addCleanup(loader.stop)
         with TemporaryDirectory() as folder, patch("experiments.query_parsing.benchmark.run.JevClient") as jev, \
                 patch.object(CerebrasClient, "warmup_full"), patch.object(CerebrasClient, "_post_structured") as post, \
                 patch("experiments.query_parsing.clients.llm.load_cerebras_key", return_value="offline"):
@@ -103,7 +107,7 @@ class FeatureOutputTests(unittest.TestCase):
             target = Path(folder) / "results.json"
             configs = ["two_stage_gpt_oss", "two_stage_loose_gpt_oss"]
             for _ in range(2):
-                state = run_benchmark(configs=configs, size=1, output_path=target)
+                state = run_benchmark(configs=configs, output_path=target)
                 self.assertEqual(set(state["queries"][0]["stages"]), {"category", *configs})
             self.assertEqual(jev.return_value.call.call_count, 1)
             self.assertEqual(post.call_count, 2)
@@ -112,4 +116,4 @@ class FeatureOutputTests(unittest.TestCase):
             del state["schema_version"]
             target.write_text(json.dumps(state))
             with self.assertRaisesRegex(ValueError, "Legacy"):
-                run_benchmark(configs=configs, size=1, output_path=target)
+                run_benchmark(configs=configs, output_path=target)

@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from experiments.query_parsing.benchmark.dataset import load_dataset_rows
 from experiments.query_parsing.benchmark.run import run_benchmark
 from experiments.query_parsing.clients.jev import category_payload
 from experiments.query_parsing.clients.llm import CerebrasClient, build_single_system_prompt
@@ -102,29 +103,40 @@ class SingleExtractionTests(unittest.TestCase):
             self.assertEqual(post.call_count, 2)
 
     def test_invalid_response_is_saved_and_resume_does_not_repeat_it(self):
+        loader = patch("experiments.query_parsing.benchmark.run.load_dataset_rows", return_value=load_dataset_rows()[:2])
+        loader.start()
+        self.addCleanup(loader.stop)
         with tempfile.TemporaryDirectory() as tmp, patch.dict("os.environ", {"CEREBRAS_API_KEY": "test"}), patch.object(
             CerebrasClient, "_post_structured"
         ) as post:
             post.return_value = ({"category": "outside", "filters": [], "residual": ["invalid"]}, 0.5, {})
             path = Path(tmp) / "result.json"
             for _ in range(2):
-                result = run_benchmark(configs=["single_stage_qwen"], size=2, output_path=path)
-                summary = result["summaries"]["single_stage_qwen"]
-                self.assertEqual(summary["admissibility"]["invalid"], 2)
-                self.assertEqual(summary["full_query_exact"], 0)
+                result = run_benchmark(configs=["single_stage_qwen"], output_path=path)
+                self.assertNotIn("summaries", result)
+                self.assertNotIn("summaries", json.loads(path.read_text()))
+                self.assertEqual(len(result["queries"]), 2)
                 for query in result["queries"]:
                     stage = query["stages"]["single_stage_qwen"]
+                    self.assertEqual(stage["status"], "invalid_response")
                     self.assertEqual(stage["raw_response"]["residual"], ["invalid"])
                     self.assertIn("Outside", stage["error"])
             self.assertEqual(post.call_count, 2)
 
     def test_single_only_benchmark_and_resume(self):
+        loader = patch("experiments.query_parsing.benchmark.run.load_dataset_rows", return_value=load_dataset_rows()[:1])
+        loader.start()
+        self.addCleanup(loader.stop)
         with tempfile.TemporaryDirectory() as tmp, patch.dict("os.environ", {"CEREBRAS_API_KEY": "test"}), patch(
             "experiments.query_parsing.benchmark.run.JevClient", side_effect=AssertionError
         ), patch.object(CerebrasClient, "_post_structured") as post:
             post.side_effect = lambda *args: ({"category": "outside", "filters": [], "residual": []}, 0.5, {})
             configs = ["single_stage_qwen", "single_stage_gpt_oss"]
             for _ in range(2):
-                result = run_benchmark(configs=configs, size=1, output_path=Path(tmp) / "run.json")
-                self.assertEqual(set(result["summaries"]), set(configs))
+                result = run_benchmark(configs=configs, output_path=Path(tmp) / "run.json")
+                self.assertNotIn("summaries", result)
+                self.assertEqual(set(result["queries"][0]["stages"]), set(configs))
+                if _ == 0:
+                    checkpoint = dict(result, summaries={"old": {}})
+                    (Path(tmp) / "run.json").write_text(json.dumps(checkpoint))
             self.assertEqual(post.call_count, 2)

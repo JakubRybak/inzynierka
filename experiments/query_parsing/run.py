@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from .benchmark.dataset import QUERIES, parse_size
+from .benchmark.dataset import NAMES
 from .benchmark.run import run_benchmark
 from .parser import CONFIGS
 
@@ -17,34 +17,13 @@ def main() -> None:
         help=f"Configurations to benchmark (default: all). Choices: {', '.join(CONFIGS.keys())}",
     )
     parser.add_argument(
-        "--dataset",
-        type=Path,
-        default=QUERIES,
-        help="Path to test dataset directory or .csv/.jsonl/.json file (default: experiments/query_parsing/benchmark/queries)",
-    )
-    parser.add_argument(
-        "--size",
-        type=parse_size,
-        default=30,
-        help="Stratified sample size or 'all' (default: 30)",
-    )
-    parser.add_argument(
-        "--all-queries",
-        action="store_true",
-        help="Run all queries from --dataset without sampling (equivalent to --size all)",
-    )
-    parser.add_argument("--seed", type=int, default=42, help="Random seed for sampling (default: 42)")
-    parser.add_argument(
-        "--category",
-        action="append",
-        default=None,
-        help="Restrict benchmark to specific category(ies). Can be repeated.",
+        "--dataset", choices=NAMES, help="Run one complete dataset (default: both).",
     )
     parser.add_argument(
         "--budget-usd",
         type=float,
         default=None,
-        help="Max Jev budget in USD (default: auto-scaled based on sample size)",
+        help="Max Jev budget in USD (default: auto-scaled based on query count)",
     )
     parser.add_argument(
         "--output",
@@ -52,7 +31,7 @@ def main() -> None:
         dest="output",
         type=Path,
         default=None,
-        help="Path to output JSON checkpoint/results file (default: experiments/query_parsing/results/benchmark_<size>_seed<seed>.json)",
+        help="Path to output JSON checkpoint/results file (default: experiments/query_parsing/results/benchmark_<dataset>.json)",
     )
     parser.add_argument(
         "--fresh",
@@ -61,13 +40,9 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    effective_size = None if args.all_queries else args.size
     run_benchmark(
         configs=args.configs,
-        dataset_path=args.dataset,
-        size=effective_size,
-        seed=args.seed,
-        categories=args.category,
+        dataset=args.dataset,
         budget_usd=args.budget_usd,
         output_path=args.output,
         fresh=args.fresh,

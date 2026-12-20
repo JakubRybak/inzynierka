@@ -1,13 +1,21 @@
 """Check the frozen evaluation queries independently of saved predictions."""
 import unittest
+from unittest.mock import patch
 
-from evaluation.query_parsing.benchmark.dataset import load_dataset_rows
-from evaluation.query_parsing.benchmark.run import assert_no_data_leakage
+from evaluation.query_parsing.benchmark.dataset import assert_no_data_leakage, load_dataset_rows
 from evaluation.query_parsing.core.catalog import load_query_catalog, validate_response
 from evaluation.query_parsing.run import BASE
 
 
 class DatasetTests(unittest.TestCase):
+    def test_prompt_overlap_matches_normalized_phrases_at_word_boundaries(self):
+        with patch("evaluation.query_parsing.benchmark.dataset._prompt_texts",
+                   return_value=["For a green sweatshirt, extract the color."]):
+            with self.assertRaisesRegex(ValueError, "Test queries found in prompts"):
+                assert_no_data_leakage([{"query": "GREEN-sweatshirt!"}], {})
+            assert_no_data_leakage([{"query": "shirt"}], {})
+
+
     @classmethod
     def setUpClass(cls):
         cls.rows = load_dataset_rows(BASE / "benchmark" / "test_100_seed42.csv")
@@ -19,9 +27,6 @@ class DatasetTests(unittest.TestCase):
         self.assertTrue(self.rows)
         self.assertTrue(all(row["query_id"] and row["query"].strip() for row in self.rows))
         self.assertEqual(len({row["query_id"] for row in self.rows}), len(self.rows))
-
-    def test_zero_overlap_between_few_shots_and_all_benchmark_queries(self):
-        assert_no_data_leakage(self.rows)
 
     def test_expected_filter_features_and_values_exist_in_schema(self):
         catalog = load_query_catalog()

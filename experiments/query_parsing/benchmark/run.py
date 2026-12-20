@@ -5,15 +5,14 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Any, Dict, Optional, Sequence, Set
 
-from ..clients.metrics import cost_before_cache, stage_metrics
+from ..clients.metrics import stage_metrics
 from ..clients.jev import (
     JevClient,
     category_payload,
     closed_features_payload,
     filters_from_answers,
-    normalize_query,
 )
 from ..clients.llm import (
     InvalidModelResponse,
@@ -21,32 +20,14 @@ from ..clients.llm import (
     VertexGeminiClient,
 )
 from ..core.catalog import load_query_catalog
-from ..core.few_shots import CATEGORY_FEW_SHOTS, PER_CATEGORY_FEW_SHOTS
 from ..parser import (
     CONFIGS,
-    assemble_stage_prediction,
     resolve_config_list,
-    resolve_config_name,
 )
-from .dataset import QUERIES, load_dataset_rows
-from .evaluate import evaluate_predictions
+from .dataset import load_dataset_rows
 
 HERE = Path(__file__).resolve().parent
 RESULTS_DIR = HERE.parent / "results"
-
-
-def assert_no_data_leakage(sample_rows: Sequence[Dict[str, Any]]) -> None:
-    few_shot_queries = {normalize_query(item["query"]) for item in CATEGORY_FEW_SHOTS}
-    for cat_shots in PER_CATEGORY_FEW_SHOTS.values():
-        for item in cat_shots:
-            few_shot_queries.add(normalize_query(item["query"]))
-    overlaps = [
-        row["query"]
-        for row in sample_rows
-        if normalize_query(row["query"]) in few_shot_queries
-    ]
-    if overlaps:
-        raise ValueError(f"Data leakage detected! Test queries overlap with few-shots: {overlaps}")
 
 
 def required_stages_for_configs(selected_configs: Sequence[str]) -> Set[str]:
@@ -60,10 +41,7 @@ def required_stages_for_configs(selected_configs: Sequence[str]) -> Set[str]:
 def run_benchmark(
     *,
     configs: Optional[Sequence[str]] = None,
-    dataset_path: Optional[Path] = None,
-    size: Optional[int] = 30,
-    seed: int = 42,
-    categories: Optional[Sequence[str]] = None,
+    dataset: Optional[str] = None,
     budget_usd: Optional[float] = None,
     output_path: Optional[Path] = None,
     fresh: bool = False,
@@ -73,44 +51,32 @@ def run_benchmark(
     needed_stages = required_stages_for_configs(selected_configs)
 
     catalog = load_query_catalog()
-    target_dataset = (dataset_path or QUERIES).resolve()
-    sample_rows = load_dataset_rows(
-        dataset_path=target_dataset,
-        size=size,
-        seed=seed,
-        categories=categories,
-    )
-    assert_no_data_leakage(sample_rows)
-
+    rows = load_dataset_rows(dataset)
+    dataset_name = dataset or "all"
     if output_path is None:
-        size_label = "all" if size is None else str(size)
-        output_path = RESULTS_DIR / f"benchmark_{size_label}_seed{seed}.json"
+        output_path = RESULTS_DIR / f"benchmark_{dataset_name}.json"
 
     effective_budget = (
         budget_usd
         if budget_usd is not None
-        else max(0.20, round(len(sample_rows) * 0.0035, 3))
+        else max(0.20, round(len(rows) * 0.0035, 3))
     )
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        dataset_rel = str(target_dataset.relative_to(HERE.parents[2]))
-    except ValueError:
-        dataset_rel = str(target_dataset)
-
     state: Optional[Dict[str, Any]] = None
     if output_path.exists() and not fresh:
         loaded = json.loads(output_path.read_text(encoding="utf-8"))
         loaded_queries = loaded.get("queries", [])
         saved_cases = [(q["query"], q["expected"]) for q in loaded_queries]
-        current_cases = [(r["query"], r["expected"]) for r in sample_rows]
-        if saved_cases == current_cases:
+        current_cases = [(r["query"], r["expected"]) for r in rows]
+        if saved_cases == current_cases and loaded.get("dataset") == dataset_name:
             if loaded.get("schema_version") != 2 and any(key in row["stages"]
                    for row in loaded_queries for key in ("two_stage_qwen", "two_stage_gpt_oss")):
                 raise ValueError("Legacy two-stage checkpoint. Use a new output file or --fresh.")
             state = loaded
+            state.pop("summaries", None)
             state["schema_version"] = 2
-            state["dataset"] = dataset_rel
+            state["dataset"] = dataset_name
             state["selected_configs"] = selected_configs
             print(f"Resuming from existing checkpoint: {output_path}", flush=True)
         else:
@@ -123,22 +89,21 @@ def run_benchmark(
         state = {
             "schema_version": 2,
             "timestamp_utc": datetime.now(timezone.utc).isoformat(),
-            "dataset": dataset_rel,
-            "sample_size": len(sample_rows),
-            "seed": seed if size is not None else None,
+            "dataset": dataset_name,
+            "sample_size": len(rows),
             "selected_configs": selected_configs,
             "queries": [
                 {
                     "index": idx,
                     "query": row["query"],
                     "language": row["language"],
+                    "complexity": row["complexity"],
                     "source": row["source"],
                     "expected": row["expected"],
                     "stages": {},
                 }
-                for idx, row in enumerate(sample_rows)
+                for idx, row in enumerate(rows)
             ],
-            "summaries": {},
         }
 
     def save_state() -> None:
@@ -272,54 +237,5 @@ def run_benchmark(
                     }
                 save_state()
 
-    # 5. Assemble end-to-end predictions and evaluate selected configurations
-    clean_summaries: Dict[str, Any] = {}
-    for raw_k, val in state.get("summaries", {}).items():
-        try:
-            clean_summaries[resolve_config_name(raw_k)] = val
-        except ValueError:
-            pass
-
-    for canon in selected_configs:
-        cases: List[Dict[str, Any]] = []
-        for q in queries:
-            failed = [q["stages"][key] for key in CONFIGS[canon]["required_stages"]
-                      if q["stages"].get(key, {}).get("status") == "invalid_response"]
-            if failed:
-                stages = [q["stages"][key] for key in CONFIGS[canon]["required_stages"]
-                          if key in q["stages"]]
-                assembled = {
-                    "predicted": {"category": "__invalid_response__", "filters": [], "residual": []},
-                    "step1_latency_seconds": 0.0, "step2_1_latency_seconds": 0.0,
-                    "step2_llm_latency_seconds": 0.0,
-                    "total_latency_seconds": sum(stage["latency_seconds"] for stage in stages),
-                    "total_cost_usd": sum(stage["cost_usd"] for stage in stages),
-                }
-            else:
-                assembled = assemble_stage_prediction(q["stages"], canon)
-            cases.append(
-                {
-                    "total_without_cache_discount_usd": cost_before_cache(
-                        q["stages"][key] for key in CONFIGS[canon]["required_stages"] if key in q["stages"]
-                    ),
-                    "admissible": not failed,
-                    "query": q["query"],
-                    "expected": q["expected"],
-                    "predicted": assembled["predicted"],
-                    "step1_latency_seconds": assembled["step1_latency_seconds"],
-                    "step2_1_latency_seconds": assembled["step2_1_latency_seconds"],
-                    "step2_llm_latency_seconds": assembled["step2_llm_latency_seconds"],
-                    "total_latency_seconds": assembled["total_latency_seconds"],
-                    "total_cost_usd": assembled["total_cost_usd"],
-                }
-            )
-        clean_summaries[canon] = evaluate_predictions(cases)
-        valid_count = sum(case["admissible"] for case in cases)
-        clean_summaries[canon]["admissibility"] = {
-            "valid": valid_count, "invalid": len(cases) - valid_count,
-            "valid_pct": round(100 * valid_count / len(cases), 1) if cases else 0.0,
-        }
-
-    state["summaries"] = clean_summaries
     save_state()
     return state

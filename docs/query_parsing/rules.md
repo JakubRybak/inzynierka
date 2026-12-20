@@ -3,7 +3,6 @@
 ## Purpose and Language
 
 - Query parsing turns a shopping query into one product category, hard filters, and a list of residual concepts.
-- The benchmark contains approximately 95% English queries and 5% Polish queries.
 - Category, feature, and value names follow the [taxonomy](../catalog/categories_and_features.md). Filters reflect requirements expressed in the query.
 
 ## Category

@@ -2,29 +2,13 @@
 from datetime import datetime, timezone
 import json
 from pathlib import Path
-from typing import Any, Dict, Sequence
 
 from ..clients.metrics import cost_before_cache, stage_metrics
-from ..clients.jev import JevClient, category_payload, normalize_query
+from ..clients.jev import JevClient, category_payload
 from ..clients.llm import CerebrasClient, InvalidModelResponse
 from ..core.catalog import load_query_catalog
-from ..core.few_shots import CATEGORY_FEW_SHOTS, PER_CATEGORY_FEW_SHOTS
 from .dataset import load_dataset_rows
 from .evaluate import evaluate_predictions
-
-
-def assert_no_data_leakage(sample_rows: Sequence[Dict[str, Any]]) -> None:
-    few_shot_queries = {normalize_query(item["query"]) for item in CATEGORY_FEW_SHOTS}
-    for cat_shots in PER_CATEGORY_FEW_SHOTS.values():
-        for item in cat_shots:
-            few_shot_queries.add(normalize_query(item["query"]))
-    overlaps = [
-        row["query"]
-        for row in sample_rows
-        if normalize_query(row["query"]) in few_shot_queries
-    ]
-    if overlaps:
-        raise ValueError(f"Data leakage detected! Test queries overlap with few-shots: {overlaps}")
 
 
 def score_case(row):
@@ -56,7 +40,6 @@ def score_case(row):
 
 def run_benchmark(*, dataset_path: Path, output_path: Path, budget_usd: float, fresh: bool = False):
     sample_rows = load_dataset_rows(dataset_path)
-    assert_no_data_leakage(sample_rows)
     target_dataset = dataset_path.resolve()
     output_path.parent.mkdir(parents=True, exist_ok=True)
     try:
