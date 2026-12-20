@@ -29,14 +29,14 @@ class BenchmarkTests(unittest.TestCase):
             timing = dict(latency_seconds=0.1, cost_usd=0.001)
             stages = {"category": dict(category=expected["category"], **timing)}
             if expected["category"] is not None:
-                stages["two_stage_qwen"] = dict(filters=expected["filters"], residual=expected["residual"], **timing)
+                stages["two_stage_loose_qwen"] = dict(filters=expected["filters"], residual=expected["residual"], **timing)
             queries.append(dict(index=i, query=row["query"], expected=expected, stages=stages))
-        self.output.write_text(json.dumps(dict(queries=queries, selected_configs=["two_stage_qwen"])))
+        self.output.write_text(json.dumps(dict(queries=queries, selected_configs=["two_stage_loose_qwen"])))
         with patch.object(run, "JevClient", side_effect=AssertionError), patch.object(
             run, "CerebrasClient", side_effect=AssertionError
         ):
             saved = self.evaluate()
-            self.assertEqual(saved["summaries"]["two_stage_qwen"]["full_query_exact"], len(rows))
+            self.assertEqual(saved["summaries"]["two_stage_loose_qwen"]["full_query_exact"], len(rows))
             self.assertEqual(self.evaluate(), saved)
             saved["queries"][0]["expected"] = {}
             self.output.write_text(json.dumps(saved))
@@ -59,9 +59,9 @@ class BenchmarkTests(unittest.TestCase):
                 "invalid", "bad response", 0.2
             )
             state = self.evaluate()
-            self.assertEqual(state["selected_configs"], ["two_stage_qwen"])
-            self.assertNotIn("two_stage_qwen", state["queries"][0]["stages"])
-            self.assertEqual(state["summaries"]["two_stage_qwen"]["admissibility"]["invalid"], 1)
+            self.assertEqual(state["selected_configs"], ["two_stage_loose_qwen"])
+            self.assertNotIn("two_stage_loose_qwen", state["queries"][0]["stages"])
+            self.assertEqual(state["summaries"]["two_stage_loose_qwen"]["admissibility"]["invalid"], 1)
             self.assertEqual(self.evaluate(), state)
             self.assertEqual(jev.return_value.call.call_count, 2)
             qwen.return_value.extract_full.assert_called_once()

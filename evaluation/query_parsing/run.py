@@ -1,4 +1,4 @@
-"""Evaluate the frozen two_stage_qwen pipeline on the saved 100-query dataset."""
+"""Evaluate the frozen two_stage_loose_qwen pipeline on the saved 100-query dataset."""
 import argparse
 from pathlib import Path
 

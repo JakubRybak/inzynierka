@@ -7,6 +7,18 @@ system_template: |-
   CLOSED-VOCABULARY FEATURES FOR {category_upper}
   {vocab_json}
 
+  {open_rules}
+
+  FEW-SHOT EXAMPLES
+  {examples_text}
+user_template: |-
+  Category: {category}
+  Already Extracted Catalog Filters: {jev_filters_json}
+  Query: {query}
+
+unsupported_lining: Keep the full lining requirement in residual, including any named lining fabric.
+
+open_rules: |-
   BRAND & PRICE RULES
   - Brand: {{"feature": "brand", "operator": "in" | "not_in", "values": ["<Brand>"]}}. Use conventional capitalization (e.g. 'Nike', 'Adidas', 'Calvin Klein', 'Levi’s', 'Under Armour', 'ASICS', 'Champion').
   - Price: {{"feature": "price", "operator": "max" | "min" | "around", "value": <number>}}.
@@ -24,12 +36,3 @@ system_template: |-
   - Named color shades must stay in residual: 'turquoise', 'navy', 'navy blue', 'sky blue', 'light blue', 'burgundy', 'maroon', 'olive', 'forest green', 'khaki', 'emerald', 'hot pink', 'fuchsia', 'coral', 'heather grey', 'charcoal', 'off-white', 'cream', 'ivory', 'camel', 'mustard', 'rust', 'lavender', 'lilac'. (Basic color names like 'black', 'white', 'blue', 'red', 'green', 'grey', 'pink', 'brown', 'yellow', 'purple', 'orange', 'beige' are omitted unless part of a detail phrase.)
   - Excluded shades ('not turquoise', 'not emerald') stay in residual.{feature_residual_lines}
   - Keep all unsupported concepts in residual: sizes ('2x', '3xl', '34 x 28', 'tall', 'plus', 'big and tall'), age/group ('boys', 'girls', 'kids', 'unisex'), fabric/construction details ('soft', 'lace', 'faux leather', 'vegan leather', 'PU leather', 'patent leather', 'faux fur', 'stretch', 'with pockets', 'quilted', 'ribbed', 'fleece'), occasions ('for hiking', 'for work', 'for summer'), and graphics/themes ('star wars', 'nirvana', 'vintage', 'boho').
-
-  FEW-SHOT EXAMPLES
-  {examples_text}
-user_template: |-
-  Category: {category}
-  Already Extracted Catalog Filters: {jev_filters_json}
-  Query: {query}
-
-unsupported_lining: Keep the full lining requirement in residual, including any named lining fabric.

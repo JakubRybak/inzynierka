@@ -87,10 +87,10 @@ class QueryParsingTests(unittest.TestCase):
         qwen.extract_full.return_value = LLMCallResult(
             {"filters": filters, "residual": residual}, 0.2, 0.002, "test-model", {}
         )
-        clients = {} if choice == "outside" else {CONFIGS["two_stage_qwen"]["model"]: qwen}
+        clients = {} if choice == "outside" else {CONFIGS["two_stage_loose_qwen"]["model"]: qwen}
         parser = QueryParser(catalog=self.catalog, jev_client=jev, cerebras_clients=clients)
         with patch("experiments.query_parsing.clients.llm.CerebrasClient") as factory:
-            result = parser.parse(query, config="two_stage_qwen", include_meta=True)
+            result = parser.parse(query, config="two_stage_loose_qwen", include_meta=True)
         factory.assert_not_called()
         jev.call.assert_called_once()
         self.assertEqual(jev.call.call_args.args[0]["state"]["CURRENT_QUERY"], query)
@@ -133,16 +133,16 @@ class QueryParsingTests(unittest.TestCase):
         self.assertAlmostEqual(meta["total_cost_usd"], 0.003)
 
     def test_config_resolution_and_required_stages(self) -> None:
-        self.assertEqual(resolve_config_name("two_stage_qwen"), "two_stage_qwen")
+        self.assertEqual(resolve_config_name("two_stage_loose_qwen"), "two_stage_loose_qwen")
         self.assertEqual(resolve_config_name("three_stage_qwen"), "three_stage_qwen")
         self.assertEqual(resolve_config_list(["all"]), list(CONFIGS.keys()))
         self.assertEqual(
-            resolve_config_list(["two_stage_qwen,three_stage_qwen", "three_stage_gpt_oss"]),
-            ["two_stage_qwen", "three_stage_qwen", "three_stage_gpt_oss"],
+            resolve_config_list(["two_stage_loose_qwen,three_stage_qwen", "three_stage_gpt_oss"]),
+            ["two_stage_loose_qwen", "three_stage_qwen", "three_stage_gpt_oss"],
         )
         self.assertEqual(
-            required_stages_for_configs(["two_stage_qwen"]),
-            {"category", "two_stage_qwen"},
+            required_stages_for_configs(["two_stage_loose_qwen"]),
+            {"category", "two_stage_loose_qwen"},
         )
         self.assertEqual(
             required_stages_for_configs(["three_stage_qwen"]),
@@ -160,11 +160,11 @@ class QueryParsingTests(unittest.TestCase):
             cerebras_clients={"qwen-3.8-27b": fake_llm, "gpt-oss-120b": fake_llm},
         )
 
-        res_full = parse_query("black nike tee for gym", config="two_stage_qwen", include_meta=True, parser=parser_inst)
+        res_full = parse_query("black nike tee for gym", config="two_stage_loose_qwen", include_meta=True, parser=parser_inst)
         self.assertEqual(res_full["category"], "T-shirts")
         self.assertEqual(len(res_full["filters"]), 2)
         self.assertEqual(res_full["residual"], ["for gym"])
-        self.assertEqual(res_full["_meta"]["config"], "two_stage_qwen")
+        self.assertEqual(res_full["_meta"]["config"], "two_stage_loose_qwen")
         self.assertAlmostEqual(res_full["_meta"]["total_latency_seconds"], 0.66, places=2)
 
         res_split = parse_query("black nike tee for gym", config="three_stage_qwen", include_meta=True, extractor=parser_inst)
@@ -183,5 +183,5 @@ class QueryParsingTests(unittest.TestCase):
             catalog=self.catalog,
             jev_client=_FakeJevClient("outside"),
         )
-        res_out = parse_query("iphone 16 charger", config="two_stage_qwen", parser=outside_parser)
+        res_out = parse_query("iphone 16 charger", config="two_stage_loose_qwen", parser=outside_parser)
         self.assertEqual(res_out, {"category": None, "filters": [], "residual": []})

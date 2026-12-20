@@ -27,7 +27,7 @@ filter_rules_template: |-
 
   SINGLE-CHOICE FEATURES
   Use 'in' for one value or alternatives and 'not_in' for explicit exclusions. This applies to {single_feats} and brand.
-  Use conventional brand capitalization (e.g. 'Nike', 'Adidas', 'Calvin Klein', 'Levi’s', 'Under Armour', 'ASICS'). 'Off-White' in 'by Off-White' is a brand; 'off-white' as a color is a shade (White + residual 'off-white').
+  {brand_rule}
   {multi_rules}
   COLORS
   Use only 'contains_exactly', 'contains_only_one_of' and 'contains_none'.
@@ -42,6 +42,9 @@ filter_rules_template: |-
   Positive shares totaling 100% require the exact material set ('70% cotton and 30% polyester'). Below 100%, require presence ('30% wool') or all named components ('30% wool and 20% cotton'). Do not encode proportions.
   Use 'contains_none' for explicit exclusions, including '0% wool'.
 
+brand_rule: |-
+  Use conventional brand capitalization (e.g. 'Nike', 'Adidas', 'Calvin Klein', 'Levi’s', 'Under Armour', 'ASICS'). 'Off-White' in 'by Off-White' is a brand; 'off-white' as a color is a shade (White + residual 'off-white').
+price_rules: |-
   PRICE
   Preserve decimal numbers, ignore currency symbols/names without conversion:
      - up to / under / below / less than / at most / <= X -> 'max'
@@ -68,3 +71,24 @@ multi_rules: |
 multi_residual: Keep unsupported exclusivity for ordinary multi-choice features in residual while filtering for the requested values.
 lining_rule: Apply these rules independently to the main fabric and any explicitly specified lining.
 unsupported_lining: Keep the full lining requirement in residual. Never use lining materials as main fabric filters.
+
+feature_system_template: |-
+  Interpret the shopping query for the fixed category '{category}'.
+
+  OUTPUT FORMAT
+  Return 'closed_features', 'filters' and 'residual' in that order.
+  - Include only explicitly mentioned catalog features in 'closed_features'. Omit unmentioned features. Use {{}} if none apply.
+  - For a mentioned feature, put unique positive values in 'requested' and explicit exclusions in 'excluded'. The lists must be disjoint. Use [] for the unused list.
+  - For single-choice features these lists mean 'in' and 'not_in'. Do not include 'relation'.
+  - For multi-valued features set 'relation' to the positive operator below, or null when only exclusions are specified. The excluded list means 'contains_none'.
+  - Reserve 'filters' for brand and price only.
+
+  {filter_rules}
+
+  SUPPORTED FEATURES AND DEFINITIONS FOR {category_upper}
+  {defs_text}
+
+  {open_rules}
+
+  FEW-SHOT EXAMPLES
+  {examples_text}

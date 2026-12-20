@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from .clients.jev import JevClient
     from .clients.llm import CerebrasClient, VertexGeminiClient
 
-DEFAULT_CONFIG = "two_stage_qwen"
+DEFAULT_CONFIG = "two_stage_loose_qwen"
 GEMINI_MODEL = "gemini-3.5-flash-lite"
 QWEN_MODEL = "qwen-3.8-27b"
 GPT_OSS_MODEL = "gpt-oss-120b"
@@ -41,14 +41,14 @@ CONFIGS: Dict[str, Dict[str, Any]] = {
         "stage_description": "Full Extraction (closed features + brand + price + residual)",
         "model_description": "`gpt-oss-120b` (Cerebras, `low`)",
     },
-    "two_stage_gemini": {
-        "name": "two_stage_gemini",
+    "two_stage_loose_gemini": {
+        "name": "two_stage_loose_gemini",
         "architecture": "two_stage",
         "provider": "vertex",
         "model": GEMINI_MODEL,
         "reasoning_effort": "none",
-        "stage_key": "two_stage_gemini",
-        "required_stages": ("category", "two_stage_gemini"),
+        "stage_key": "two_stage_loose_gemini",
+        "required_stages": ("category", "two_stage_loose_gemini"),
         "label": "Two-stage · Jev (Category) → Gemini 3.5 Flash-Lite (Full Extraction)",
         "stage_description": "Full Extraction (closed features + brand + price + residual)",
         "model_description": "`gemini-3.5-flash-lite` (Vertex AI)",
@@ -80,9 +80,18 @@ CONFIGS: Dict[str, Dict[str, Any]] = {
 }
 
 for model_name in ("qwen", "gpt_oss"):
+    base = CONFIGS[f"two_stage_{model_name}"]
+    name = f"two_stage_loose_{model_name}"
+    CONFIGS[name] = {
+        **base, "name": name, "stage_key": name, "required_stages": ("category", name),
+        "label": f"Two-stage loose · {base['model']} (filter list)",
+        "stage_description": "Full extraction with a variable-length filter list",
+    }
+    base["feature_based"] = True
+    base["stage_description"] = "Full extraction with a dedicated field per closed feature"
     name = f"single_stage_{model_name}"
     CONFIGS[name] = {
-        **CONFIGS[f"two_stage_{model_name}"],
+        **CONFIGS[f"two_stage_loose_{model_name}"],
         "name": name, "architecture": "single_stage", "stage_key": name,
         "required_stages": (name,), "label": f"Single-stage · {CONFIGS[f'two_stage_{model_name}']['model']}",
         "stage_description": "Category, filters and residual in one call",
@@ -285,6 +294,8 @@ class QueryParser:
                 if spec["architecture"] == "two_stage":
                     if spec["provider"] == "vertex":
                         llm_res = self._get_gemini().extract_full(query, category, self.catalog)
+                    elif spec.get("feature_based"):
+                        llm_res = self._get_cerebras(spec).extract_features(query, category, self.catalog)
                     else:
                         llm_res = self._get_cerebras(spec).extract_full(query, category, self.catalog)
                     stages[spec["stage_key"]] = {

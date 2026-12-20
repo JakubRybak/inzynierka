@@ -17,8 +17,6 @@ from ..clients.jev import (
 )
 from ..clients.llm import (
     InvalidModelResponse,
-    GPT_OSS_MODEL,
-    QWEN_MODEL,
     CerebrasClient,
     VertexGeminiClient,
 )
@@ -107,7 +105,11 @@ def run_benchmark(
         saved_cases = [(q["query"], q["expected"]) for q in loaded_queries]
         current_cases = [(r["query"], r["expected"]) for r in sample_rows]
         if saved_cases == current_cases:
+            if loaded.get("schema_version") != 2 and any(key in row["stages"]
+                   for row in loaded_queries for key in ("two_stage_qwen", "two_stage_gpt_oss")):
+                raise ValueError("Legacy two-stage checkpoint. Use a new output file or --fresh.")
             state = loaded
+            state["schema_version"] = 2
             state["dataset"] = dataset_rel
             state["selected_configs"] = selected_configs
             print(f"Resuming from existing checkpoint: {output_path}", flush=True)
@@ -119,6 +121,7 @@ def run_benchmark(
 
     if state is None:
         state = {
+            "schema_version": 2,
             "timestamp_utc": datetime.now(timezone.utc).isoformat(),
             "dataset": dataset_rel,
             "sample_size": len(sample_rows),
@@ -186,151 +189,67 @@ def run_benchmark(
             )
 
     # 2. Full Extraction: Gemini 3.5 Flash-Lite (Vertex AI)
-    if "two_stage_gemini" in needed_stages and any(
-        q["stages"]["category"]["category"] is not None and "two_stage_gemini" not in q["stages"]
+    if "two_stage_loose_gemini" in needed_stages and any(
+        q["stages"]["category"]["category"] is not None and "two_stage_loose_gemini" not in q["stages"]
         for q in queries
     ):
         gemini = VertexGeminiClient()
         w = gemini.warmup(catalog)
-        print(f"[two_stage_gemini · Gemini 3.5 Flash-Lite] Warmup completed in {w:.3f}s", flush=True)
+        print(f"[two_stage_loose_gemini · Gemini 3.5 Flash-Lite] Warmup completed in {w:.3f}s", flush=True)
         for q in queries:
             cat = q["stages"]["category"]["category"]
-            if cat is None or "two_stage_gemini" in q["stages"]:
+            if cat is None or "two_stage_loose_gemini" in q["stages"]:
                 continue
             try:
                 res = gemini.extract_full(q["query"], cat, catalog)
-                q["stages"]["two_stage_gemini"] = {
+                q["stages"]["two_stage_loose_gemini"] = {
                     "filters": res.parsed["filters"],
                     "residual": res.parsed["residual"],
                     **stage_metrics(res),
                 }
             except InvalidModelResponse as error:
-                q["stages"]["two_stage_gemini"] = {
+                q["stages"]["two_stage_loose_gemini"] = {
                     "status": "invalid_response", "error": str(error),
                     "raw_response": error.raw_response,
                     **stage_metrics(error),
                 }
             save_state()
             print(
-                f"  [two_stage_gemini] {q['index']+1}/{len(queries)} t={q['stages']['two_stage_gemini']['latency_seconds']:.3f}s | {q['query']}",
+                f"  [two_stage_loose_gemini] {q['index']+1}/{len(queries)} t={q['stages']['two_stage_loose_gemini']['latency_seconds']:.3f}s | {q['query']}",
                 flush=True,
             )
 
-    # 3. Full & Split Open Extraction: Qwen 3.8 27B (Cerebras, thinking=none)
-    run_two_stage_qwen = "two_stage_qwen" in needed_stages
-    run_three_stage_qwen = "three_stage_qwen" in needed_stages
-    needs_qwen = (run_two_stage_qwen or run_three_stage_qwen) and any(
-        q["stages"]["category"]["category"] is not None
-        and (
-            (run_two_stage_qwen and "two_stage_qwen" not in q["stages"])
-            or (run_three_stage_qwen and "three_stage_qwen" not in q["stages"])
-        )
-        for q in queries
-    )
-    if needs_qwen:
-        qwen = CerebrasClient(model=QWEN_MODEL, reasoning_effort="none")
-        w = qwen.warmup_full(catalog)
-        print(f"[Qwen 3.8 27B · Cerebras] Warmup completed in {w:.3f}s", flush=True)
-        for q in queries:
-            cat = q["stages"]["category"]["category"]
-            if cat is None:
-                continue
-            if run_two_stage_qwen and "two_stage_qwen" not in q["stages"]:
-                try:
-                    res_full = qwen.extract_full(q["query"], cat, catalog)
-                    q["stages"]["two_stage_qwen"] = {
-                        "filters": res_full.parsed["filters"],
-                        "residual": res_full.parsed["residual"],
-                        **stage_metrics(res_full),
-                    }
-                except InvalidModelResponse as error:
-                    q["stages"]["two_stage_qwen"] = {
-                        "status": "invalid_response", "error": str(error),
-                        "raw_response": error.raw_response,
-                        **stage_metrics(error),
-                    }
-                save_state()
-            if run_three_stage_qwen and "three_stage_qwen" not in q["stages"]:
-                closed_filters = q["stages"]["closed_features"]["filters"]
-                try:
-                    res_open = qwen.extract_open(q["query"], cat, closed_filters, catalog)
-                    q["stages"]["three_stage_qwen"] = {
-                        "filters": res_open.parsed["filters"],
-                        "residual": res_open.parsed["residual"],
-                        **stage_metrics(res_open),
-                    }
-                except InvalidModelResponse as error:
-                    q["stages"]["three_stage_qwen"] = {
-                        "status": "invalid_response", "error": str(error),
-                        "raw_response": error.raw_response,
-                        **stage_metrics(error),
-                    }
-                save_state()
-            msg_parts = [f"  [Qwen 3.8 27B] {q['index']+1}/{len(queries)}"]
-            if run_two_stage_qwen:
-                msg_parts.append(f"two_stage={q['stages']['two_stage_qwen']['latency_seconds']:.3f}s")
-            if run_three_stage_qwen:
-                msg_parts.append(f"three_stage={q['stages']['three_stage_qwen']['latency_seconds']:.3f}s")
-            msg_parts.append(f"| {q['query']}")
-            print(" ".join(msg_parts), flush=True)
-
-    # 4. Full & Split Open Extraction: GPT-OSS-120B (Cerebras, thinking=low)
-    run_two_stage_gpt = "two_stage_gpt_oss" in needed_stages
-    run_three_stage_gpt = "three_stage_gpt_oss" in needed_stages
-    needs_gpt = (run_two_stage_gpt or run_three_stage_gpt) and any(
-        q["stages"]["category"]["category"] is not None
-        and (
-            (run_two_stage_gpt and "two_stage_gpt_oss" not in q["stages"])
-            or (run_three_stage_gpt and "three_stage_gpt_oss" not in q["stages"])
-        )
-        for q in queries
-    )
-    if needs_gpt:
-        gpt = CerebrasClient(model=GPT_OSS_MODEL, reasoning_effort="low")
-        w = gpt.warmup_full(catalog)
-        print(f"[GPT-OSS-120B · Cerebras] Warmup completed in {w:.3f}s", flush=True)
-        for q in queries:
-            cat = q["stages"]["category"]["category"]
-            if cat is None:
-                continue
-            if run_two_stage_gpt and "two_stage_gpt_oss" not in q["stages"]:
-                try:
-                    res_full = gpt.extract_full(q["query"], cat, catalog)
-                    q["stages"]["two_stage_gpt_oss"] = {
-                        "filters": res_full.parsed["filters"],
-                        "residual": res_full.parsed["residual"],
-                        **stage_metrics(res_full),
-                    }
-                except InvalidModelResponse as error:
-                    q["stages"]["two_stage_gpt_oss"] = {
-                        "status": "invalid_response", "error": str(error),
-                        "raw_response": error.raw_response,
-                        **stage_metrics(error),
-                    }
-                save_state()
-            if run_three_stage_gpt and "three_stage_gpt_oss" not in q["stages"]:
-                closed_filters = q["stages"]["closed_features"]["filters"]
-                try:
-                    res_open = gpt.extract_open(q["query"], cat, closed_filters, catalog)
-                    q["stages"]["three_stage_gpt_oss"] = {
-                        "filters": res_open.parsed["filters"],
-                        "residual": res_open.parsed["residual"],
-                        **stage_metrics(res_open),
-                    }
-                except InvalidModelResponse as error:
-                    q["stages"]["three_stage_gpt_oss"] = {
-                        "status": "invalid_response", "error": str(error),
-                        "raw_response": error.raw_response,
-                        **stage_metrics(error),
-                    }
-                save_state()
-            msg_parts = [f"  [GPT-OSS-120B] {q['index']+1}/{len(queries)}"]
-            if run_two_stage_gpt:
-                msg_parts.append(f"two_stage={q['stages']['two_stage_gpt_oss']['latency_seconds']:.3f}s")
-            if run_three_stage_gpt:
-                msg_parts.append(f"three_stage={q['stages']['three_stage_gpt_oss']['latency_seconds']:.3f}s")
-            msg_parts.append(f"| {q['query']}")
-            print(" ".join(msg_parts), flush=True)
+    # Reuse the same category decision and client across variants of each model.
+    clients = {}
+    for name in selected_configs:
+        spec = CONFIGS[name]
+        if spec["provider"] != "cerebras" or spec["architecture"] == "single_stage":
+            continue
+        pending = [row for row in queries if name not in row["stages"]
+                   and row["stages"]["category"]["category"] is not None]
+        if not pending:
+            continue
+        model = spec["model"]
+        if model not in clients:
+            clients[model] = CerebrasClient(model=model, reasoning_effort=spec["reasoning_effort"])
+            clients[model].warmup_full(catalog)
+        client = clients[model]
+        for row in pending:
+            stages = row["stages"]
+            category = stages["category"]["category"]
+            try:
+                if spec["architecture"] == "three_stage":
+                    result = client.extract_open(row["query"], category, stages["closed_features"]["filters"], catalog)
+                elif spec.get("feature_based"):
+                    result = client.extract_features(row["query"], category, catalog)
+                else:
+                    result = client.extract_full(row["query"], category, catalog)
+                stages[name] = {**result.parsed, **stage_metrics(result)}
+            except InvalidModelResponse as error:
+                stages[name] = {"status": "invalid_response", "error": str(error),
+                                "raw_response": error.raw_response, **stage_metrics(error)}
+            save_state()
+            print(f"[{name}] {row['index']+1}/{len(queries)}", flush=True)
 
     for name in selected_configs:
         spec = CONFIGS[name]

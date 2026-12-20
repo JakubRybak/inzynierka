@@ -22,6 +22,7 @@ from ..core.catalog import (
     build_vertex_full_schema,
     validate_response,
 )
+from ..core.feature_output import build_feature_schema, feature_example, normalize_features
 from ..core.few_shots import CATEGORY_FEW_SHOTS, PER_CATEGORY_FEW_SHOTS
 from ..core.prompts_loader import (
     load_category_prompt_configs,
@@ -69,6 +70,7 @@ def _residual_instructions(category, features):
 def build_full_system_prompt(
     category: str,
     catalog: Dict[str, Dict[str, Dict[str, Any]]],
+    *, feature_based=False,
 ) -> str:
     """Build a full_extraction system prompt strictly scoped to `category` from YAML."""
     full_cfg = load_full_extraction_prompt()
@@ -84,16 +86,23 @@ def build_full_system_prompt(
 
     shots = PER_CATEGORY_FEW_SHOTS[category]
     examples_text = "\n\n".join(
-        f"Query: {ex['query']}\nOutput: {json.dumps(ex['output'], ensure_ascii=False)}"
+        f"Query: {ex['query']}\nOutput: {json.dumps(feature_example(ex['output'], cat_spec) if feature_based else ex['output'], ensure_ascii=False)}"
         for ex in shots
     )
 
     filter_rules = full_cfg["filter_rules_template"].format(
+        brand_rule="" if feature_based else full_cfg["brand_rule"],
         category_upper=category.upper(),
         single_feats=", ".join(single_feats),
         multi_rules=full_cfg["multi_rules"].format(multi_feats=", ".join(multi_feats)) if multi_feats else "",
         lining_rule=full_cfg["lining_rule" if "lining_composition" in cat_spec else "unsupported_lining"],
     )
+    if feature_based:
+        return full_cfg["feature_system_template"].format(
+            category=category, category_upper=category.upper(), filter_rules=filter_rules,
+            defs_text=defs_text, open_rules=_open_rules(category, cat_spec), examples_text=examples_text,
+        )
+    filter_rules += "\n\n" + full_cfg["price_rules"]
     residual_rules = full_cfg["residual_rules_template"].format(
         category=category, category_upper=category.upper(),
         multi_residual=_residual_bullets(full_cfg["multi_residual"]) if multi_feats else "",
@@ -122,11 +131,13 @@ def build_single_system_prompt(catalog):
         feature_residuals.extend(_residual_instructions(category, features))
 
     filter_rules = full["filter_rules_template"].format(
+        brand_rule=full["brand_rule"],
         category_upper="THE SELECTED CATEGORY",
         single_feats="the selected category's single-choice features",
         multi_rules=full["multi_rules"].format(multi_feats="the selected category's ordinary multi-choice features"),
         lining_rule=f"If the category supports lining_composition: {full['lining_rule']} Otherwise: {full['unsupported_lining']}",
     )
+    filter_rules += "\n\n" + full["price_rules"]
     residual_rules = full["residual_rules_template"].format(
         category="selected category", category_upper="THE SELECTED CATEGORY",
         multi_residual=_residual_bullets(full["multi_residual"]),
@@ -144,13 +155,25 @@ def build_single_system_prompt(catalog):
     )
 
 
+def _open_rules(category, cat_spec):
+    open_cfg = load_open_extraction_prompt()
+    full_cfg = load_full_extraction_prompt()
+    return open_cfg["open_rules"].format(
+        category=category, category_upper=category.upper(),
+        optional_rules=_residual_bullets(
+            full_cfg["multi_residual"] if any(s["group"] == "multi_choice" for s in cat_spec.values()) else "",
+            open_cfg["unsupported_lining"] if "lining_composition" not in cat_spec else "",
+        ),
+        feature_residual_lines=_residual_bullets(*_residual_instructions(category, cat_spec)),
+    )
+
+
 def build_open_system_prompt(
     category: str,
     catalog: Dict[str, Dict[str, Dict[str, Any]]],
 ) -> str:
     """Build an open_extraction system prompt (brand, price, residual) strictly scoped to `category` from YAML."""
     open_cfg = load_open_extraction_prompt()
-    full_cfg = load_full_extraction_prompt()
     cat_spec = catalog[category]
     vocab = {feat: spec["values"] for feat, spec in cat_spec.items()}
     shots = PER_CATEGORY_FEW_SHOTS[category]
@@ -165,11 +188,7 @@ def build_open_system_prompt(
         category=category,
         category_upper=category.upper(),
         vocab_json=json.dumps(vocab, ensure_ascii=False),
-        optional_rules=_residual_bullets(
-            full_cfg["multi_residual"] if any(s["group"] == "multi_choice" for s in cat_spec.values()) else "",
-            open_cfg["unsupported_lining"] if "lining_composition" not in cat_spec else "",
-        ),
-        feature_residual_lines=_residual_bullets(*_residual_instructions(category, cat_spec)),
+        open_rules=_open_rules(category, cat_spec),
         examples_text=examples_text,
     )
 
@@ -450,6 +469,19 @@ class CerebrasClient:
                 validated = {"category": category, **validate_response(content, category, catalog)}
         except (ValueError, KeyError, TypeError) as error:
             raise InvalidModelResponse(str(error), original, elapsed, metrics=details) from error
+        return self._result(validated, elapsed, usage, details)
+
+    def extract_features(self, query, category, catalog) -> LLMCallResult:
+        raw, elapsed, usage = self._post_structured(
+            build_full_system_prompt(category, catalog, feature_based=True),
+            build_full_user_message(query, category), "query_feature_extraction",
+            build_feature_schema(category, catalog),
+        )
+        details = cerebras_metrics(usage, elapsed, *PRICING[self.model])
+        try:
+            validated = normalize_features(raw, category, catalog)
+        except (ValueError, KeyError, TypeError) as error:
+            raise InvalidModelResponse(str(error), raw, elapsed, metrics=details) from error
         return self._result(validated, elapsed, usage, details)
 
     def extract_full(

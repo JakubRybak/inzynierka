@@ -54,11 +54,11 @@ class QueryParser:
             category_cost = classification.cost_usd
             stages = {"category": stage_metrics(classification)}
             if category is not None:
-                stages["two_stage_qwen"] = stage_metrics(extraction)
+                stages["two_stage_loose_qwen"] = stage_metrics(extraction)
             result["_meta"] = {
                 "stages": stages,
                 "total_without_cache_discount_usd": cost_before_cache(stages.values()),
-                "config": "two_stage_qwen",
+                "config": "two_stage_loose_qwen",
                 "label": "Full · Jev (Category) → Qwen 3.8 27B (Full Extraction)",
                 "category_latency_seconds": category_latency,
                 "closed_features_latency_seconds": 0.0,

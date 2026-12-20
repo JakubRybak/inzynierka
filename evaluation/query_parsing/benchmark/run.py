@@ -31,7 +31,7 @@ def score_case(row):
     stages = row["stages"]
     category = stages["category"]
     label = category["category"]
-    extraction = stages["two_stage_qwen"] if label is not None else {}
+    extraction = stages["two_stage_loose_qwen"] if label is not None else {}
     invalid = extraction.get("status") == "invalid_response"
     t1 = category["latency_seconds"]
     t2 = extraction.get("latency_seconds", 0.0)
@@ -68,8 +68,8 @@ def run_benchmark(*, dataset_path: Path, output_path: Path, budget_usd: float, f
         state = json.loads(output_path.read_text(encoding="utf-8"))
         saved = [(r["query"], r["expected"]) for r in state["queries"]]
         current = [(r["query"], r["expected"]) for r in sample_rows]
-        if saved != current or state["selected_configs"] != ["two_stage_qwen"]:
-            raise ValueError("Checkpoint does not match the two_stage_qwen evaluation sample. Use --fresh to start over.")
+        if saved != current or state["selected_configs"] != ["two_stage_loose_qwen"]:
+            raise ValueError("Checkpoint does not match the two_stage_loose_qwen evaluation sample. Use --fresh to start over.")
         state["dataset"] = dataset_rel
     else:
         state = {
@@ -77,7 +77,7 @@ def run_benchmark(*, dataset_path: Path, output_path: Path, budget_usd: float, f
             "dataset": dataset_rel,
             "sample_size": len(sample_rows),
             "seed": None,
-            "selected_configs": ["two_stage_qwen"],
+            "selected_configs": ["two_stage_loose_qwen"],
             "queries": [
                 {
                     "index": idx,
@@ -113,7 +113,7 @@ def run_benchmark(*, dataset_path: Path, output_path: Path, budget_usd: float, f
             print(f"Jev {row['index'] + 1}/{len(queries)}", flush=True)
 
     pending = [row for row in queries if row["stages"]["category"]["category"] is not None
-               and "two_stage_qwen" not in row["stages"]]
+               and "two_stage_loose_qwen" not in row["stages"]]
     if pending:
         catalog = load_query_catalog()
         qwen = CerebrasClient()
@@ -122,13 +122,13 @@ def run_benchmark(*, dataset_path: Path, output_path: Path, budget_usd: float, f
             category = row["stages"]["category"]["category"]
             try:
                 result = qwen.extract_full(row["query"], category, catalog)
-                row["stages"]["two_stage_qwen"] = {
+                row["stages"]["two_stage_loose_qwen"] = {
                     "filters": result.parsed["filters"],
                     "residual": result.parsed["residual"],
                     **stage_metrics(result),
                 }
             except InvalidModelResponse as error:
-                row["stages"]["two_stage_qwen"] = {
+                row["stages"]["two_stage_loose_qwen"] = {
                     "status": "invalid_response", "error": str(error),
                     "raw_response": error.raw_response,
                     **stage_metrics(error),
@@ -143,6 +143,6 @@ def run_benchmark(*, dataset_path: Path, output_path: Path, budget_usd: float, f
         "valid": valid, "invalid": len(cases) - valid,
         "valid_pct": round(100 * valid / len(cases), 1),
     }
-    state["summaries"] = {"two_stage_qwen": summary}
+    state["summaries"] = {"two_stage_loose_qwen": summary}
     save_state()
     return state
