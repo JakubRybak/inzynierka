@@ -1,0 +1,713 @@
+Below is the assortment of an online store that sells designer clothing for women and men, in 22 categories. For each category you see 30 product names picked at random from the store.
+
+Write a test set for the store's search bar: for each category, 20 search queries that shoppers could type when they look for something of that category in this store: 10 by English-speaking shoppers, in English, and 10 by Polish shoppers, in Polish.
+
+- Write each query the way people really type into a search bar.
+- Each query looks for something of its category that a store like this could sell. The product names only show what the store sells: do not copy them or describe one of these products.
+- Make the queries different from one another, short and long, as different shoppers would write them. The Polish queries are not translations of the English ones.
+
+Return a CSV file named queries.csv with the columns category,language,query: one row per query, 440 rows, the category exactly as written below and the language en or pl.
+
+## Dresses
+- Black & White Raglan Dress
+- Black Cady Saddle Dress
+- Black Diagonal Logo Dress
+- Black Diamante Sweatshirt Dress
+- Black Kimono Dress
+- Black Linen Hibiki Dress
+- Black Long Chino Dress
+- Black Mohair Daija Dress
+- Black Padded Floral Lace Dress
+- Black Short Sleeve Lace Dress
+- Black Striped Short Dress
+- Black Tiger Crest Polo Dress
+- Black Varsity Pullover
+- Blue Neoprene Drop-Shoulder Dress
+- Blue Stretch Tech Racerback Dress
+- Charcoal Wool Jersey Crop-Sleeve Dress
+- Dark Navy & Cream Striped Knit Sheath Dress
+- Green, Black & Ivory Strapless Crewneck Dress
+- Indigo Denim Patch Jumper Dress
+- Multicolor Hyper Ropes Dress
+- Pink Naomi Dress
+- Pink Planet Dress
+- Red Knit Dress
+- Silver Braided Knit Wrap Dress
+- White Bow Collar Dress
+- White Deep-V Dress
+- White Rosette Fringe Cut-Up Dress
+- White Ruffled Bonded Lace Dress
+- White Two Knots Dress
+- White Wide Dress
+
+## T-shirts
+- Black 'Human Rights' Pocket T-Shirt
+- Black 'Society' T-Shirt
+- Black Bow Collar T-Shirt
+- Black Burnout T-Shirt
+- Black Embellished Bulb T-Shirt
+- Black Lace Print Silk Pocket T-Shirt
+- Black Moto Spliced T-Shirt
+- Black S/S Tee W/ Waves/Red Rectangle
+- Black Satin Oversize T-Shirt
+- Black Sleeve Logo T-Shirt
+- Black T-Joe-NM Pool T-Shirt
+- Green Macro Forest Print T-Shirt
+- Grey & Black Shoulder Panel T-Shirt
+- Grey Long Sleeve Signature T-Shirt
+- Grey Open Back Strap T-Shirt
+- Ivory & Pink Long Sleeve Striped Madison T-Shirt
+- Navy Eye Logo T-Shirt
+- Navy Long Sleeve Eyelet T-Shirt
+- Pewter & Grey Tamal T-Shirt
+- Pink Logo Text T-Shirt
+- Silver Short Sleeve Sweatshirt
+- White 'Off' T-Shirt
+- White Burning T-Shirt
+- White Dollar Sign T-Shirt
+- White Marble Skull T-Shirt
+- White Mirrored Logo T-Shirt
+- White Rose T-Shirt
+- White Skull & Tattoo T-Shirt
+- White Two-Tone Steve T-Shirt
+- White Uni Zip T-Shirt
+
+## Polos
+- Beige & Black Mesh Paneled Polo
+- Black & Navy Striped T-Sakon Polo
+- Black Appliqu� Polo
+- Black Cotton Piqu&eacute; Kolby Polo
+- Black Cotton Piqu&eacute; Logo Polo
+- Black Glyph Logo Polo
+- Black Long Sleeve Wool Polo
+- Black Piqu� Logo Polo
+- Black Rendez Vous Polo
+- Black Rottweiler Embroidered Polo
+- Black Zebra Patch Slim Polo
+- Blue & Black Striped Polo
+- Grey & Black Crown Polo
+- Grey Tiger Appliqu� Polo
+- Navy & White Merino Polo
+- Navy Knit Polo
+- Navy Knit Striped Armband Polo
+- Navy Merino Wool Core Polo
+- Navy Tiger Polo
+- Off-White Skipper Polo
+- Red Money Polo
+- White A-Line Overlong Polo Shirt
+- White Chiffon Dana Polo
+- White Collection Polo
+- White Denim Collar T-Fri Polo
+- White Medusa Pocket Polo
+- White Relaxed Fit Number & Stars Polo
+- White Sunshine Knit Polo
+- White T-Kalar-Em Zip Polo
+- White Tiger Polo
+
+## Knit Sweaters
+- Black & Ivory Striped Wool Sweater
+- Black Cashmere Verona Sweater
+- Black Corrola Knit Sweater
+- Black Cubic Sculptural Top
+- Black Elephant Sweater
+- Black Merino Turtleneck
+- Black Mesh Jersey Pullover
+- Black Mock Cable Knit Pullover
+- Black Open Back Sweater
+- Black Ribbed Knit Turtleneck
+- Black Tie Back Pullover
+- Black Toulouse Turtleneck
+- Black Tube Turtleneck
+- Black Velvet Pullover
+- Black Wool Knit Cut-Out Back Turtleneck
+- Black Wool Knit Sweater
+- Black Wool Waffle Crewneck
+- Charcoal Grey Knit Band Sweater
+- Grey Cashmere Verona Sweater
+- Grey Zip Sweater
+- Ivory Diagonal Knit Sweater
+- Navy & Beige Luke Sweater
+- Navy Cable Knit Sweater
+- Navy Cashmere Pullover
+- Navy Lace-Up Pullover
+- Navy Oversized Check Sweater
+- Navy Striped Cashmere Turtleneck
+- Navy Tanami Pullover
+- Navy Wool Logo Sweater
+- Red 'Have A Nice Day' Victor Pullover
+
+## Hoodies & Zipups
+- Black 'Cut Off' Hoodie
+- Black A Flame Logo Hoodie
+- Black Bambi Cotton Hoodie
+- Black Bat Girl Hoodie
+- Black Boy Zip Hoodie
+- Black Cropped College Logo Hoodie
+- Black Drawstring Hoodie
+- Black Heart Patch Hoodie
+- Black Jersey Zip-Up Jacket
+- Black Logo Zip Sweatshirt
+- Black Lotus Flower Ditch Hoodie
+- Black Massive Zip Hoodie
+- Black Striped Wave Trim Hoodie
+- Black Zig Zag Hoodie
+- Blue Palms Capture Hoodie
+- Green Embroidered Floral Track Jacket
+- Grey 'Rockstud Untitled' 08 Hoodie
+- Grey Classic Skier Icon Four Bar Zip Hoodie
+- Grey Kanga Logo Hoodie
+- Grey Koi & Chrysanthemum Hoodie
+- Grey Merino Half-Zip Turtleneck
+- Grey Zip-Up Sweater
+- Heather Grey Zipped F-Pal-A Sweatshirt
+- Navy Oversized Zipper Hoodie
+- Off-White 2000 Huge Hoodie
+- Off-White Crowned Designers Hoodie
+- Purple 'Sexual Fantasies' Hoodie
+- Red 'Adios Heaven' Hoodie
+- Silver Foil Hoodie
+- Teal Minimal Hoodie
+
+## Sweatshirts
+- Black & White Embroidered Sweatshirt
+- Black & Yellow Arrows Pullover
+- Black 'Power of Love' Sweatshirt
+- Black All Over Logo Pullover
+- Black Brushed Diagonal Galaxy Sweatshirt
+- Black Destroyed Pullover
+- Black Embroidered Flower Sweatshirt
+- Black Graphic Clean Sweatshirt
+- Black Lace Sleeve Pullover
+- Black Lonquimay Sweatshirt
+- Black Off-Shoulder Knotted Pullover
+- Black Printed 'Can't Knock The Hustle' Sweatshirt
+- Black Sleeveless Jumbo Sweatshirt
+- Black Velour Cut-Sewn Sweatshirt
+- Black Wre T-Shirt
+- Black Zip Logo Sleeve Sweatshirt
+- Blue Oversized Crewneck Sweater
+- Grey 'Chloe Writing' Sweatshirt
+- Grey Marled Sweatshirt
+- Grey Wool Cassie Pullover
+- Multicolor Cleopatra Pullover
+- Navy 'Fendi Bubble' Pullover
+- Navy Embroidered Pullover
+- Navy Limited Edition Tiger Sweatshirt
+- Navy Terry Pullover
+- Navy Two-Tone Sweatshirt
+- Red & Black Dancing Skeleton Sweatshirt
+- SSENSE Exclusive Blue Long Sleeve Ocean Print Sweatshirt
+- White & Black Block Print Sweatshirt
+- White Deranged Geisha Silhouette Sweatshirt
+
+## Bombers
+- Black & Red Panelled MA-1 Bomber Jacket
+- Black & White Technical Reflective Bomber Jacket
+- Black Asymmetric Bomber Jacket
+- Black Berbere Jewel Patch Bomber Jacket
+- Black Bigbomb-ed Bomber Jacket
+- Black Compact Wool Teddy Bomber Jacket
+- Black Creased W-Mene Bomber Jacket
+- Black Down & Fur Chilliwack Bomber Jacket
+- Black Down Cathy Bomber Jacket
+- Black Down Puffy Bomber Jacket
+- Black Linen Bomber Jacket
+- Black Logo Patch Bomber Jacket
+- Black Long Varsity Bomber Jacket
+- Black Maxi Puller Bomber Jacket
+- Black Neoprene Butterfly Bomber Jacket
+- Black Ribbon Bomber
+- Black Teddy 'Sweet Dreams' Shark Bomber Jacket
+- Blue Short Velvet Bomber Jacket
+- Burgundy Oversized Bomber Jacket
+- Green Cape Flight Bomber Jacket
+- Green Verena Bomber Jacket
+- Lilac & Green Knit Bomber Jacket
+- Navy Floral Print Bomber Jacket
+- Navy Printed Bomber Jacket
+- Navy Selo Bomber Jacket
+- Navy Wool & Leather Stadium Bomber Jacket
+- Pink & Grey Oversized Bomber Jacket
+- Reversible Black J Marching Band Bomber Jacket
+- White Diagonal Stripe Track Jacket
+- White Net Bomber Jacket
+
+## Sweatpants & Lounge Pants
+- Black Biker Lounge Pants
+- Black Classic Lounge Pants
+- Black Coated Sarouel Lounge Pants
+- Black Embroidered Track Pants
+- Black Flocked Symbols Sweatpants
+- Black LF Track Pants
+- Black Lace-Up Lounge Pants
+- Black Layered P-Vicente Lounge Pants
+- Black Logo Patch Lounge Pants
+- Black Merino Wool Lounge Pants
+- Black Minimalist Lounge Pants
+- Black Pleated Torus Lounge Pants
+- Black Push Up Jogging Pants
+- Black Tape Lounge Pants
+- Black Terry Lounge Pants
+- Black Tweek Lounge Pants
+- Blue Nylon Jogging Lounge Pants
+- Grey Cotton Lounge Pants
+- Grey Cropped Jersey Lounge Pants
+- Grey Jersey Destructed Layered Shorts
+- Grey Knit Harem Pants
+- Grey Ribbed-Trim Hero Lounge Pants
+- Heather Grey Cropped Lounge Pants
+- Navy Blue Slouched Lounge Pants
+- Navy Double Knit Track Pants
+- Pink Zip Pockets Lounge Pants
+- Red Striped Lounge Pants
+- Taupe Slim Lounge Pants
+- White Nylon Lounge Pants
+- White Pure Lounge Pants
+
+## Jeans
+- Black & Silver Coated Twill Jeans
+- Black Coated Biker Jeans
+- Black Distressed Kateun Skinny Jeans
+- Black Night Rider Jeans
+- Black Ponte Skinny Black Cat Jeans
+- Black Skinny Jeans
+- Black Zip Back Skinny Jeans
+- Blue 501 Taper Distressed Jeans
+- Blue Chain Tidy Biker Jeans
+- Blue Clement Everything Jeans
+- Blue Destroyed Skinny Dan Jeans
+- Blue Distressed Skinny Get Legg L.32 Jeans
+- Blue Embroidered D-Buster Jeans
+- Blue Everything Wash M.B Jeans
+- Blue Faded & Creased Doris-Ne Joggjeans
+- Blue Lanc Chino Jeans
+- Blue Original Denim Jeans
+- Blue Slim 'FF' Logo Jeans
+- Blue Stonewashed Classic 511 Jeans
+- Blue Tight Terry Jeans
+- Blue Workwear Jeans
+- Grey Petit New Standard Jeans
+- Indigo Alana High-Rise Jeans
+- Indigo Cool Guy Jeans
+- Indigo Joey Dark Craft Jeans
+- Indigo Tape Ted Jeans
+- Indigo Wedgie Icon Jeans
+- Navy Patch Jeans
+- Off-White Bari Jeans
+- Pale Blue Skinny Fit Biker Jeans
+
+## Shirts
+- Aqua Inkwell Print Shirt
+- Black 70's Polka Dot Shirt
+- Black Double Cuff Byron Shirt
+- Black Overpiece Shirt
+- Black Poplin Fisherman Shirt
+- Black Split Neck Shirt
+- Blue Chambray Paradise Pocket Shirt
+- Blue Denim Military Shirt
+- Cobalt Paint Splatter Shirt
+- Grey Check Ecclestone Shirt
+- Ivory Taylor Blouse
+- Navy & Orange Check Star Shirt
+- Navy Corduroy Travelling Shirt
+- Navy Micro Batik Shirt
+- Navy Notched Collar Shirt
+- Off-White Shadow Shirt
+- White Chevron Blouse
+- White Cropped Ruffle Shirt
+- White Cult Shirt
+- White Frayed Cut-Out Bib Shirt
+- White Jeffrey Stretch Shirt
+- White Large Pocket Shirt
+- White Mechanic Shirt
+- White Open-Back Pleated Blouse
+- White Painted Stripes Classic Shirt
+- White Poplin Shirt
+- White Poplin Striped Armband Shirt
+- White Rib Detail Shirt
+- White Ruler Graphic Shirt
+- White Tie Front Shirt
+
+## Shorts
+- Beige & Green Print Twill Sailor Shorts
+- Beige Standard Fit Shorts
+- Black &quot;No-no&quot; Lounge Shorts
+- Black Accent Button Shorts
+- Black Asymmetric Lounge Shorts
+- Black Boxer Shorts
+- Black Coated Abrade Shorts
+- Black Embroidered Koi Shorts
+- Black Lambskin Quilted Shorts
+- Black Logo Shorts
+- Black Nylon Boxer Pod Shorts
+- Black Silicone Train Shorts
+- Black Waffle Check Shorts
+- Black Wool Shorts
+- Blue Slim Fit Cut Off 511 Denim Shorts
+- Coral Tapestry Print Bermuda Shorts
+- Dark Navy Pleated Sally Shorts
+- Green Wool Ryder Shorts
+- Grey Coated Shorts
+- Grey Inout Shorts
+- Grey Neoprene Shorts
+- Heather Grey Zipped Shorts
+- Ivory & Navy Striped Shorts
+- Khaki Polis Track Shorts
+- Navy Crepe Cady Shorts
+- Navy Origami Pleated Shorts
+- Orange Run Adizero Shorts
+- SSENSE Exclusive - Cobalt Blue Mesh Shorts
+- Slate Blue Print Acid Shorts
+- White Clash Appliqu&eacute; Shorts
+
+## Skirts
+- Asymmetric Plaid Skirt
+- Black & Ecru Tweed Skirt
+- Black & Gold Wool Captain Miniskirt
+- Black Belted Asymmetrical Skirt
+- Black Compact Tulip Skirt
+- Black Compressed Long Skirt
+- Black Denim Asymmetric Zipper Miniskirt
+- Black Denim Coati Miniskirt
+- Black Embossed Leather Circle Skirt
+- Black Layered Wool Skirt
+- Black Leather Miniskirt
+- Black Leather Ribbed Flora Skirt
+- Black Maverick Miniskirt
+- Black Pleated Drawstring Skirt
+- Black Quilted Down Miniskirt
+- Black Ribbed Pencil Skirt
+- Black Silk Sequin Embroidered Midi Skirt
+- Black T-Shirt Skirt
+- Blue Darby Skirt
+- Blue Washed Long Denim Skirt
+- Green Draped Asymmetrical Hybrid Skirt
+- Ivory Accordion Skirt
+- Navy Pencil Skirt
+- Navy Rib Knit Skirt
+- Navy Wrap Skirt
+- Pink & Red Lurex Pencil Skirt
+- Purple Julia Miniskirt
+- Red Circle Miniskirt
+- White Bonded Rib Skirt
+- Yellow Tartan Check Pleated Suspender Skirt
+
+## Jackets
+- Black & White Polka Dot Jacket
+- Black Brushed Diagonal Field Jacket
+- Black Brushed Diagonals Sahariana Jacket
+- Black Down Hartley Jacket
+- Black Harkstead Jacket
+- Black Leather Pershall Jacket
+- Black Pullover Jacket
+- Black Reversible Chain Print Puffer Jacket
+- Black Waxed Denim Jacket
+- Blue Denim 'Cemetery Forever' Punk Jacket
+- Blue Denim Kremi Jacket
+- Blue Denim Military Patch Jacket
+- Brown Shearling B-3 Jacket
+- Green Camo 'Love' Military Jacket
+- Green Multi-Pocket Puff Jacket
+- Grey Track Jacket
+- Indigo Denim Lola Jacket
+- Indigo Short Jacket
+- Khaki Green Canvas Military Jacket
+- Navy Jacquard Floral Jacket
+- Navy Two-Tone Parka
+- Navy Velvet Vest
+- Navy Voluminous Sleeve Jacket
+- Navy Wool Wilson Jacket
+- Navy Worker Overshirt Jacket
+- Ochre Tan Suede & Silk Biker Jacket
+- Pink Ruffled Denim Vest
+- Red Oversized Tie-Dye Corduroy 'Blind for Love' Jacket
+- Reversible White & Yellow AW Windbreaker Jacket
+- White Open-Back Destroyed Vest
+
+## Classic Coats
+- Beige Mesa Trench Coat
+- Black & White Herringbone Coat
+- Black 'Stasis As To Vector' Coat
+- Black Double-Breasted Coat
+- Black Down Hooded Parka
+- Black Embroidered Face Coat
+- Black Faux-Fur Double-Breasted Coat
+- Black Fusion Double Coat
+- Black Gabardine Collarless Coat
+- Black Hooded Coat
+- Black Jersey Patches Coat
+- Black Lussenburgo Coat
+- Black Pinstripe Sleeves Coat
+- Black Shearling Coat
+- Black Sheer Coat
+- Black Side Folded Coat
+- Black Wool Coat
+- Black Wool Double-Breasted Coat
+- Black Wool Handsworth Coat
+- Black Wool Stand Collar Coat
+- Black Zip Pockets Coat
+- Blue Denim Mackintosh Coat
+- Brown Madras Coat
+- Grey Buckle Coat
+- Khaki Padded Chest Strap Coat
+- Navy Cotton Trapeze Coat
+- Navy Double-Breasted Coat
+- Navy Long Coat
+- Tan Momo Parka
+- White Down Logo Coat
+
+## Trousers
+- Black Accent Waistband Trousers
+- Black Baggy Suspender Trousers
+- Black Classic Trousers
+- Black Cropped Burt Trousers
+- Black Cropped Poplin Trousers
+- Black Cropped Wide-Leg Coleda Trousers
+- Black Crumpled Grid Trousers
+- Black Felted Wool Culottes
+- Black Gauze Drawstring Trousers
+- Black High-Rise Trousers
+- Black Linen Classic Flat-Front Trousers
+- Black Relaxed Pleated Belt Trousers
+- Black Relaxed Ryder Trousers
+- Black Sarouel Trousers
+- Black Slim Trousers
+- Black Striped & Pleated Trousers
+- Black Suiting Trousers
+- Black Tropical Trousers
+- Black Wool Pleated Trousers
+- Black Wool Stripe Trousers
+- Black Wool Zippered Trousers
+- Deep Navy Fluid Bettinson Cady Trousers
+- Green Boston FL Tech Trousers
+- Green Camo Cargo Trousers
+- Grey & Brown Wool Trousers
+- Grey Pro Trousers
+- Khaki Boy Chino
+- Navy Pandora Trousers
+- Red & Black Polka Dot Trousers
+- Tan Cropped Camo Trousers
+
+## Tank tops & Camisoles
+- Beige Stretch Silk Satin Toral Blouse
+- Black Berbere Jewel Patch Cropped Tank Top
+- Black Bonded Parental Advisory Muscle Shirt
+- Black Bonnie Tank Top
+- Black Cropped Knit Top
+- Black Cr�pe Bralette Insert Camisole
+- Black Cult Singlet Tank Top
+- Black Dog T-Chiku Tank Top
+- Black Embroidered Scoopneck Racerback Tank
+- Black Mesh & Plastic Geometric Tank Top
+- Black Ribbed Louisa Tank
+- Black Ricks Tank Top
+- Black Shirred Front Tank Top
+- Black Side Stripe Tank Top
+- Black Silk Chiffon Tank Top
+- Black Twist Front Tank Top
+- Blue & White Scoop Neck Tank Top
+- Grey Twist Hem Tank Top
+- Heather Grey Jersey Unisex Tank Top
+- Ivory Fringe Knit Tank Top
+- Ivroy Crepe Crystal Embellished Tank Top
+- Navy Colorblocked Mesh Tank Top
+- Orange Silk Lysa Asymmetric Tank Top
+- Pink Bow Tank Top
+- Red Queenie Convertine Tank Top
+- White Bow Accent Tank Top
+- White Cut-Out Crop Top
+- White Optic Lace Trimmed Sleeveless Tunic
+- White Pocket Tank Top
+- White Stripe & Tear Drop Tank Top
+
+## Cardigans
+- Beige Slit Cardigan
+- Black & White Heart Appliqu
+- Black Belted Wrap Cardigan
+- Black Heart Patch Cardigan
+- Black Knit Chain Cardigan
+- Black Men's Fit Heart Patch V-Neck Cardigan
+- Black Merino Knit Cardigan
+- Black Merino Wool Cardigan
+- Black Seersucker Jersey Cardigan
+- Black Short Raya Cardigan
+- Black Star Lace Cardigan
+- Black Wool Cardigan
+- Black Wool Contrast Cardigan
+- Blue Marled Cardigan
+- Grey Embroidered Swallow Cardigan
+- Grey Plaid Classic V-Neck Cardigan
+- Grey Wool Long Anderson Cardigan
+- Multicolor Cropped Piano Cardigan
+- Navy & Red Skull Cardigan
+- Navy Classic Short V-Neck Cardigan
+- Navy Ruffled Knit Cardigan
+- Navy Striped Long Cardigan
+- Off-White Wool Web Cable Knit Cardigan
+- Pink Swarovski Button Cardigan
+- Pink Tiger Crest Cardigan
+- Pink Wool Cardigan
+- Tan & White Heart Patch Cardigan
+- Taupe Embossed Cableknit Cardigan
+- White Links Links Crewneck Cardigan
+- White Sheer Noreen Cradigan
+
+## Blouses
+- Beige Striped Gold Button Top
+- Black & White Satin Salli Stripe T-shirt
+- Black & White Scarf Hem Off-the-Shoulder Blouse
+- Black Annika Bib Blouse
+- Black Chiffon Stars & Stripes T-Shirt
+- Black Embroidered Bird T-Shirt
+- Black Mesh 'Fear Nothing' Blouse
+- Black Peplum Top
+- Black Pinti Smock Blouse
+- Black Ruffle Sleeve Alina Top
+- Black Ruffled V-Neck Blouse
+- Blue Berny Blouse
+- Blue Striped Draped Front Shirt
+- Indigo Denim Blouse
+- Ink Blue & Ivory Sleeveless Silk Blouse
+- Ivory Lace Trapeze Top
+- Ivory Mara Blouse
+- Light Blue Dolman Sleeve Blouse
+- Multicolor Silk Wild Logo Blouse
+- Navy Oversized Tunic
+- Navy Poplin Blouse
+- Navy Ruffled Blouse
+- White & Black Striped Candy Flower Juno Top
+- White 'Le Top Marin' Blouse
+- White Bib Blouse
+- White Lhena Blouse
+- White Lindsey Blouse
+- White Oversized Tunic
+- White Poplin T-Shirt
+- White Ruffle Blouse
+
+## Vests
+- Beige Down Ghany Vest
+- Black & Ivory Marled Double-Breasted Biker Vest
+- Black Cropped Tailored Vest
+- Black Down Bredon Vest
+- Black Hooded Down Vest
+- Black Layered Vest
+- Black Matte Down Vest
+- Black Quilted Down Logo Vest
+- Black Quilted Waistcoat
+- Black Wool Ines Vest
+- Black Wool Tuxedo Vest
+- Black Wool Wrap Vest
+- Brown Knit Fur Vest
+- Gray & Black Quilted Argyle Vest
+- Green Down Dupres Vest
+- Green Silk Runway Zig Zag Vest
+- Grey Flannel Weatherproof Vest
+- Grey Pinstripe Waistcoat
+- Grey Wide-Shoulder Sack Vest
+- Grey Wool Unisex Shawl
+- Indigo Denim Distressed Vest
+- Navy Backless Army Vest
+- Navy Down Liane Vest
+- Pink Down Ghany Vest
+- Pink Down Liane Vest
+- Pink Wool Hestia Vest
+- Pink Wool Regulus Vest
+- Sand Tulle Geoscapular Vest
+- Turquoise Quilted Down Liane Vest
+- White Down Button Front Vest
+
+## Cargo Pants
+- Black Admiral Cargo Pants
+- Black Cargo Jog Pants
+- Black Cargo Pocket Zipper Trousers
+- Black Classic Cargo Trousers
+- Black Coated Cargo Biker Jeans
+- Black Cotton Jog Cargo Pants
+- Black Drawstring Cargo Trousers
+- Black Knit-Cuff Cargo Pants
+- Black Military Glam Sexy Cargo Pants
+- Black Moleskin Cargo Pants
+- Black Prisoner Memphis Trousers
+- Black Tactical Cargo Pants
+- Black Tailored Flat Cargo Trousers
+- Black Tilted Cargo Pants
+- Black Twill Cargo Pants
+- Black Wool Patch Trousers
+- Green & Navy Cargo Pants
+- Green Camo Trooper Cargo Pants
+- Green Camouflage Ripstop Cargo Pants
+- Green Cropped Cargo League Trousers
+- Green Military Cargo Pants
+- Green Stripe Cargo Pants
+- Grey Cotton Jog Cargo Pants
+- Grey Drawstring Cropped Cargo Pants
+- Grey Tapered Cargo Pants
+- Khaki Slim Cargo Trousers
+- Navy Logo Cargo Pants
+- Navy Twill Cargo Trousers
+- Navy Wool Cargo Trousers
+- Red Camouflage Cargo Pants
+
+## Trench Coats
+- Beige Belted Trench Coat
+- Beige Funis Oversized Trench Coat
+- Beige Grafitti Cape Trench Coat
+- Beige Leopard Lining Trench Coat
+- Beige Oversized Trench Coat
+- Beige Patchwork Sleeve Trench Coat
+- Beige Short Elsina Trench Coat
+- Beige Tail Trench Coat
+- Black Bleached Denim Trench Coat
+- Black Kensington Trench Coat
+- Black Lace Collar Classic Trench Coat
+- Black Leather Pleasure Trench Coat
+- Black Oversized Trench Coat
+- Black Trench Coat
+- Black Wool & Shearling Trench Coat
+- Black Wool Trench Coat
+- Green Embroidered Army Coat
+- Grey Nylon Trench Coat
+- Indigo Chino Cloth Trench Coat
+- Indigo Denim Trench Coat
+- Khaki & Blue Layered Trench Coat
+- Khaki Garnett Trench Coat
+- Navy Classic Ball Collar Overcoat
+- Navy Comme 2 Trench Coat
+- Navy Oversized Shoulder Trench Coat
+- Navy Silk-Wool Trench Coat
+- Navy Twill Alwyn Trench Coat
+- Navy Wool Trench Coat
+- Tan Layered Trench Coat
+- Transparent & Black Rain Coat
+
+## Bodysuits
+- Beige Sleeveless Scoop Neck Bodysuit
+- Beige V-Neck Bodysuit
+- Black & Beige Technic Lycra Bodysuit
+- Black 06 Bodysuit
+- Black 15 Crewneck Bodysuit
+- Black Crossover 14 Bodysuit
+- Black Deep V Bodysuit
+- Black Deep-V Bodysuit
+- Black Jamaika String Bodysuit
+- Black Lace Crewneck Bodysuit
+- Black Odette Bodysuit
+- Black Silk Wrap Bodysuit
+- Black Sleeveless Ribbed Bodysuit
+- Black Stretch Classic Bodysuit
+- Black Tank Bodysuit
+- Black Technical Jersey Bodysuit
+- Black Viscose Bodysuit
+- Black Wool Cate Bodysuit
+- Black Zip-Up Bodysuit
+- Blue Lace-Up Bodysuit
+- Green Lace-Up Bodysuit
+- Ivory Aran Knit Bodysuit
+- Pink Bodysuit Shirt
+- Red Silk Turtleneck Bodysuit
+- Silver Sheer Lurex Bodysuit
+- Tan Faux-Suede Lace-Up Bodysuit
+- Taupe & Beige T-Shirt Bodysuit
+- White High Twist Bodysuit
+- White Lace-Up Bodysuit
+- White Poplin Bodysuit
