@@ -74,8 +74,27 @@ class PipelineTests(unittest.TestCase):
                 self.prepare()
             self.assertEqual(read_json(path), {'older': True})
             path.write_bytes(original)
-        with self.assertRaisesRegex(ValueError, 'configuration'):
-            self.prepare('--budget-usd', '99')
+        settings = load_settings()
+        settings['api']['max_output_tokens'] += 1
+        with patch.object(run, 'load_settings', return_value=settings):
+            with self.assertRaisesRegex(ValueError, 'configuration'):
+                self.prepare()
+
+    def test_resume_allows_operational_changes_and_keeps_spending(self):
+        self.prepare()
+        requests = self.folder / 'requests'
+        write_json(requests / '123_attempt_1.json', {'accounted_usd': 0.25})
+        settings = load_settings()
+        changes = dict(timeout_seconds=240, max_attempts=3, retry_delay_seconds=20)
+        settings['api'].update(changes)
+        with patch.object(run, 'load_settings', return_value=settings):
+            plan = self.prepare('--budget-usd', '12')
+        manifest = read_json(self.root / 'llm/manifest.json')
+        for name, config, _ in plan:
+            self.assertEqual(config, manifest['configurations'][name])
+            for key, value in dict(changes, budget_usd=12).items():
+                self.assertEqual(config[key], value)
+        self.assertEqual(run.spent(self.root / 'llm'), 0.25)
 
     def test_budget_override_and_retry_count_from_yaml(self):
         settings = load_settings()

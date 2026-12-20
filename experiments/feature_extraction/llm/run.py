@@ -35,6 +35,14 @@ def reference_bank(settings, rows):
     return ReferenceBank(seeds, source, images, settings['embeddings'], ids)
 
 
+def resume_identity(manifest):
+    """Only operational limits may change when resuming an existing run."""
+    operational = {'budget_usd', 'timeout_seconds', 'max_attempts', 'retry_delay_seconds'}
+    configs = {name: {k: v for k, v in cfg.items() if k not in operational}
+               for name, cfg in manifest['configurations'].items()}
+    return {**manifest, 'configurations': configs}
+
+
 def prepare(args, rows, records):
     settings = load_settings()
     if args.budget_usd is not None:
@@ -79,11 +87,16 @@ def prepare(args, rows, records):
     folder = args.output / 'llm'
     manifest = dict(product_ids=[prod['product_id'] for prod, _ in pairs],
                     configurations=dict(configs), references=args.references)
-    save_once(folder / 'manifest.json', manifest, 'configuration or selection')
+    manifest_path = folder / 'manifest.json'
+    previous = read_json(manifest_path) if manifest_path.exists() else None
+    if previous is not None and resume_identity(previous) != resume_identity(manifest):
+        raise ValueError(f'Saved configuration or selection differs at {manifest_path}. Use --output with a new directory.')
     for name, _, jobs in plan:
         for original, prompt, context in jobs:
             path = folder / name / 'prompts' / (original['product_id'] + '.json')
             save_once(path, dict(prompt=prompt, context=context), 'prompt')
+    if previous != manifest:
+        write_json(manifest_path, manifest)
     return plan
 
 

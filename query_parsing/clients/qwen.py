@@ -125,7 +125,7 @@ class QwenClient:
                 {"role": "user", "content": user_msg},
             ],
             "temperature": 0,
-            "max_completion_tokens": 512,
+            "max_completion_tokens": 2048,
             "reasoning_effort": "none",
             "response_format": {
                 "type": "json_schema",
