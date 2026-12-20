@@ -1,0 +1,62 @@
+"""Concepts: the scores of every product for every concept and the embeddings of the concept names."""
+import hashlib
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import yaml
+
+import common
+
+RANKING = common.RANKING_DATA
+CONCEPTS_YAML = RANKING / "concepts.yaml"
+SCORES = RANKING / "concept_scores.parquet"
+FILE = "concepts.parquet"
+PREFIX = "concept__"
+
+
+def file_hash(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def load_list(path=CONCEPTS_YAML):
+    return [dict(id=c["id"], name=c["name"], type=c["type"]) for c in yaml.safe_load(Path(path).read_text(encoding="utf-8"))]
+
+
+def build(index, concept_list, scores, names, embed):
+    """Adds concept__<id> score columns to the index and embeds the concept names."""
+    ids = [c["id"] for c in concept_list]
+    s = scores[scores["product_id"].isin(set(index["product_id"])) & scores["concept_id"].isin(ids)]
+    wide = s.pivot(index="product_id", columns="concept_id", values="score").reindex(index=index["product_id"], columns=ids)
+    present = wide.notna().to_numpy()
+    scored, partial = {}, {}
+    for category, rows in index.groupby("category").groups.items():
+        full = [c for c, ok in zip(ids, present[np.asarray(rows)].all(axis=0)) if ok]
+        if full:
+            scored[category] = full
+        if 0 < len(full) < len(ids):
+            partial[category] = [len(full), len(ids)]
+    index = index.assign(**{PREFIX + i: wide[i].to_numpy(dtype=float) for i in ids})
+    known = {r.id: r for r in names.itertuples()} if names is not None else {}
+    rows = []
+    for c in concept_list:
+        stored = known.get(c["id"])
+        vector = stored.embedding if stored is not None and stored.name == c["name"] else embed(c["name"])
+        rows.append(dict(c, embedding=common.normalize(np.asarray(vector, np.float32)).tolist()))
+    return index, pd.DataFrame(rows), dict(sorted(scored.items())), partial
+
+
+def scored_concepts(info):
+    """{category: set of usable concept ids} from the index metadata."""
+    return {c: set(v) for c, v in info.get("scored", {}).items()}
+
+
+def load(folder, meta):
+    """-> (concept ids, embeddings of their names). Exits when concepts.yaml changed since prepare.py."""
+    info = meta["concepts"]
+    if file_hash(info["yaml"]) != info["yaml_sha256"]:
+        raise SystemExit(f"{info['yaml']} changed since prepare.py; rerun prepare.py")
+    if Path(info["scores"]).exists() and file_hash(info["scores"]) != info["scores_sha256"]:
+        print("Note: concept scores changed since prepare.py; the index uses the old ones until it is rebuilt")
+    rows = pd.read_parquet(Path(folder) / FILE)
+    return list(rows["id"]), common.normalize(np.stack([np.asarray(e, np.float32) for e in rows["embedding"]]))
