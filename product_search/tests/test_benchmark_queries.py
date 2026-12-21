@@ -2,6 +2,7 @@ import csv
 import io
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -17,7 +18,7 @@ def benchmark(*rows):
     w.writerow(["query", "expected_output", "language", "source"])
     for query, category, filters, residual in rows:
         w.writerow([query, json.dumps(dict(category=category, filters=filters, residual=residual)), "en", "test"])
-    return [("experiments/query_parsing/benchmark/queries/test.csv", out.getvalue())]
+    return [("evaluation/ranking/benchmark_queries/test.csv", out.getvalue())]
 
 
 def queries(split, n):
@@ -49,6 +50,13 @@ class Benchmark(unittest.TestCase):
     def test_repeated_query_kept_once(self):
         self.assertEqual(len(self.rows), 8)
         self.assertEqual(next(r for r in self.rows if r["query"] == self.dev[0])["residual"], ["stretch"])
+
+class Files(unittest.TestCase):
+    def test_the_benchmark_files_are_read(self):
+        self.assertEqual({r["split"] for r in bq.ROWS}, {"dev", "test"})
+        with tempfile.TemporaryDirectory() as empty, self.assertRaises(FileNotFoundError):
+            bq.benchmark_files(Path(empty))
+
 
 class AroundPrice(unittest.TestCase):
     def test_around_becomes_a_range(self):
