@@ -416,9 +416,238 @@ Means over queries with 95% bootstrap intervals. nDCG@10, MRR and P@1 over the j
 - no candidates after the parser's filters: 2; 1-9 candidates: 55
 - nDCG@10 of hybrid_jev_vision, parser minus reviewed parses: -0.011 [-0.026, +0.002] over 321 queries
 
+## bilingual, test
+
+The queries of the parser evaluation (`evaluation/query_parsing/benchmark/datasets`): 92 pairs of the same query in English and in Polish, simple and complex, with reviewed parses. 66 pairs are kept; a pair is left out when its English query is a dev query of the benchmark, on which the ranking was tuned, or outside the catalogue. The products of both languages are graded against the English query.
+
+28 of 132 queries have no product after the filters.
+
+### all (132 queries)
+
+| ranking | queries | nDCG@10 | vs combined | MRR | P@1 | P@10 | errors@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| random | 104 | 0.848 [0.801, 0.896] | -0.041 [-0.074, -0.004] | 0.851 | 0.775 | 0.625 | 0.037 |
+| combined | 104 | 0.889 [0.845, 0.931] | +0.000 [+0.000, +0.000] | 0.915 | 0.863 | 0.650 | 0.052 |
+| hybrid | 104 | 0.897 [0.853, 0.936] | +0.007 [-0.008, +0.024] | 0.911 | 0.873 | 0.652 | 0.051 |
+| hybrid_jev_vision | 104 | 0.960 [0.933, 0.981] | +0.070 [+0.040, +0.104] | 0.977 | 0.961 | 0.693 | 0.029 |
+
+### with a good product in the catalogue (102 queries)
+
+| ranking | queries | nDCG@10 | vs combined | MRR | P@1 | P@10 | errors@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| random | 102 | 0.846 [0.797, 0.893] | -0.042 [-0.076, -0.005] | 0.851 | 0.775 | 0.809 | 0.038 |
+| combined | 102 | 0.887 [0.840, 0.927] | +0.000 [+0.000, +0.000] | 0.915 | 0.863 | 0.841 | 0.053 |
+| hybrid | 102 | 0.895 [0.851, 0.934] | +0.007 [-0.008, +0.026] | 0.911 | 0.873 | 0.844 | 0.052 |
+| hybrid_jev_vision | 102 | 0.959 [0.931, 0.980] | +0.072 [+0.041, +0.106] | 0.977 | 0.961 | 0.896 | 0.030 |
+
+### without one (30 queries)
+
+| ranking | queries | nDCG@10 | vs combined | MRR | P@1 | P@10 | errors@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| random | 2 | 1.000 [1.000, 1.000] | +0.000 [+0.000, +0.000] | - | - | 0.000 | 0.000 |
+| combined | 2 | 1.000 [1.000, 1.000] | +0.000 [+0.000, +0.000] | - | - | 0.000 | 0.000 |
+| hybrid | 2 | 1.000 [1.000, 1.000] | +0.000 [+0.000, +0.000] | - | - | 0.000 | 0.000 |
+| hybrid_jev_vision | 2 | 1.000 [1.000, 1.000] | +0.000 [+0.000, +0.000] | - | - | 0.000 | 0.000 |
+
+### candidates 2-9 (24 queries)
+
+| ranking | queries | nDCG@10 | vs combined | MRR | P@1 | P@10 | errors@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| random | 24 | 0.905 [0.851, 0.952] | -0.038 [-0.097, +0.017] | 0.875 | 0.750 | 0.805 | 0.081 |
+| combined | 24 | 0.943 [0.892, 0.986] | +0.000 [+0.000, +0.000] | 0.938 | 0.917 | 0.805 | 0.081 |
+| hybrid | 24 | 0.950 [0.900, 0.992] | +0.007 [+0.002, +0.013] | 0.938 | 0.917 | 0.805 | 0.081 |
+| hybrid_jev_vision | 24 | 0.974 [0.949, 0.994] | +0.031 [+0.004, +0.070] | 1.000 | 1.000 | 0.805 | 0.081 |
+
+### candidates 10-49 (18 queries)
+
+| ranking | queries | nDCG@10 | vs combined | MRR | P@1 | P@10 | errors@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| random | 18 | 0.856 [0.774, 0.926] | -0.071 [-0.123, -0.030] | 0.843 | 0.722 | 0.817 | 0.028 |
+| combined | 18 | 0.928 [0.865, 0.980] | +0.000 [+0.000, +0.000] | 0.956 | 0.944 | 0.872 | 0.000 |
+| hybrid | 18 | 0.911 [0.840, 0.971] | -0.017 [-0.033, -0.004] | 0.900 | 0.833 | 0.861 | 0.000 |
+| hybrid_jev_vision | 18 | 0.995 [0.988, 1.000] | +0.068 [+0.019, +0.125] | 1.000 | 1.000 | 0.906 | 0.000 |
+
+### candidates 50+ (56 queries)
+
+| ranking | queries | nDCG@10 | vs combined | MRR | P@1 | P@10 | errors@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| random | 56 | 0.806 [0.723, 0.882] | -0.037 [-0.090, +0.021] | 0.826 | 0.778 | 0.759 | 0.025 |
+| combined | 56 | 0.842 [0.765, 0.912] | +0.000 [+0.000, +0.000] | 0.881 | 0.796 | 0.800 | 0.062 |
+| hybrid | 56 | 0.858 [0.781, 0.925] | +0.016 [-0.012, +0.049] | 0.893 | 0.852 | 0.809 | 0.059 |
+| hybrid_jev_vision | 56 | 0.938 [0.889, 0.975] | +0.096 [+0.046, +0.152] | 0.956 | 0.926 | 0.889 | 0.020 |
+
+### language en (66 queries)
+
+| ranking | queries | nDCG@10 | vs combined | MRR | P@1 | P@10 | errors@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| random | 52 | 0.857 [0.790, 0.917] | -0.039 [-0.085, +0.009] | 0.866 | 0.804 | 0.628 | 0.034 |
+| combined | 52 | 0.897 [0.834, 0.951] | +0.000 [+0.000, +0.000] | 0.922 | 0.882 | 0.652 | 0.053 |
+| hybrid | 52 | 0.897 [0.834, 0.949] | +0.000 [-0.020, +0.025] | 0.920 | 0.882 | 0.651 | 0.055 |
+| hybrid_jev_vision | 52 | 0.976 [0.958, 0.991] | +0.080 [+0.034, +0.131] | 1.000 | 1.000 | 0.702 | 0.025 |
+
+### language pl (66 queries)
+
+| ranking | queries | nDCG@10 | vs combined | MRR | P@1 | P@10 | errors@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| random | 52 | 0.840 [0.767, 0.906] | -0.042 [-0.090, +0.009] | 0.836 | 0.745 | 0.622 | 0.040 |
+| combined | 52 | 0.882 [0.815, 0.939] | +0.000 [+0.000, +0.000] | 0.908 | 0.843 | 0.648 | 0.051 |
+| hybrid | 52 | 0.896 [0.832, 0.949] | +0.014 [-0.007, +0.043] | 0.902 | 0.863 | 0.654 | 0.046 |
+| hybrid_jev_vision | 52 | 0.943 [0.894, 0.981] | +0.061 [+0.026, +0.104] | 0.954 | 0.922 | 0.683 | 0.034 |
+
+### simple queries (64 queries)
+
+| ranking | queries | nDCG@10 | vs combined | MRR | P@1 | P@10 | errors@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| random | 58 | 0.801 [0.729, 0.869] | -0.040 [-0.092, +0.015] | 0.788 | 0.696 | 0.659 | 0.049 |
+| combined | 58 | 0.841 [0.768, 0.911] | +0.000 [+0.000, +0.000] | 0.885 | 0.804 | 0.690 | 0.081 |
+| hybrid | 58 | 0.851 [0.781, 0.915] | +0.010 [-0.017, +0.041] | 0.879 | 0.821 | 0.698 | 0.078 |
+| hybrid_jev_vision | 58 | 0.934 [0.891, 0.971] | +0.093 [+0.047, +0.145] | 0.958 | 0.929 | 0.771 | 0.040 |
+
+### complex queries (68 queries)
+
+| ranking | queries | nDCG@10 | vs combined | MRR | P@1 | P@10 | errors@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| random | 46 | 0.908 [0.852, 0.954] | -0.042 [-0.085, -0.005] | 0.928 | 0.870 | 0.594 | 0.022 |
+| combined | 46 | 0.951 [0.916, 0.982] | +0.000 [+0.000, +0.000] | 0.950 | 0.935 | 0.613 | 0.016 |
+| hybrid | 46 | 0.955 [0.917, 0.989] | +0.004 [-0.005, +0.014] | 0.950 | 0.935 | 0.610 | 0.016 |
+| hybrid_jev_vision | 46 | 0.992 [0.983, 0.998] | +0.041 [+0.015, +0.072] | 1.000 | 1.000 | 0.619 | 0.016 |
+
+### asks for an occasion, style or season (8 queries)
+
+| ranking | queries | nDCG@10 | vs combined | MRR | P@1 | P@10 | errors@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| random | 8 | 0.515 [0.369, 0.659] | -0.231 [-0.380, -0.092] | 0.629 | 0.375 | 0.574 | 0.039 |
+| combined | 8 | 0.746 [0.533, 0.916] | +0.000 [+0.000, +0.000] | 0.875 | 0.750 | 0.749 | 0.014 |
+| hybrid | 8 | 0.907 [0.831, 0.977] | +0.161 [+0.048, +0.300] | 1.000 | 1.000 | 0.824 | 0.014 |
+| hybrid_jev_vision | 8 | 0.926 [0.869, 0.974] | +0.179 [+0.041, +0.349] | 1.000 | 1.000 | 0.861 | 0.014 |
+
+### asks for a detail (0 queries)
+
+### asks for a colour shade (0 queries)
+
+### asks for a negation (0 queries)
+
+### nothing hybrid adds to the whole query (124 queries)
+
+| ranking | queries | nDCG@10 | vs combined | MRR | P@1 | P@10 | errors@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| random | 96 | 0.876 [0.830, 0.918] | -0.025 [-0.056, +0.009] | 0.870 | 0.809 | 0.628 | 0.037 |
+| combined | 96 | 0.901 [0.855, 0.942] | +0.000 [+0.000, +0.000] | 0.918 | 0.872 | 0.644 | 0.056 |
+| hybrid | 96 | 0.896 [0.848, 0.938] | -0.006 [-0.016, +0.005] | 0.903 | 0.862 | 0.641 | 0.054 |
+| hybrid_jev_vision | 96 | 0.963 [0.933, 0.984] | +0.061 [+0.032, +0.093] | 0.975 | 0.957 | 0.682 | 0.031 |
+
+## bilingual_parser, test
+
+The queries of the bilingual set, with the parses of the parser saved by its evaluation (`evaluation/query_parsing/results/benchmark_all.json`).
+
+25 of 132 queries have no product after the filters.
+
+### all (132 queries)
+
+| ranking | queries | nDCG@10 | vs hybrid | MRR | P@1 | P@10 | errors@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| hybrid | 104 | 0.863 [0.808, 0.913] | +0.000 [+0.000, +0.000] | 0.872 | 0.833 | 0.623 | 0.105 |
+| hybrid_jev_vision | 104 | 0.928 [0.883, 0.965] | +0.064 [+0.035, +0.099] | 0.941 | 0.931 | 0.664 | 0.082 |
+
+### with a good product in the catalogue (102 queries)
+
+| ranking | queries | nDCG@10 | vs hybrid | MRR | P@1 | P@10 | errors@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| hybrid | 102 | 0.860 [0.805, 0.912] | +0.000 [+0.000, +0.000] | 0.872 | 0.833 | 0.806 | 0.080 |
+| hybrid_jev_vision | 102 | 0.926 [0.880, 0.964] | +0.066 [+0.037, +0.101] | 0.941 | 0.931 | 0.859 | 0.057 |
+
+### without one (30 queries)
+
+| ranking | queries | nDCG@10 | vs hybrid | MRR | P@1 | P@10 | errors@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| hybrid | 2 | 1.000 [1.000, 1.000] | +0.000 [+0.000, +0.000] | - | - | 0.000 | 0.600 |
+| hybrid_jev_vision | 2 | 1.000 [1.000, 1.000] | +0.000 [+0.000, +0.000] | - | - | 0.000 | 0.600 |
+
+### candidates 2-9 (23 queries)
+
+| ranking | queries | nDCG@10 | vs hybrid | MRR | P@1 | P@10 | errors@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| hybrid | 23 | 0.958 [0.909, 0.999] | +0.000 [+0.000, +0.000] | 0.935 | 0.913 | 0.797 | 0.078 |
+| hybrid_jev_vision | 23 | 0.983 [0.964, 0.998] | +0.025 [-0.004, +0.067] | 1.000 | 1.000 | 0.797 | 0.078 |
+
+### candidates 10-49 (18 queries)
+
+| ranking | queries | nDCG@10 | vs hybrid | MRR | P@1 | P@10 | errors@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| hybrid | 18 | 0.867 [0.751, 0.962] | +0.000 [+0.000, +0.000] | 0.844 | 0.778 | 0.806 | 0.000 |
+| hybrid_jev_vision | 18 | 0.948 [0.850, 1.000] | +0.081 [+0.023, +0.148] | 0.944 | 0.944 | 0.850 | 0.000 |
+
+### candidates 50+ (58 queries)
+
+| ranking | queries | nDCG@10 | vs hybrid | MRR | P@1 | P@10 | errors@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| hybrid | 57 | 0.809 [0.723, 0.886] | +0.000 [+0.000, +0.000] | 0.840 | 0.800 | 0.748 | 0.128 |
+| hybrid_jev_vision | 57 | 0.891 [0.820, 0.950] | +0.082 [+0.036, +0.134] | 0.909 | 0.891 | 0.828 | 0.086 |
+
+### language en (66 queries)
+
+| ranking | queries | nDCG@10 | vs hybrid | MRR | P@1 | P@10 | errors@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| hybrid | 52 | 0.898 [0.834, 0.950] | +0.000 [+0.000, +0.000] | 0.920 | 0.882 | 0.650 | 0.055 |
+| hybrid_jev_vision | 52 | 0.979 [0.962, 0.992] | +0.081 [+0.035, +0.136] | 1.000 | 1.000 | 0.702 | 0.024 |
+
+### language pl (66 queries)
+
+| ranking | queries | nDCG@10 | vs hybrid | MRR | P@1 | P@10 | errors@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| hybrid | 52 | 0.829 [0.741, 0.906] | +0.000 [+0.000, +0.000] | 0.824 | 0.784 | 0.596 | 0.152 |
+| hybrid_jev_vision | 52 | 0.876 [0.794, 0.948] | +0.048 [+0.016, +0.085] | 0.882 | 0.863 | 0.626 | 0.137 |
+
+### simple queries (64 queries)
+
+| ranking | queries | nDCG@10 | vs hybrid | MRR | P@1 | P@10 | errors@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| hybrid | 58 | 0.789 [0.703, 0.867] | +0.000 [+0.000, +0.000] | 0.808 | 0.750 | 0.639 | 0.130 |
+| hybrid_jev_vision | 58 | 0.875 [0.800, 0.942] | +0.086 [+0.043, +0.138] | 0.892 | 0.875 | 0.714 | 0.088 |
+
+### complex queries (68 queries)
+
+| ranking | queries | nDCG@10 | vs hybrid | MRR | P@1 | P@10 | errors@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| hybrid | 46 | 0.956 [0.919, 0.989] | +0.000 [+0.000, +0.000] | 0.950 | 0.935 | 0.608 | 0.075 |
+| hybrid_jev_vision | 46 | 0.993 [0.986, 0.998] | +0.037 [+0.008, +0.073] | 1.000 | 1.000 | 0.617 | 0.075 |
+
+### asks for an occasion, style or season (8 queries)
+
+| ranking | queries | nDCG@10 | vs hybrid | MRR | P@1 | P@10 | errors@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| hybrid | 8 | 0.914 [0.837, 0.984] | +0.000 [+0.000, +0.000] | 1.000 | 1.000 | 0.825 | 0.013 |
+| hybrid_jev_vision | 8 | 0.948 [0.894, 0.990] | +0.034 [-0.008, +0.079] | 1.000 | 1.000 | 0.875 | 0.000 |
+
+### asks for a detail (0 queries)
+
+### asks for a colour shade (0 queries)
+
+### asks for a negation (0 queries)
+
+### nothing hybrid adds to the whole query (124 queries)
+
+| ranking | queries | nDCG@10 | vs hybrid | MRR | P@1 | P@10 | errors@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| hybrid | 96 | 0.859 [0.800, 0.912] | +0.000 [+0.000, +0.000] | 0.861 | 0.819 | 0.610 | 0.112 |
+| hybrid_jev_vision | 96 | 0.926 [0.882, 0.967] | +0.067 [+0.035, +0.102] | 0.936 | 0.926 | 0.650 | 0.089 |
+
+### Polish against English
+
+nDCG@10 of the Polish query minus that of the same query in English, paired by query; the products of both are graded against the English query.
+
+| parses | ranking | all pairs | simple | complex |
+| --- | --- | ---: | ---: | ---: |
+| reviewed | random | -0.017 [-0.046, +0.010] | -0.030 [-0.073, +0.010] | -0.002 [-0.039, +0.037] |
+| reviewed | combined | -0.014 [-0.034, +0.002] | -0.014 [-0.037, +0.007] | -0.015 [-0.046, +0.001] |
+| reviewed | hybrid | -0.001 [-0.023, +0.018] | +0.011 [-0.009, +0.035] | -0.016 [-0.055, +0.006] |
+| reviewed | hybrid_jev_vision | -0.033 [-0.073, -0.006] | -0.054 [-0.120, -0.005] | -0.008 [-0.021, +0.000] |
+| parser | hybrid | -0.069 [-0.139, -0.012] | -0.111 [-0.233, -0.011] | -0.016 [-0.055, +0.006] |
+| parser | hybrid_jev_vision | -0.102 [-0.183, -0.034] | -0.179 [-0.325, -0.060] | -0.006 [-0.018, +0.002] |
+
 ## Cost per query
 
-- Jev: $0.00082 over 1363 calls
+- Jev: $0.00082 over 1560 calls
 - parser: $0.00188 over 766 queries
 
 ## Time per query (50 catalogue queries one at a time, hybrid_jev_vision)
