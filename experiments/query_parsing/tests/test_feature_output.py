@@ -46,49 +46,51 @@ class FeatureOutputTests(unittest.TestCase):
         closed = schema["properties"]["closed_features"]
         self.assertEqual(closed["required"], [])
         self.assertFalse(closed["additionalProperties"])
-        self.assertEqual(closed["properties"]["colors"]["required"], ["requested", "excluded", "relation"])
-        self.assertEqual(closed["properties"]["fit"]["required"], ["requested", "excluded"])
+        colors = closed["properties"]["colors"]
+        self.assertEqual(colors["required"], ["values", "relation"])
+        self.assertEqual(closed["properties"]["fit"]["required"], ["values"])
+        values = colors["properties"]["values"]
+        self.assertEqual(values["required"], [])
+        self.assertFalse(values["additionalProperties"])
+        self.assertEqual(values["properties"]["Black"]["enum"], ["requested", "excluded"])
+        self.assertEqual(colors["properties"]["relation"]["type"], "string")
+        self.assertNotIn("contains_none", colors["properties"]["relation"]["enum"])
         self.assertEqual(self.raw["closed_features"], {})
-        self.assertEqual(normalize_features(self.raw, self.category, self.catalog)["filters"], [])
-        self.raw["closed_features"] = {"colors": dict(requested=["Black"], excluded=[], relation="contains_exactly")}
-        parsed = normalize_features(self.raw, self.category, self.catalog)
-        self.assertEqual(feature_example(parsed, self.catalog[self.category]), self.raw)
 
-    def test_empty_lists_are_equivalent_to_omitting_the_feature(self):
-        closed = self.raw["closed_features"]
-        closed["colors"] = dict(requested=["Black"], excluded=[], relation="contains_exactly")
-        expected = normalize_features(self.raw, self.category, self.catalog)
-        closed["fit"] = dict(requested=[], excluded=[])
-        for relation in (None, "contains_any"):
-            closed["main_composition"] = dict(requested=[], excluded=[], relation=relation)
-            self.assertEqual(normalize_features(self.raw, self.category, self.catalog), expected)
+    def test_empty_values_are_equivalent_to_omitting_the_feature(self):
+        self.raw["closed_features"] = {
+            "fit": {"values": {}},
+            "colors": {"values": {}, "relation": "contains_exactly"},
+        }
+        self.assertEqual(normalize_features(self.raw, self.category, self.catalog)["filters"], [])
 
     def test_rejects_null_unknown_and_incomplete_features(self):
-        for closed in ({"fit": None}, {"unknown": {}}, {"fit": {"requested": ["Slim"]}},
-                       {"fit": {"requested": None, "excluded": []}},
-                       {"colors": {"requested": ["Black"], "excluded": []}}):
+        for closed in ({"fit": None}, {"unknown": {}}, {"fit": {"values": None}},
+                       {"fit": {"values": {"Slim": "requested"}, "relation": "in"}},
+                       {"colors": {"values": {"Black": "requested"}}}):
             with self.subTest(closed=closed), self.assertRaises(ValueError):
                 normalize_features(dict(self.raw, closed_features=closed), self.category, self.catalog)
 
     def test_positive_negative_and_singleton_normalization(self):
         self.raw["closed_features"].update(
-            fit=dict(requested=["Slim"], excluded=["Oversized"]),
-            colors=dict(requested=["Black"], excluded=["Red"], relation="contains_only_one_of"),
-            main_composition=dict(requested=[], excluded=["Wool"], relation=None),
+            fit=dict(values={"Slim": "requested", "Oversized": "excluded"}),
+            colors=dict(values={"Black": "requested", "Red": "excluded"}, relation="contains_only_one_of"),
+            main_composition=dict(values={"Wool": "excluded"}, relation="contains_any"),
         )
         parsed = normalize_features(self.raw, self.category, self.catalog)
         self.assertCountEqual([c["operator"] for c in parsed["filters"]],
                               ["in", "not_in", "contains_exactly", "contains_none", "contains_none"])
 
-    def test_conflicts_duplicates_and_wrong_relation_are_invalid(self):
+    def test_unknown_values_statuses_and_invalid_relations_are_rejected(self):
         client = CerebrasClient(model="gpt-oss-120b", reasoning_effort="low", api_key="offline")
-        for requested, excluded, relation in [
-            (["Black"], ["Black"], "contains_exactly"),
-            (["Black", "Black"], [], "contains_exactly"),
-            (["Black"], [], "contains_any"),
-            ([], ["Red"], "contains_exactly"),
+        for values, relation in [
+            ({"Black": "requested"}, None),
+            ({"Black": "requested"}, "contains_any"),
+            ({"Red": "excluded"}, "contains_none"),
+            ({"Black": "unknown"}, "contains_exactly"),
+            ({"Nylon": "requested"}, "contains_exactly"),
         ]:
-            self.raw["closed_features"]["colors"] = dict(requested=requested, excluded=excluded, relation=relation)
+            self.raw["closed_features"]["colors"] = dict(values=values, relation=relation)
             with patch.object(client, "_post_structured", return_value=(self.raw, 0.1, {})):
                 with self.assertRaises(InvalidModelResponse):
                     client.extract_features("black tee", self.category, self.catalog)
@@ -113,7 +115,7 @@ class FeatureOutputTests(unittest.TestCase):
             self.assertEqual(post.call_count, 2)
             self.assertEqual(["closed_features" in call.args[-1]["properties"] for call in post.call_args_list],
                              [True, False])
-            del state["schema_version"]
+            state["schema_version"] = 2
             target.write_text(json.dumps(state))
             with self.assertRaisesRegex(ValueError, "Legacy"):
                 run_benchmark(configs=configs, output_path=target)

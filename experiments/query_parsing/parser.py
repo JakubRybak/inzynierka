@@ -88,7 +88,7 @@ for model_name in ("qwen", "gpt_oss"):
         "stage_description": "Full extraction with a variable-length filter list",
     }
     base["feature_based"] = True
-    base["stage_description"] = "Full extraction with a dedicated field per closed feature"
+    base["stage_description"] = "Full extraction with a status per mentioned catalog value"
     name = f"single_stage_{model_name}"
     CONFIGS[name] = {
         **CONFIGS[f"two_stage_loose_{model_name}"],

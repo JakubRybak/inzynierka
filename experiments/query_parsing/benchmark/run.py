@@ -28,6 +28,7 @@ from .dataset import load_dataset_rows
 
 HERE = Path(__file__).resolve().parent
 RESULTS_DIR = HERE.parent / "results"
+CHECKPOINT_VERSION = 3
 
 
 def required_stages_for_configs(selected_configs: Sequence[str]) -> Set[str]:
@@ -64,7 +65,7 @@ def run_benchmark(
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     state = {
-        "schema_version": 2,
+        "schema_version": CHECKPOINT_VERSION,
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "dataset": dataset_name,
         "sample_size": len(rows),
@@ -73,7 +74,7 @@ def run_benchmark(
     }
     if output_path.exists() and not fresh:
         saved = json.loads(output_path.read_text(encoding="utf-8"))
-        if saved.get("schema_version") != 2:
+        if saved.get("schema_version") != CHECKPOINT_VERSION:
             raise ValueError("Legacy or incompatible checkpoint. Use a new output file or --fresh.")
         # Additional configurations can reuse completed stages for the same dataset.
         keys = ("dataset", "sample_size")
