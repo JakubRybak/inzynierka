@@ -25,16 +25,38 @@ from feature_extraction.schema.loader import load_schemas
 
 ESCI = common.RANKING_DATA / "esci_clothing_queries.csv"
 ESCI_FULL = common.REPO / "data/raw/amazon_esci/shopping_queries_dataset_examples.parquet"
-sys.path.insert(0, str(common.REPO / "dataset_preparation/amazon_esci"))
-from export_query_candidates import KEYWORDS
-
-KEYWORDS = {**KEYWORDS,
-            "dresses": r"\b(?:dress(?:es)?|sukienk[aięi]|vestidos?)\b(?![ -]?(?:shoes?|shirts?|socks|pants|boots?|sandals?))",
-            "skirts": r"\b(?:skirts?|spódnic[aeęy]|faldas?)\b",
-            "cardigans": r"\b(?:cardigans?|kardigan|rebecas?|chaquetas? de punto)\b",
-            "hoodies-and-zipups": r"\b(?:hoodies?|hooded sweatshirts?|zip[ -]?ups?|bluz[aey] z kapturem|sudaderas? con capucha)\b",
-            "knit-sweaters": r"\b(?:sweaters?|jumpers?|pullovers?|knitwear|swetr[ey]?|jerséis?|suéteres?)\b",
-            "sweatshirts": r"\b(?:sweat[ -]?shirts?|crewnecks?|bluz[aey]|sudaderas?)\b"}
+TEE_TERMS = r"(?:t[ -]?shirts?|tees?(?:[ -]shirts?)?)"
+COLLAR_TERMS = r"col{1,2}ar"
+KEYWORDS = {  # category -> regular expression of its names in a query
+    "t-shirts": r"\b(?:t[ -]?shirts?|tees?)\b",
+    "polos": (
+        rf"\b(?:polos?|{COLLAR_TERMS}(?:ed)?[ -]+{TEE_TERMS}"
+        rf"|{TEE_TERMS}\s+with\s+(?:a\s+)?{COLLAR_TERMS})\b"
+    ),
+    "tank-tops": (
+        r"\b(?:tank[ -]?tops?|tanks|(?:muscle|racerback)[ -]tanks?"
+        r"|cami(?:sole)?s?|tube[ -]tops?|singlets?)\b"
+    ),
+    "bodysuits": r"\b(?:body[ -]?suits?|leotards?)\b",
+    "shirts": r"(?<!\bt[ -])\b(?:shirts?|koszul[aeęiy]|camisas?)\b",
+    "blouses": r"\b(?:blouses?|bluzk[aeęią]|blusas?)\b",
+    "classic-coats": r"\b(?:coats?|overcoats?|topcoats?|pea[ -]?coats?|parkas?|płaszcze?|abrigos?)\b",
+    "trench-coats": r"\b(?:trench(?:[ -]+coats?)?|trencz(?:e|a)?|gabardinas?)\b",
+    "jackets": r"\b(?:jackets?|wind[ -]?breakers?|anoraks?|kurtk[aięą]|chaquetas?)\b",
+    "bombers": r"\b(?:bombers?|bomberk[aięą])\b",
+    "vests": r"\b(?:vests?|gilets?|bodywarmers?|kamizelk[aięą]|chalecos?)\b",
+    "trousers": r"\b(?:trousers|slacks|(?:dress|suit|office|leather|linen)[ -]pants)\b",
+    "cargo-pants": r"\b(?:cargo[ -]+(?:pants|trousers|joggers)|pantalones?[ -]+cargo|bojówk[ai])\b",
+    "sweatpants-and-lounge-pants": r"\b(?:sweat[ -]?pants|joggers|lounge[ -]+pants|dresy)\b",
+    "jeans": r"\b(?:jeans|denims|dżinsy|vaqueros)\b",
+    "shorts": r"\b(?:shorts|bermudas?|hot[ -]?pants|szorty|spodenki)\b",
+    "dresses": r"\b(?:dress(?:es)?|sukienk[aięi]|vestidos?)\b(?![ -]?(?:shoes?|shirts?|socks|pants|boots?|sandals?))",
+    "skirts": r"\b(?:skirts?|spódnic[aeęy]|faldas?)\b",
+    "cardigans": r"\b(?:cardigans?|kardigan|rebecas?|chaquetas? de punto)\b",
+    "hoodies-and-zipups": r"\b(?:hoodies?|hooded sweatshirts?|zip[ -]?ups?|bluz[aey] z kapturem|sudaderas? con capucha)\b",
+    "knit-sweaters": r"\b(?:sweaters?|jumpers?|pullovers?|knitwear|swetr[ey]?|jerséis?|suéteres?)\b",
+    "sweatshirts": r"\b(?:sweat[ -]?shirts?|crewnecks?|bluz[aey]|sudaderas?)\b"
+}
 OUT = common.DATA / "concept_candidates"
 EXTRACT_LOG = OUT / "extract.jsonl"
 GENERATE_LOG = OUT / "generate.jsonl"
