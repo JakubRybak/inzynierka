@@ -1,0 +1,278 @@
+{
+  "call_id": "lite_medium_medium/1873873/1",
+  "product_id": "1873873",
+  "attempt": 1,
+  "status": "completed",
+  "started_at_utc": "2026-12-21T15:42:59.762053+00:00",
+  "request_sha256": "1f3ff6881d7f215fdd96c6d8d108cf10ddb190f8135683be6c7dd9574c7ecf22",
+  "neighbors": [],
+  "references_enabled": false,
+  "model": "gemini-3.5-flash-lite",
+  "generation_config": {
+    "responseMimeType": "application/json",
+    "responseSchema": {
+      "type": "OBJECT",
+      "properties": {
+        "product_status": {
+          "type": "STRING",
+          "enum": [
+            "ok",
+            "out_of_category",
+            "unusable_product"
+          ]
+        },
+        "product_reason": {
+          "type": "STRING",
+          "description": "Empty when ok; otherwise one short factual sentence."
+        },
+        "features": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "anyOf": [
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Black",
+                      "White",
+                      "Grey",
+                      "Blue",
+                      "Red",
+                      "Green",
+                      "Pink",
+                      "Beige",
+                      "Brown",
+                      "Yellow",
+                      "Orange",
+                      "Purple"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 2
+                },
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Multicolor"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                {
+                  "type": "STRING",
+                  "enum": [
+                    "outside_schema"
+                  ]
+                }
+              ]
+            },
+            "pattern": {
+              "type": "STRING",
+              "enum": [
+                "Solid",
+                "Striped",
+                "Plaid",
+                "Floral",
+                "Camo",
+                "Animal Print",
+                "Polka Dot",
+                "Other"
+              ]
+            },
+            "dress_silhouette": {
+              "type": "STRING",
+              "enum": [
+                "Fitted",
+                "Straight",
+                "A-Line",
+                "Other"
+              ]
+            },
+            "dress_type": {
+              "anyOf": [
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Slip",
+                      "Shirt Dress",
+                      "Wrap",
+                      "Sweater Dress",
+                      "Sweatshirt Dress",
+                      "T-Shirt Dress"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 6
+                },
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Other"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                }
+              ]
+            },
+            "strap_style": {
+              "type": "STRING",
+              "enum": [
+                "Standard",
+                "Standard Sleeved",
+                "Racerback",
+                "Halter",
+                "One-Shoulder",
+                "Strapless",
+                "Off-Shoulder",
+                "Other"
+              ]
+            },
+            "strap_width": {
+              "type": "STRING",
+              "enum": [
+                "Spaghetti",
+                "Wide",
+                "Other",
+                "Not Applicable"
+              ]
+            }
+          },
+          "required": [
+            "colors",
+            "pattern",
+            "dress_silhouette",
+            "dress_type",
+            "strap_style",
+            "strap_width"
+          ],
+          "propertyOrdering": [
+            "colors",
+            "pattern",
+            "dress_silhouette",
+            "dress_type",
+            "strap_style",
+            "strap_width"
+          ],
+          "nullable": true,
+          "description": "Complete requested values when ok; null only for a product-level problem."
+        },
+        "outside_schema_reasons": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            }
+          },
+          "required": [],
+          "propertyOrdering": [
+            "colors"
+          ]
+        }
+      },
+      "required": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ],
+      "propertyOrdering": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ]
+    },
+    "thinkingConfig": {
+      "thinkingLevel": "MEDIUM"
+    },
+    "mediaResolution": "MEDIA_RESOLUTION_MEDIUM",
+    "temperature": 0,
+    "maxOutputTokens": 32768
+  },
+  "accounted_usd": 0.0028709,
+  "reservation_usd": 0.08446880000000001,
+  "seconds": 2.743028666009195,
+  "http_status": 200,
+  "response": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "{\n  \"product_status\": \"unusable_product\",\n  \"product_reason\": \"The record mixes unrelated garments with conflicting dress styles across the provided images.\",\n  \"features\": null,\n  \"outside_schema_reasons\": {}\n}",
+              "thoughtSignature": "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"
+            }
+          ]
+        },
+        "finishReason": "STOP"
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 4753,
+      "candidatesTokenCount": 56,
+      "totalTokenCount": 5331,
+      "trafficType": "ON_DEMAND",
+      "promptTokensDetails": [
+        {
+          "modality": "IMAGE",
+          "tokenCount": 2116
+        },
+        {
+          "modality": "TEXT",
+          "tokenCount": 2637
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 56
+        }
+      ],
+      "thoughtsTokenCount": 522
+    },
+    "modelVersion": "gemini-3.5-flash-lite",
+    "createTime": "2026-12-21T15:42:59.924308Z",
+    "responseId": "A0kpa5S1OP6lstMPm8XfyAQ"
+  },
+  "usage": {
+    "input_tokens": 4753,
+    "input_text_tokens": 2637,
+    "input_image_tokens": 2116,
+    "output_tokens": 56,
+    "reasoning_tokens": 522,
+    "cached_tokens": null,
+    "total_tokens": 5331
+  },
+  "timing": {
+    "latency_seconds": 2.743028666009195,
+    "queue_seconds": null,
+    "prompt_seconds": null,
+    "generation_seconds": null,
+    "server_total_seconds": null
+  },
+  "cost": {
+    "input_usd": 0.0014259,
+    "output_usd": 0.001445,
+    "total_usd": 0.0028709,
+    "total_without_cache_discount_usd": 0.0028709
+  },
+  "estimated_usd": 0.0028709,
+  "parsed_output": {
+    "product_status": "unusable_product",
+    "product_reason": "The record mixes unrelated garments with conflicting dress styles across the provided images.",
+    "features": null,
+    "outside_schema_reasons": {}
+  }
+}

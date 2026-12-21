@@ -1,0 +1,294 @@
+{
+  "call_id": "lite_low_medium/1707673/1",
+  "product_id": "1707673",
+  "attempt": 1,
+  "status": "completed",
+  "started_at_utc": "2026-12-21T15:33:59.105482+00:00",
+  "request_sha256": "fe2d71e4cb0e279a6ec7955c282a369acf1c63c7ff1e4f0554f50c485cdb7789",
+  "neighbors": [
+    {
+      "product_id": "1696973",
+      "modality": "image",
+      "cosine_similarity": 0.7874296307563782,
+      "image_ids": [
+        "1696973_id_gridfs_1",
+        "1696973_id_gridfs_3"
+      ]
+    },
+    {
+      "product_id": "1584663",
+      "modality": "text",
+      "cosine_similarity": 0.6748756766319275,
+      "image_ids": [
+        "1584663_id_gridfs_1",
+        "1584663_id_gridfs_3"
+      ]
+    }
+  ],
+  "references_enabled": true,
+  "model": "gemini-3.5-flash-lite",
+  "generation_config": {
+    "responseMimeType": "application/json",
+    "responseSchema": {
+      "type": "OBJECT",
+      "properties": {
+        "product_status": {
+          "type": "STRING",
+          "enum": [
+            "ok",
+            "out_of_category",
+            "unusable_product"
+          ]
+        },
+        "product_reason": {
+          "type": "STRING",
+          "description": "Empty when ok; otherwise one short factual sentence."
+        },
+        "features": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "anyOf": [
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Black",
+                      "White",
+                      "Grey",
+                      "Blue",
+                      "Red",
+                      "Green",
+                      "Pink",
+                      "Beige",
+                      "Brown",
+                      "Yellow",
+                      "Orange",
+                      "Purple"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 2
+                },
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Multicolor"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                {
+                  "type": "STRING",
+                  "enum": [
+                    "outside_schema"
+                  ]
+                }
+              ]
+            },
+            "pattern": {
+              "type": "STRING",
+              "enum": [
+                "Solid",
+                "Striped",
+                "Plaid",
+                "Floral",
+                "Camo",
+                "Animal Print",
+                "Polka Dot",
+                "Other"
+              ]
+            },
+            "fit": {
+              "type": "STRING",
+              "enum": [
+                "Skinny",
+                "Slim",
+                "Regular",
+                "Relaxed",
+                "outside_schema"
+              ]
+            },
+            "length": {
+              "type": "STRING",
+              "enum": [
+                "Cropped",
+                "Full-Length",
+                "outside_schema"
+              ]
+            },
+            "rise": {
+              "type": "STRING",
+              "enum": [
+                "High-Rise",
+                "Mid-Rise",
+                "Low-Rise",
+                "outside_schema"
+              ]
+            },
+            "cuff_style": {
+              "type": "STRING",
+              "enum": [
+                "Open Hem",
+                "Elasticized Cuff",
+                "Zippered Cuff",
+                "Other"
+              ]
+            }
+          },
+          "required": [
+            "colors",
+            "pattern",
+            "fit",
+            "length",
+            "rise",
+            "cuff_style"
+          ],
+          "propertyOrdering": [
+            "colors",
+            "pattern",
+            "fit",
+            "length",
+            "rise",
+            "cuff_style"
+          ],
+          "nullable": true,
+          "description": "Complete requested values when ok; null only for a product-level problem."
+        },
+        "outside_schema_reasons": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            },
+            "fit": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            },
+            "length": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            },
+            "rise": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            }
+          },
+          "required": [],
+          "propertyOrdering": [
+            "colors",
+            "fit",
+            "length",
+            "rise"
+          ]
+        }
+      },
+      "required": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ],
+      "propertyOrdering": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ]
+    },
+    "thinkingConfig": {
+      "thinkingLevel": "LOW"
+    },
+    "mediaResolution": "MEDIA_RESOLUTION_MEDIUM",
+    "temperature": 0,
+    "maxOutputTokens": 32768
+  },
+  "accounted_usd": 0.0023412999999999997,
+  "reservation_usd": 0.0851969,
+  "seconds": 1.1040799590409733,
+  "http_status": 200,
+  "response": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "{\n  \"product_status\": \"ok\",\n  \"product_reason\": \"\",\n  \"features\": {\n    \"colors\": [\n      \"Green\"\n    ],\n    \"pattern\": \"Solid\",\n    \"fit\": \"Relaxed\",\n    \"length\": \"Cropped\",\n    \"rise\": \"High-Rise\",\n    \"cuff_style\": \"Open Hem\"\n  },\n  \"outside_schema_reasons\": {}\n}",
+              "thoughtSignature": "AY89a19+/L7GNI3Lsr/2aF5ixSJMDFn5P1bELSX5Zya8TQcGDC3nsXdl4AbGtSIyDbMtoTk8uKZxwoifX0+aq/r95XIBSYJcNStN3P3IrOSmdZ7lRwvbxQgBemlfrbrxlz63BAsx6VoTIDxmJvfkw4/S4QGqoV4nSd0RB5idZIuwC9M0/8+FCJiHU1n0eYhLq1ZqstA4IXvtqtpeIbMs"
+            }
+          ]
+        },
+        "finishReason": "STOP"
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 6946,
+      "candidatesTokenCount": 103,
+      "totalTokenCount": 7049,
+      "trafficType": "ON_DEMAND",
+      "promptTokensDetails": [
+        {
+          "modality": "IMAGE",
+          "tokenCount": 4232
+        },
+        {
+          "modality": "TEXT",
+          "tokenCount": 2714
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 103
+        }
+      ]
+    },
+    "modelVersion": "gemini-3.5-flash-lite",
+    "createTime": "2026-12-21T15:33:59.237936Z",
+    "responseId": "50Ypa_DCDo60g7QPx-KdsAw"
+  },
+  "usage": {
+    "input_tokens": 6946,
+    "input_text_tokens": 2714,
+    "input_image_tokens": 4232,
+    "output_tokens": 103,
+    "reasoning_tokens": null,
+    "cached_tokens": null,
+    "total_tokens": 7049
+  },
+  "timing": {
+    "latency_seconds": 1.1040799590409733,
+    "queue_seconds": null,
+    "prompt_seconds": null,
+    "generation_seconds": null,
+    "server_total_seconds": null
+  },
+  "cost": {
+    "input_usd": 0.0020838,
+    "output_usd": 0.0002575,
+    "total_usd": 0.0023412999999999997,
+    "total_without_cache_discount_usd": 0.0023412999999999997
+  },
+  "estimated_usd": 0.0023412999999999997,
+  "parsed_output": {
+    "product_status": "ok",
+    "product_reason": "",
+    "features": {
+      "colors": [
+        "Green"
+      ],
+      "pattern": "Solid",
+      "fit": "Relaxed",
+      "length": "Cropped",
+      "rise": "High-Rise",
+      "cuff_style": "Open Hem"
+    },
+    "outside_schema_reasons": {}
+  }
+}

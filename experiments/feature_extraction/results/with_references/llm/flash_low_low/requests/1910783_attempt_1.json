@@ -1,0 +1,289 @@
+{
+  "call_id": "flash_low_low/1910783/1",
+  "product_id": "1910783",
+  "attempt": 1,
+  "status": "completed",
+  "started_at_utc": "2026-12-21T16:05:38.146261+00:00",
+  "request_sha256": "8cfbf394193e92b53e39e9ee30d5b2dc543cbc6695f24318d403dceb292a3603",
+  "neighbors": [
+    {
+      "product_id": "1946663",
+      "modality": "image",
+      "cosine_similarity": 0.7788093090057373,
+      "image_ids": [
+        "1946663_id_gridfs_1",
+        "1946663_id_gridfs_3"
+      ]
+    },
+    {
+      "product_id": "94033",
+      "modality": "text",
+      "cosine_similarity": 0.6614007949829102,
+      "image_ids": [
+        "94033_id_gridfs_1",
+        "94033_id_gridfs_3"
+      ]
+    }
+  ],
+  "references_enabled": true,
+  "model": "gemini-3.8-flash",
+  "generation_config": {
+    "responseMimeType": "application/json",
+    "responseSchema": {
+      "type": "OBJECT",
+      "properties": {
+        "product_status": {
+          "type": "STRING",
+          "enum": [
+            "ok",
+            "out_of_category",
+            "unusable_product"
+          ]
+        },
+        "product_reason": {
+          "type": "STRING",
+          "description": "Empty when ok; otherwise one short factual sentence."
+        },
+        "features": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "anyOf": [
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Black",
+                      "White",
+                      "Grey",
+                      "Blue",
+                      "Red",
+                      "Green",
+                      "Pink",
+                      "Beige",
+                      "Brown",
+                      "Yellow",
+                      "Orange",
+                      "Purple"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 2
+                },
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Multicolor"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                {
+                  "type": "STRING",
+                  "enum": [
+                    "outside_schema"
+                  ]
+                }
+              ]
+            },
+            "pattern": {
+              "type": "STRING",
+              "enum": [
+                "Solid",
+                "Striped",
+                "Plaid",
+                "Floral",
+                "Camo",
+                "Animal Print",
+                "Polka Dot",
+                "Other"
+              ]
+            },
+            "waistband_type": {
+              "type": "STRING",
+              "enum": [
+                "Structured",
+                "Elasticized",
+                "Other"
+              ]
+            },
+            "length": {
+              "type": "STRING",
+              "enum": [
+                "Short",
+                "Mid-Length",
+                "Long",
+                "outside_schema"
+              ]
+            },
+            "rise": {
+              "type": "STRING",
+              "enum": [
+                "High-Rise",
+                "Mid-Rise",
+                "Low-Rise",
+                "outside_schema"
+              ]
+            },
+            "shorts_type": {
+              "type": "STRING",
+              "enum": [
+                "Denim",
+                "Cargo",
+                "Sweatshorts",
+                "Athletic",
+                "Tailored",
+                "Other"
+              ]
+            }
+          },
+          "required": [
+            "colors",
+            "pattern",
+            "waistband_type",
+            "length",
+            "rise",
+            "shorts_type"
+          ],
+          "propertyOrdering": [
+            "colors",
+            "pattern",
+            "waistband_type",
+            "length",
+            "rise",
+            "shorts_type"
+          ],
+          "nullable": true,
+          "description": "Complete requested values when ok; null only for a product-level problem."
+        },
+        "outside_schema_reasons": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            },
+            "length": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            },
+            "rise": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            }
+          },
+          "required": [],
+          "propertyOrdering": [
+            "colors",
+            "length",
+            "rise"
+          ]
+        }
+      },
+      "required": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ],
+      "propertyOrdering": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ]
+    },
+    "thinkingConfig": {
+      "thinkingLevel": "LOW"
+    },
+    "mediaResolution": "MEDIA_RESOLUTION_LOW",
+    "maxOutputTokens": 32768
+  },
+  "accounted_usd": 0.0039525,
+  "reservation_usd": 0.12932175,
+  "seconds": 21.683609124971554,
+  "http_status": 200,
+  "response": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "{\n  \"product_status\": \"ok\",\n  \"product_reason\": \"\",\n  \"features\": {\n    \"colors\": [\n      \"Black\"\n    ],\n    \"pattern\": \"Solid\",\n    \"waistband_type\": \"Elasticized\",\n    \"length\": \"Mid-Length\",\n    \"rise\": \"Mid-Rise\",\n    \"shorts_type\": \"Other\"\n  },\n  \"outside_schema_reasons\": {}\n}",
+              "thoughtSignature": "AY89a19L6dTSbGhyJ4SOEKn59SnCMXOhob0qzkPzjhfurH39XgZY4MMqysteHmTjHUp+grKHvcBcGzsXP6q1qO30ZZjvHioEmKCc8Tht1IQIe8E36TP4qvmNu1ojJ6Yh1dpLiISWfQ4YUDVBNfNK19j/WwLqbjrCAOJNcZZkt8bOyninQByGbABfo37Be/CqfJryfxFiLfNB1w=="
+            }
+          ]
+        },
+        "finishReason": "STOP"
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 4740,
+      "candidatesTokenCount": 106,
+      "totalTokenCount": 4846,
+      "trafficType": "ON_DEMAND",
+      "promptTokensDetails": [
+        {
+          "modality": "IMAGE",
+          "tokenCount": 2048
+        },
+        {
+          "modality": "TEXT",
+          "tokenCount": 2692
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 106
+        }
+      ]
+    },
+    "modelVersion": "gemini-3.8-flash",
+    "createTime": "2026-12-21T16:05:38.418057Z",
+    "responseId": "Uk4pa4nCGeiistMP75a2iA4"
+  },
+  "usage": {
+    "input_tokens": 4740,
+    "input_text_tokens": 2692,
+    "input_image_tokens": 2048,
+    "output_tokens": 106,
+    "reasoning_tokens": null,
+    "cached_tokens": null,
+    "total_tokens": 4846
+  },
+  "timing": {
+    "latency_seconds": 21.683609124971554,
+    "queue_seconds": null,
+    "prompt_seconds": null,
+    "generation_seconds": null,
+    "server_total_seconds": null
+  },
+  "cost": {
+    "input_usd": 0.003555,
+    "output_usd": 0.0003975,
+    "total_usd": 0.0039525,
+    "total_without_cache_discount_usd": 0.0039525
+  },
+  "estimated_usd": 0.0039525,
+  "parsed_output": {
+    "product_status": "ok",
+    "product_reason": "",
+    "features": {
+      "colors": [
+        "Black"
+      ],
+      "pattern": "Solid",
+      "waistband_type": "Elasticized",
+      "length": "Mid-Length",
+      "rise": "Mid-Rise",
+      "shorts_type": "Other"
+    },
+    "outside_schema_reasons": {}
+  }
+}

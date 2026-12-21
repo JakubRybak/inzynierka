@@ -1,0 +1,266 @@
+{
+  "call_id": "lite_medium_low/2314117/1",
+  "product_id": "2314117",
+  "attempt": 1,
+  "status": "completed",
+  "started_at_utc": "2026-12-21T15:35:33.398603+00:00",
+  "request_sha256": "c233150e95b369913b37d084ff23e66267fe5e437ca4fac74d145daeb9910971",
+  "neighbors": [
+    {
+      "product_id": "2120217",
+      "modality": "image",
+      "cosine_similarity": 0.8549877405166626,
+      "image_ids": [
+        "2120217_id_gridfs_1",
+        "2120217_id_gridfs_3"
+      ]
+    },
+    {
+      "product_id": "1296183",
+      "modality": "text",
+      "cosine_similarity": 0.7340131998062134,
+      "image_ids": [
+        "1296183_id_gridfs_1",
+        "1296183_id_gridfs_3"
+      ]
+    }
+  ],
+  "references_enabled": true,
+  "model": "gemini-3.5-flash-lite",
+  "generation_config": {
+    "responseMimeType": "application/json",
+    "responseSchema": {
+      "type": "OBJECT",
+      "properties": {
+        "product_status": {
+          "type": "STRING",
+          "enum": [
+            "ok",
+            "out_of_category",
+            "unusable_product"
+          ]
+        },
+        "product_reason": {
+          "type": "STRING",
+          "description": "Empty when ok; otherwise one short factual sentence."
+        },
+        "features": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "anyOf": [
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Black",
+                      "White",
+                      "Grey",
+                      "Blue",
+                      "Red",
+                      "Green",
+                      "Pink",
+                      "Beige",
+                      "Brown",
+                      "Yellow",
+                      "Orange",
+                      "Purple"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 2
+                },
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Multicolor"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                {
+                  "type": "STRING",
+                  "enum": [
+                    "outside_schema"
+                  ]
+                }
+              ]
+            },
+            "pattern": {
+              "type": "STRING",
+              "enum": [
+                "Solid",
+                "Striped",
+                "Plaid",
+                "Floral",
+                "Camo",
+                "Animal Print",
+                "Polka Dot",
+                "Other"
+              ]
+            },
+            "fit": {
+              "type": "STRING",
+              "enum": [
+                "Slim",
+                "Regular",
+                "Oversized",
+                "outside_schema"
+              ]
+            },
+            "length": {
+              "type": "STRING",
+              "enum": [
+                "Cropped",
+                "Regular",
+                "Longline",
+                "outside_schema"
+              ]
+            }
+          },
+          "required": [
+            "colors",
+            "pattern",
+            "fit",
+            "length"
+          ],
+          "propertyOrdering": [
+            "colors",
+            "pattern",
+            "fit",
+            "length"
+          ],
+          "nullable": true,
+          "description": "Complete requested values when ok; null only for a product-level problem."
+        },
+        "outside_schema_reasons": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            },
+            "fit": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            },
+            "length": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            }
+          },
+          "required": [],
+          "propertyOrdering": [
+            "colors",
+            "fit",
+            "length"
+          ]
+        }
+      },
+      "required": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ],
+      "propertyOrdering": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ]
+    },
+    "thinkingConfig": {
+      "thinkingLevel": "MEDIUM"
+    },
+    "mediaResolution": "MEDIA_RESOLUTION_LOW",
+    "temperature": 0,
+    "maxOutputTokens": 32768
+  },
+  "accounted_usd": 0.0018473,
+  "reservation_usd": 0.08427470000000001,
+  "seconds": 1.3547125000040978,
+  "http_status": 200,
+  "response": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "{\n  \"product_status\": \"ok\",\n  \"product_reason\": \"\",\n  \"features\": {\n    \"colors\": [\n      \"White\"\n    ],\n    \"pattern\": \"Solid\",\n    \"fit\": \"Regular\",\n    \"length\": \"Regular\"\n  },\n  \"outside_schema_reasons\": {}\n}",
+              "thoughtSignature": "AY89a1+VBqLFWblAytXbpAS1tujycJrwlS0nVbl7M3bwLEcPQM2Qemw0B+mAq26OhF8Mz9CZLjSNZ8Okhj601wDpmJMiZq62nRoqDarzHm8rB8PVKMfLZh2JyEonQ47xusXsaz1NbI2ez+FrOYayeA1afEqjWIduyNKHnJj0dyfd7e0vyTd9TIBceUzfF1SwHfooypph8Rhn+ZvI2uaITSaJClEktyEA9qCOZfi5txdR27ZAJbQD9mUdbMgbc4nVTpIyOkjcFcSDS18fZSTPdPbqldpl7lcWz/D91AOU/mgIGgkGcXoJ908gJZlwN3Yv9eTFbFZu+2xlRAp4LbXE+tJ8QSZnKWSzRys6L3gZbkGpxI4DSvelviV0ufqBMsRanzy+xhxu8EOx4oWLf3wa+fRj5jGKT8O9XdNXpIeIYQQL6Dr5MGkkZX+wSCXp/Z6bzC776EDPprz7lqV/8o+Nh8HRAt2Q0SX0T+ECic1+g4fxGbqW09j7lNNjxkhzoplOy+bxxhmLIiiLKqdLwLXtkcfN5Cj14vWSHtFmlBtGfK1msUSF3l0MBxpkq4vXDXiHYoOjY/F839p/TTCtAyZils+yi52azz46sJ8MdcykuvENBo+nU3/S3/VmwWwcOoFk0u8DA1218GstF6MVjjqWrXs67yhDfjFkFY0mh2CoFpn7dmfbPApbHlzyRSA4Mr2+r3Ti7mK5DTb7D0IU0jiEt5ocO2TaS9uDqBDh36YO5JSraURfRekKf48GJSp4qTn5ay2asxAuoJxQXP8sDpEpKuxpNmpewIaJO/HdJMUyhe10xJxwWHyXAgOEThIwy3tFu0USxfk8PqssrvIZVk/ZmerVen60Lru6swGSB8AmcTP7572K+IYfGKpVD1hI01TXuxFNLDOd0c1RMQfCdseLi6isgCs76knHhr4enLJ7bnzngf1bgr13ufjC8JLLG7J/kC2e8AtQ5oVUH8QlIahTEeoKaA82eqGNCQLMVFjYNJTX"
+            }
+          ]
+        },
+        "finishReason": "STOP"
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 4216,
+      "candidatesTokenCount": 79,
+      "totalTokenCount": 4449,
+      "trafficType": "ON_DEMAND",
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 2168
+        },
+        {
+          "modality": "IMAGE",
+          "tokenCount": 2048
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 79
+        }
+      ],
+      "thoughtsTokenCount": 154
+    },
+    "modelVersion": "gemini-3.5-flash-lite",
+    "createTime": "2026-12-21T15:35:33.603238Z",
+    "responseId": "RUcpa-boJP3gg7QPytXAiQM"
+  },
+  "usage": {
+    "input_tokens": 4216,
+    "input_text_tokens": 2168,
+    "input_image_tokens": 2048,
+    "output_tokens": 79,
+    "reasoning_tokens": 154,
+    "cached_tokens": null,
+    "total_tokens": 4449
+  },
+  "timing": {
+    "latency_seconds": 1.3547125000040978,
+    "queue_seconds": null,
+    "prompt_seconds": null,
+    "generation_seconds": null,
+    "server_total_seconds": null
+  },
+  "cost": {
+    "input_usd": 0.0012648,
+    "output_usd": 0.0005825,
+    "total_usd": 0.0018473,
+    "total_without_cache_discount_usd": 0.0018473
+  },
+  "estimated_usd": 0.0018473,
+  "parsed_output": {
+    "product_status": "ok",
+    "product_reason": "",
+    "features": {
+      "colors": [
+        "White"
+      ],
+      "pattern": "Solid",
+      "fit": "Regular",
+      "length": "Regular"
+    },
+    "outside_schema_reasons": {}
+  }
+}
