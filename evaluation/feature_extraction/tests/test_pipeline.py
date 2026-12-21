@@ -22,7 +22,7 @@ class PipelineTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.argv = ['run', '--output', tmp.name]
-        self.folder = self.root / 'llm/lite_low_medium'
+        self.folder = self.root / 'llm/lite_low_low'
         self.rows = load_dataset()[:2]
         self.cfg = load_settings()['api']
 
@@ -48,7 +48,7 @@ class PipelineTests(unittest.TestCase):
             self.assertNotIn('REFERENCE 1', str(prompt))
             config = prompt['generation_config']
             self.assertEqual(config['thinkingConfig']['thinkingLevel'], 'LOW')
-            self.assertEqual(config['mediaResolution'], 'MEDIA_RESOLUTION_MEDIUM')
+            self.assertEqual(config['mediaResolution'], 'MEDIA_RESOLUTION_LOW')
             actual = config['responseSchema']['properties']['features']['properties']
             self.assertEqual(set(actual), set(row['annotation']['features']) - set(pred['features']))
 
