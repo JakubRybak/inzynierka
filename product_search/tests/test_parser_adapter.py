@@ -22,7 +22,7 @@ class ToCondition(unittest.TestCase):
                                       ("colors", "contains_any", ["Black", "Blue"]),
                                       ("fit", "not_in", ["Slim"]),
                                       ("colors", "contains_all", ["Black", "White"]),
-                                      ("main_composition", "equals_set", ["Cotton"]),
+                                      ("main_composition", "contains_exactly", ["Cotton"]),
                                       ("main_composition", "contains_none", ["Polyester"]),
                                       ("brand", "in", ["Acne Studios"])))
         self.assertEqual(tree["args"], [
@@ -41,15 +41,22 @@ class ToCondition(unittest.TestCase):
     def test_color_modes_distinguish_single_colors_from_the_exact_combination(self):
         colors = [["Black"], ["White"], ["Black", "White"], ["Black", "Red"], []]
         db = database.create([product(str(i), "Dresses", "Dresses", dict(colors=values)) for i, values in enumerate(colors)])
-        for operator, expected in (("equals_any_set", {"0", "1"}), ("equals_set", {"2"})):
+        for operator, expected in (("contains_only_one_of", {"0", "1"}), ("contains_exactly", {"2"})):
             with self.subTest(operator=operator):
                 tree = pa.to_condition(parsed("Dresses", ("colors", operator, ["black", "White"])))
                 self.assertEqual(database.filter_products(tree, db), expected)
 
-    def test_single_color_alternatives_reject_empty_or_wrong_features(self):
+    def test_one_material_excludes_blends(self):
+        materials = [{"Cotton": 100}, {"Linen": 100}, {"Cotton": 55, "Linen": 45}, {"Wool": 100}]
+        db = database.create([product(str(i), "Dresses", "Dresses", dict(main_composition=m))
+                              for i, m in enumerate(materials)])
+        tree = pa.to_condition(parsed("Dresses", ("main_composition", "contains_only_one_of", ["Cotton", "Linen"])))
+        self.assertEqual(database.filter_products(tree, db), {"0", "1"})
+
+    def test_single_value_alternatives_reject_empty_or_wrong_features(self):
         for feature, values in (("colors", []), ("brand", ["Acne Studios"]), ("colors", [None])):
             with self.subTest(feature=feature, values=values), self.assertRaises(c.ConditionError):
-                pa.to_condition(parsed("Dresses", (feature, "equals_any_set", values)))
+                pa.to_condition(parsed("Dresses", (feature, "contains_only_one_of", values)))
 
     def test_out_of_catalog(self):
         with self.assertRaises(pa.OutOfCatalog):
