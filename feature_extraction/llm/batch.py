@@ -1,5 +1,6 @@
 """Submit and recover Vertex Gemini batch jobs backed by Cloud Storage."""
 from concurrent.futures import ThreadPoolExecutor
+import hashlib
 import json
 import threading
 import time
@@ -47,7 +48,7 @@ class BatchClient:
         return f'gs://{self.bucket}/{name}'
 
     def prepare(self, folder, prompts):
-        entries, requests, images = {}, [], {}
+        entries, images = {}, {}
 
         def image_uri(sha, mime, path):
             # Separate products can share identical bytes. Keep distinct paths for matching.
@@ -55,16 +56,29 @@ class BatchClient:
             images[name] = {'path': str(path), 'sha256': sha, 'mime': mime}
             return self.uri(name)
 
-        for product_id, prompt, context in prompts:
-            request, _ = request_body(prompt, self.api['max_output_tokens'], image_uri)
-            key = request_key(request)
-            if key in entries:
-                raise ValueError(f'Indistinguishable batch request for {product_id}')
-            entries[key] = {'product_id': product_id, 'generation_config': request['generationConfig'], **context}
-            requests.append({'request': request})
-        write_jsonl(folder / 'input.jsonl', requests)
+        def rows():
+            for product_id, prompt, context in prompts:
+                request, _ = request_body(prompt, self.api['max_output_tokens'], image_uri)
+                key = request_key(request)
+                if key in entries:
+                    raise ValueError(f'Indistinguishable batch request for {product_id}')
+                if len(entries) >= 200_000:
+                    raise ValueError('Batch exceeds 200000 requests')
+                # The per-product response schema is already stored in the input JSONL.
+                generation = {k: v for k, v in request['generationConfig'].items() if k != 'responseSchema'}
+                entries[key] = {'product_id': product_id, 'generation_config': generation, **context}
+                yield {'request': request}
+
+        path = folder / 'input.jsonl'
+        write_jsonl(path, rows())
+        if path.stat().st_size > 1_000_000_000:
+            raise ValueError('Batch input exceeds 1 GB. Reduce products_per_job and use a new run name.')
+        checksum = hashlib.sha256()
+        with path.open('rb') as stream:
+            for block in iter(lambda: stream.read(1024 * 1024), b''):
+                checksum.update(block)
         manifest = {'entries': entries, 'images': images, 'reservation_usd': self.per_request * len(entries),
-                    'input_sha256': digest((folder / 'input.jsonl').read_bytes())}
+                    'input_sha256': checksum.hexdigest()}
         write_json(folder / 'manifest.json', manifest)
         return manifest
 
@@ -169,30 +183,34 @@ class BatchClient:
             params['pageToken'] = page['nextPageToken']
 
     def _upload_images(self, images):
-        pending = []
-        for name, image in images.items():
-            if name in self.uploaded:
-                continue
+        def worker(name):
+            image = images[name]
             content = Path(image['path']).read_bytes()
             if digest(content) != image['sha256']:
                 raise ValueError(f'Batch image changed: {image["path"]}')
-            pending.append((name, content, image['mime']))
-        if not pending:
-            return
-        def worker(item):
-            self.upload(*item)
+            self.upload(name, content, image['mime'])
 
-        with ThreadPoolExecutor(max_workers=min(UPLOAD_WORKERS, len(pending))) as executor:
-            for _ in executor.map(worker, pending):
-                pass
+        names = [name for name in images if name not in self.uploaded]
+        with ThreadPoolExecutor(max_workers=UPLOAD_WORKERS) as executor:
+            for offset in range(0, len(names), 256):
+                list(executor.map(worker, names[offset:offset + 256]))
+
+    def forecast(self, manifest):
+        unit = self.config.get('estimated_usd_per_product', self.per_request)
+        return unit * len(manifest['entries'])
 
     def start(self, folder, manifest):
         state_path = folder / 'job.json'
         if state_path.exists():
             return json.loads(state_path.read_text())
-        if self.spent() + manifest['reservation_usd'] > self.config['budget_usd']:
-            raise APIError(f'Batch budget guard reached before {folder.name}. '
-                           f'This batch requires a reservation of ${manifest["reservation_usd"]:.4f}')
+        remaining = self.config['budget_usd'] - self.spent()
+        forecast = self.forecast(manifest)
+        reservation = manifest['reservation_usd']
+        if forecast > remaining:
+            raise APIError(f'Batch budget guard: forecast ${forecast:.2f} exceeds remaining ${remaining:.2f}')
+        if reservation > remaining and not self.config.get('allow_estimated_budget'):
+            raise APIError(f'Batch budget guard: reservation ${reservation:.2f}, forecast ${forecast:.2f}. '
+                           'Use --allow-estimated-budget only if you accept charges above the forecast budget.')
         data = (folder / 'input.jsonl').read_bytes()
         if digest(data) != manifest['input_sha256']:
             raise ValueError(f'Batch input changed: {folder}')
@@ -274,14 +292,14 @@ class BatchClient:
                         key = request_key(row['request'])
                         if key not in entries or key in results:
                             raise APIError(f'Unknown or duplicate request in batch output {obj["name"]}')
-                        results[key] = row
+                        results[key] = {'response': row.get('response'), 'status': row.get('status')}
         missing = [entry['product_id'] for key, entry in entries.items() if key not in results]
         stats = job.get('completionStats') or {}
         processed_count = None
         if {'successfulCount', 'failedCount'} <= stats.keys():
             processed_count = int(stats['successfulCount']) + int(stats['failedCount'])
         # A completed request can be billable even if its output is not visible yet.
-        confirmed_unprocessed = (bool(missing) and status != 'JOB_STATE_SUCCEEDED'
+        confirmed_unprocessed = (bool(missing) and status in TERMINAL_STATES - {'JOB_STATE_SUCCEEDED', 'JOB_STATE_PAUSED'}
                          and processed_count == len(results))
         if not results and not confirmed_unprocessed:
             raise APIError(f'Batch {state["name"]} ended as {status} without output: {job.get("error", "")}')
@@ -310,4 +328,4 @@ class BatchClient:
             yield pid, parsed, metadata, str(error)
         write_json(folder / 'job.json', {**state, 'state': status, 'accounted_usd': accounted,
                                          'missing_product_ids': missing,
-                                         'processed_count': processed_count})
+                                         'confirmed_unprocessed': confirmed_unprocessed, 'processed_count': processed_count})

@@ -54,8 +54,10 @@ def extract(settings, folder, stage, execute, mode, catalog):
         # Prepared batch requests contain absolute Cloud Storage URIs.
         if saved_snapshot['stage'] != 'keywords' and mode == 'batch':
             previous = saved_snapshot['settings']['batch']
-            if any(previous[key] != settings['batch'][key] for key in ('bucket', 'prefix')):
+            if any(previous[key] != settings['batch'][key] for key in ('bucket', 'prefix', 'products_per_job')):
                 raise ValueError('Batch storage configuration changed; choose a new run name')
+    if mode == 'batch' and settings.get('batch', {}).get('retry_missing') and not saved_snapshot:
+        raise ValueError('--retry-missing requires an existing batch run')
     records = {r['product_id']: r for r in read_records(folder / 'products.parquet')
                if r.get('annotation_origin') != 'keywords' or r['status'] != 'pending'}
     if stage == 'keywords' and (
@@ -130,6 +132,27 @@ def apply_response(original, parsed, metadata, error=''):
     return record
 
 
+def pending_batch(client, number, chunk, records):
+    """Only a saved terminal job with reconciled counts permits a new paid retry."""
+    base = f'{number:06d}'
+    folder = client.folder / base
+    attempt = 0
+    while (folder / 'job.json').exists():
+        state = json.loads((folder / 'job.json').read_text())
+        if not state.get('confirmed_unprocessed'):
+            break
+        remaining = [pid for pid in chunk if pid not in records]
+        # Recover a missing local checkpoint from the original output first.
+        if not set(remaining).issubset(state['missing_product_ids']):
+            break
+        attempt += 1
+        retry = client.folder / f'{base}-retry-{attempt:03d}'
+        if not client.config.get('retry_missing') and not (retry / 'job.json').exists():
+            break
+        folder, chunk = retry, state['missing_product_ids']
+    return folder, chunk
+
+
 def extract_batches(settings, folder, ids, source, images, keywords, records, execute):
     """Keep job membership stable across retries, including partial responses."""
     client = BatchClient(settings['api'], settings['batch'], folder / 'batch')
@@ -139,7 +162,7 @@ def extract_batches(settings, folder, ids, source, images, keywords, records, ex
     candidates = [pid for pid in ids if keywords[pid]['status'] == 'pending']
     size = settings['batch']['products_per_job']
     planned = sum(pid not in records for pid in candidates)
-    reservation = 0
+    forecast = reservation = 0
     active_batch = None
     completed = 0
     try:
@@ -148,7 +171,13 @@ def extract_batches(settings, folder, ids, source, images, keywords, records, ex
             if all(pid in records for pid in chunk):
                 completed += 1
                 continue
-            batch_folder = client.folder / f'{offset // size + 1:06d}'
+            batch_folder, chunk = pending_batch(client, offset // size + 1, chunk, records)
+            if settings['batch'].get('retry_missing') and not (batch_folder / 'job.json').exists():
+                if '-retry-' not in batch_folder.name:
+                    # An untouched chunk is not a retry.
+                    continue
+                if any(pid in records for pid in chunk):
+                    raise APIError('Retry selection includes saved products. Refusing duplicate submission.')
             manifest_path = batch_folder / 'manifest.json'
             if manifest_path.exists():
                 manifest = json.loads(manifest_path.read_text())
@@ -159,9 +188,11 @@ def extract_batches(settings, folder, ids, source, images, keywords, records, ex
                            for pid in chunk)
                 manifest = client.prepare(batch_folder, prompts)
             if not execute:
+                forecast += client.forecast(manifest)
                 reservation += manifest['reservation_usd']
                 continue
             active_batch = batch_folder.name
+            forecast = client.forecast(manifest)
             reservation = manifest['reservation_usd']
             state = client.start(batch_folder, manifest)
             job = client.wait(batch_folder, state)
@@ -171,17 +202,20 @@ def extract_batches(settings, folder, ids, source, images, keywords, records, ex
                     planned -= 1
             missing = sum(pid not in records for pid in chunk)
             if missing:
-                raise APIError(f'Batch returned no result for {missing} products. '
-                               'Available results were saved. Resume to collect the same job; '
-                               'no additional batch will be submitted')
+                path = batch_folder / 'job.json'
+                confirmed = path.exists() and json.loads(path.read_text()).get('confirmed_unprocessed')
+                action = ('Resume with --retry-missing to submit only confirmed missing products.'
+                          if confirmed else 'Resume to collect the same job. No new submission is safe yet.')
+                raise APIError(f'Batch returned no result for {missing} products. Available results were saved. {action}')
             active_batch = None
-            reservation = 0
+            forecast = reservation = 0
             completed += 1
     finally:
         write_records(folder / 'products.parquet', (records[pid] for pid in ids if pid in records))
         summary = {'mode': 'batch', 'execute': execute, 'selected': len(ids), 'saved': len(records),
                    'complete': len(records) == len(ids), 'batches_completed': completed,
                    'active_batch': active_batch, 'planned_calls': planned, 'reservation_usd': reservation,
+                   'forecast_usd': forecast,
                    'statuses': dict(Counter(r['status'] for r in records.values())),
                    'accounted_usd': client.spent()}
         write_json(folder / 'summary.json', summary)

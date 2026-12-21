@@ -38,8 +38,11 @@ def validate_batch_settings(settings):
     if not isinstance(prefix, str) or not prefix.strip('/'):
         raise ValueError('Set a nonempty batch.prefix')
     size = batch.get('products_per_job')
-    if type(size) is not int or size < 1:
-        raise ValueError('batch.products_per_job must be a positive integer')
+    if type(size) is not int or not 1 <= size <= 200_000:
+        raise ValueError('batch.products_per_job must be between 1 and 200000')
+    estimate = batch.get('estimated_usd_per_product')
+    if estimate is not None and (type(estimate) not in (int, float) or not 0 < estimate < float('inf')):
+        raise ValueError('Invalid batch.estimated_usd_per_product')
     multiplier = batch.get('batch_price_multiplier')
     if type(multiplier) not in (int, float) or not 0 < multiplier <= 1:
         raise ValueError('batch.batch_price_multiplier must be in (0, 1]')

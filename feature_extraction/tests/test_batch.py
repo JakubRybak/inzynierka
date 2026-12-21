@@ -63,6 +63,25 @@ class BatchTests(unittest.TestCase):
                 client.start(folder, manifest)
             client.request.assert_not_called()
 
+    def test_forecast_does_not_override_reservation_without_opt_in(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory) / '000001'
+            cfg = dict(CONFIG, budget_usd=.0001, estimated_usd_per_product=.00005)
+            client = BatchClient(API, cfg, folder.parent)
+            manifest = client.prepare(folder, [('1', prompt('1'), {})])
+            client.upload = Mock()
+            client.request = Mock(return_value=response(JOB))
+            client.transport = Mock(base='https://example.test')
+            with self.assertRaisesRegex(APIError, 'allow-estimated-budget'):
+                client.start(folder, manifest)
+            cfg.update(allow_estimated_budget=True, budget_usd=.00004)
+            with self.assertRaisesRegex(APIError, 'forecast'):
+                client.start(folder, manifest)
+            client.upload.assert_not_called()
+            cfg['budget_usd'] = .0001
+            self.assertEqual(client.start(folder, manifest)['name'], JOB_NAME)
+            client.request.assert_called_once()
+
     def test_definitive_submission_rejection_releases_reservation(self):
         for status in (400, 403, 429):
             with self.subTest(status=status), tempfile.TemporaryDirectory() as directory:
@@ -140,6 +159,7 @@ class BatchTests(unittest.TestCase):
             list(client.collect(folder, manifest, {'name': JOB_NAME}, cancelled))
             state = json.loads((folder / 'job.json').read_text())
             self.assertIsNone(state['processed_count'])
+            self.assertFalse(state['confirmed_unprocessed'])
             self.assertAlmostEqual(client.spent(), manifest['reservation_usd'])
 
     def test_cancelled_job_with_confirmed_zero_processed_releases_reservation(self):
@@ -216,6 +236,14 @@ class BatchTests(unittest.TestCase):
                 self.assertEqual([call.args[0].name for call in start.call_args_list],
                                  ['000001', '000002', '000002', '000003'])
 
+    def test_retry_does_not_submit_unstarted_chunks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            settings = {'api': API, 'batch': dict(CONFIG, retry_missing=True)}
+            with patch.object(BatchClient, 'start') as start:
+                result = extract_batches(settings, Path(directory), ['1'], {}, {}, {'1': record('1')}, {}, True)
+                start.assert_not_called()
+                self.assertFalse(result['complete'])
+
     def test_partial_job_preserves_rows_without_creating_another_batch(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
@@ -237,7 +265,7 @@ class BatchTests(unittest.TestCase):
                 return job
 
             def download(client, bucket, name):
-                batch_folder = client.folder / f'{len(submissions):06d}'
+                batch_folder = client.folder / ('000001' if len(submissions) == 1 else '000001-retry-001')
                 rows = read_jsonl(batch_folder / 'input.jsonl')
                 if len(submissions) == 1:
                     rows = rows[:1]
@@ -251,8 +279,8 @@ class BatchTests(unittest.TestCase):
                 stream.__exit__ = Mock(return_value=False)
                 return stream
 
-            def run_part(records):
-                return extract_batches({'api': API, 'batch': CONFIG}, folder, list(keywords), {}, {},
+            def run_part(records, retry=False):
+                return extract_batches({'api': API, 'batch': dict(CONFIG, retry_missing=retry)}, folder, list(keywords), {}, {},
                                        keywords, records, True)
 
             with patch('feature_extraction.pipeline.prepare_request',
@@ -276,6 +304,13 @@ class BatchTests(unittest.TestCase):
                     run_part(saved)
                 self.assertEqual(submissions, [['a', 'b', 'c']])
                 self.assertFalse((folder / 'batch/000002').exists())
+
+                result = run_part(saved, retry=True)
+                self.assertEqual(submissions, [['a', 'b', 'c'], ['b', 'c']])
+                self.assertTrue(result['complete'])
+                self.assertEqual(len(read_records(folder / 'products.parquet')), 3)
+                run_part(saved, retry=True)
+                self.assertEqual(len(submissions), 2)
 
     def test_batch_request_refreshes_on_401_and_parallel_upload_retries_transient_errors(self):
         with tempfile.TemporaryDirectory() as directory:
