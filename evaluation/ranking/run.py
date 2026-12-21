@@ -48,7 +48,7 @@ POOL = DATA / "pool.jsonl"
 LATENCY = DATA / "latency.jsonl"
 EMBEDDINGS = DATA / "embeddings.sqlite"
 CATALOGUE = HERE / "catalogue_queries" / "queries.csv"
-NEGATION = HERE / "negation_queries.csv"
+NEGATION = HERE / "negation_queries" / "queries.csv"
 # random and combined order the products that pass the filters; vsm_text (the description) and vsm (the description and
 # the photo) order the whole catalogue by vector similarity alone, without the parser
 SEARCH = ("hybrid", "hybrid_jev_vision")
