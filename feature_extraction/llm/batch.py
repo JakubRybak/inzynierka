@@ -199,18 +199,20 @@ class BatchClient:
         unit = self.config.get('estimated_usd_per_product', self.per_request)
         return unit * len(manifest['entries'])
 
-    def start(self, folder, manifest):
-        state_path = folder / 'job.json'
-        if state_path.exists():
-            return json.loads(state_path.read_text())
+    def check_budget(self, forecast, reservation):
         remaining = self.config['budget_usd'] - self.spent()
-        forecast = self.forecast(manifest)
-        reservation = manifest['reservation_usd']
         if forecast > remaining:
             raise APIError(f'Batch budget guard: forecast ${forecast:.2f} exceeds remaining ${remaining:.2f}')
         if reservation > remaining and not self.config.get('allow_estimated_budget'):
             raise APIError(f'Batch budget guard: reservation ${reservation:.2f}, forecast ${forecast:.2f}. '
                            'Use --allow-estimated-budget only if you accept charges above the forecast budget.')
+        return forecast if self.config.get('allow_estimated_budget') else reservation
+
+    def start(self, folder, manifest):
+        state_path = folder / 'job.json'
+        if state_path.exists():
+            return json.loads(state_path.read_text())
+        accounted = self.check_budget(self.forecast(manifest), manifest['reservation_usd'])
         data = (folder / 'input.jsonl').read_bytes()
         if digest(data) != manifest['input_sha256']:
             raise ValueError(f'Batch input changed: {folder}')
@@ -227,7 +229,7 @@ class BatchClient:
         }
         if self.transport is None:
             self.transport = getattr(self._thread_local, 'transport', None) or VertexSession(self.api)
-        state = {'spec': spec, 'accounted_usd': manifest['reservation_usd']}
+        state = {'spec': spec, 'accounted_usd': accounted}
         # Persist the reservation and identity before POST. A lost response must never cause a second POST.
         write_json(state_path, state)
         response = self.request('POST', f'{self.transport.base}/batchPredictionJobs', json=spec)

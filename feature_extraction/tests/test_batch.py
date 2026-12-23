@@ -207,6 +207,66 @@ class BatchTests(unittest.TestCase):
                 self.assertEqual(start.call_count, 1)
 
 
+    def test_category_chunks_are_submitted_before_wait_and_merge_in_catalog_order(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            categories = ['T-shirts', 'Shirts', 'T-shirts', 'Shirts', 'T-shirts']
+            items = {str(i): dict(record(str(i)), category=cat) for i, cat in enumerate(categories)}
+            settings = {'api': API, 'batch': dict(CONFIG, products_per_job=2)}
+            submitted = []
+
+            def start(path, manifest):
+                submitted.append([e['product_id'] for e in manifest['entries'].values()])
+                return {'name': path.name}
+
+            def collect(path, manifest, state, job):
+                for entry in manifest['entries'].values():
+                    yield entry['product_id'], {}, entry, ''
+
+            def wait(path, state):
+                self.assertEqual(submitted, [['0', '2'], ['4'], ['1', '3']])
+                return JOB
+
+            args = (settings, folder, list(items), {}, {}, items)
+            with patch('feature_extraction.pipeline.prepare_request',
+                       side_effect=lambda item, *_: prompt(item['product_id'])), \
+                 patch('feature_extraction.pipeline.apply_response',
+                       side_effect=lambda item, *_: {**item, 'status': 'ready'}), \
+                 patch.object(BatchClient, 'start', side_effect=start), \
+                 patch.object(BatchClient, 'wait', side_effect=wait), \
+                 patch.object(BatchClient, 'collect', side_effect=collect):
+                plan = extract_batches(*args, {}, False)
+                self.assertEqual(submitted, [])
+                self.assertEqual(plan['planned_calls'], 5)
+                settings['batch']['budget_usd'] = plan['reservation_usd'] * .75
+                with self.assertRaisesRegex(APIError, 'budget guard'):
+                    extract_batches(*args, {}, True)
+                self.assertEqual(submitted, [])
+                settings['batch']['budget_usd'] = 1
+                result = extract_batches(*args, {}, True)
+            self.assertEqual(result['batches_completed'], 3)
+            self.assertEqual([r['product_id'] for r in read_records(folder / 'products.parquet')], list(items))
+
+    def test_estimated_budget_is_shared_by_inflight_jobs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cfg = dict(CONFIG, budget_usd=.00011, estimated_usd_per_product=.00005,
+                       allow_estimated_budget=True)
+            client = BatchClient(API, cfg, Path(directory))
+            client.upload = Mock()
+            client.request = Mock(return_value=response(JOB))
+            client.transport = Mock(base='https://example.test')
+            for pid in ('1', '2'):
+                folder = client.folder / pid
+                manifest = client.prepare(folder, [(pid, prompt(pid), {})])
+                client.start(folder, manifest)
+                client.start(folder, manifest)
+            self.assertAlmostEqual(client.spent(), .0001)
+            folder = client.folder / '3'
+            manifest = client.prepare(folder, [('3', prompt('3'), {})])
+            with self.assertRaisesRegex(APIError, 'budget guard'):
+                client.start(folder, manifest)
+            self.assertEqual(client.request.call_count, 2)
+
     def test_resume_keeps_job_boundaries_after_interruption(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
@@ -234,7 +294,7 @@ class BatchTests(unittest.TestCase):
                 self.assertEqual(result['batches_completed'], 3)
                 self.assertEqual(result['planned_calls'], 0)
                 self.assertEqual([call.args[0].name for call in start.call_args_list],
-                                 ['000001', '000002', '000002', '000003'])
+                                 ['000001', '000002', '000003', '000002', '000003'])
 
     def test_retry_does_not_submit_unstarted_chunks(self):
         with tempfile.TemporaryDirectory() as directory:

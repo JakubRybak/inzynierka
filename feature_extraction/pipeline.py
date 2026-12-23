@@ -153,25 +153,36 @@ def pending_batch(client, number, chunk, records):
     return folder, chunk
 
 
+def category_chunks(ids, keywords, size):
+    """Keep category and product order stable even when some results are already saved."""
+    groups = {}
+    for pid in ids:
+        item = keywords[pid]
+        if item['status'] == 'pending':
+            groups.setdefault(item['category'], []).append(pid)
+    for products in groups.values():
+        for offset in range(0, len(products), size):
+            yield products[offset:offset + size]
+
+
 def extract_batches(settings, folder, ids, source, images, keywords, records, execute):
     """Keep job membership stable across retries, including partial responses."""
     client = BatchClient(settings['api'], settings['batch'], folder / 'batch')
     for pid in ids:
         if pid not in records and keywords[pid]['status'] in {'excluded', 'ready'}:
             records[pid] = uniform(keywords[pid], 'keywords')
-    candidates = [pid for pid in ids if keywords[pid]['status'] == 'pending']
-    size = settings['batch']['products_per_job']
-    planned = sum(pid not in records for pid in candidates)
+    chunks = list(category_chunks(ids, keywords, settings['batch']['products_per_job']))
+    planned = sum(pid not in records for chunk in chunks for pid in chunk)
     forecast = reservation = 0
+    queue = []
     active_batch = None
     completed = 0
     try:
-        for offset in range(0, len(candidates), size):
-            chunk = candidates[offset:offset + size]
+        for number, chunk in enumerate(chunks, 1):
             if all(pid in records for pid in chunk):
                 completed += 1
                 continue
-            batch_folder, chunk = pending_batch(client, offset // size + 1, chunk, records)
+            batch_folder, chunk = pending_batch(client, number, chunk, records)
             if settings['batch'].get('retry_missing') and not (batch_folder / 'job.json').exists():
                 if '-retry-' not in batch_folder.name:
                     # An untouched chunk is not a retry.
@@ -187,14 +198,25 @@ def extract_batches(settings, folder, ids, source, images, keywords, records, ex
                 prompts = ((pid, prepare_request(keywords[pid], source, images, settings['api']), {})
                            for pid in chunk)
                 manifest = client.prepare(batch_folder, prompts)
-            if not execute:
+            if not (batch_folder / 'job.json').exists():
                 forecast += client.forecast(manifest)
                 reservation += manifest['reservation_usd']
-                continue
+            if execute:
+                queue.append((batch_folder, chunk))
+
+        # Keep only paths and IDs in memory while jobs run concurrently on Vertex AI.
+        if queue and reservation:
+            client.check_budget(forecast, reservation)
+        submitted = []
+        for batch_folder, chunk in queue:
             active_batch = batch_folder.name
-            forecast = client.forecast(manifest)
-            reservation = manifest['reservation_usd']
+            manifest = json.loads((batch_folder / 'manifest.json').read_text())
             state = client.start(batch_folder, manifest)
+            submitted.append((batch_folder, chunk, state))
+
+        for batch_folder, chunk, state in submitted:
+            active_batch = batch_folder.name
+            manifest = json.loads((batch_folder / 'manifest.json').read_text())
             job = client.wait(batch_folder, state)
             for pid, parsed, metadata, error in client.collect(batch_folder, manifest, state, job):
                 if pid not in records:
@@ -208,7 +230,6 @@ def extract_batches(settings, folder, ids, source, images, keywords, records, ex
                           if confirmed else 'Resume to collect the same job. No new submission is safe yet.')
                 raise APIError(f'Batch returned no result for {missing} products. Available results were saved. {action}')
             active_batch = None
-            forecast = reservation = 0
             completed += 1
     finally:
         write_records(folder / 'products.parquet', (records[pid] for pid in ids if pid in records))
