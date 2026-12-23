@@ -282,7 +282,23 @@ class PromptTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'Unexpected response keys'):
                     validate_response({**response, 'outside_schema_reasons': reasons}, record)
 
-    def test_keywords_cannot_be_overwritten_by_extra_output_fields(self):
+    def test_repeated_keyword_values_are_ignored(self):
+        record, _, response = self.category_case('T-shirts')
+        expected = validate_response(response, record)
+        for value in (None, 'Women', 'Men'):
+            with self.subTest(value=value):
+                response['features']['gender'] = value
+                raw = copy.deepcopy(response)
+                self.assertEqual(validate_response(response, record), expected)
+                self.assertEqual(response, raw)
+
+    def test_unknown_feature_is_rejected_even_if_null(self):
+        record, _, response = self.category_case('T-shirts')
+        response['features']['unknown'] = None
+        with self.assertRaises(ValueError):
+            validate_response(response, record)
+
+    def test_repeated_keyword_does_not_replace_missing_features(self):
         source = dict(product_id='1', name='Black tee', description='', brand='Brand', section='Tops',
                       category='T-shirts', gender='Men', composition='100% cotton')
         record = extract_product(source, KEYWORDS[('Tops', 'T-shirts')], SCHEMAS[('Tops', 'T-shirts')])
