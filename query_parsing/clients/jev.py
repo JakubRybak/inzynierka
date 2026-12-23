@@ -8,6 +8,7 @@ from typing import Any, Dict, Optional
 from typesafe_sdk import TypeSafeClient, RetryPolicy, TypeSafeAPIError, TypeSafeAPIConnectionError
 import httpx2
 
+from .metrics import jev_metrics
 from ..core.catalog import CATEGORY_CRITERIA
 from ..core.few_shots import CATEGORY_FEW_SHOTS
 from ..core.prompts_loader import load_category_classification_prompt
@@ -43,6 +44,7 @@ class JevCallResult:
     latency_seconds: float
     cost_usd: float
     usage: Dict[str, Any]
+    metrics: dict | None = None
 
 
 class JevClient:
@@ -92,9 +94,11 @@ class JevClient:
                 raise ValueError("Jev response is missing valid input_tokens")
             cost = tokens * (0.042 / 1_000_000)
             self.total_cost_usd += float(cost)
+            elapsed = time.perf_counter() - t0
             return JevCallResult(
                 answers=answers,
-                latency_seconds=time.perf_counter() - t0,
+                latency_seconds=elapsed,
+                metrics=jev_metrics(usage, elapsed, cost),
                 cost_usd=float(cost),
                 usage=usage,
             )

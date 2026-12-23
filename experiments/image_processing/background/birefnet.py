@@ -8,7 +8,7 @@ executes the included architecture code.
 """
 
 import torch
-from reproducibility import configure
+from experiments.image_processing.reproducibility import configure
 from PIL import Image
 from torchvision import transforms
 from transformers import AutoModelForImageSegmentation

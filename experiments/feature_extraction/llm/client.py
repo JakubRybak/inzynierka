@@ -5,7 +5,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from ..shared.storage import digest, write_json
-from .request import estimated_cost, parse_response, request_body
+from .metrics import call_metrics
+from .request import parse_response, request_body
 
 
 REJECTED_HTTP_STATUSES = {400, 401, 403, 404, 429}
@@ -53,20 +54,22 @@ class ExtractionClient:
         try:
             data = attempt['response']
             usage = data['usageMetadata']
-            cost = estimated_cost(usage, self.config)
-            attempt.update(usage=usage, estimated_usd=cost, accounted_usd=cost)
+            details = call_metrics(usage, self.config, attempt.get('seconds'))
+            attempt.update(details)
+            cost = details['cost']['total_usd']
+            attempt.update(estimated_usd=cost, accounted_usd=cost)
             parsed = parse_response(data)
         except (KeyError, IndexError, TypeError, ValueError) as error:
             attempt.update(status='invalid_response', error=str(error))
             write_json(path, attempt)
-            raise APIError(f'Invalid saved response for {attempt["product_id"]}: {error}') from error
+            return None, attempt
         attempt.update(status='completed', parsed_output=parsed)
         write_json(path, attempt)
         return parsed, attempt
 
     def generate(self, product_id, prompt, context):
         cfg = self.config
-        body, images = request_body(prompt, cfg['max_output_tokens'])
+        body = request_body(prompt, cfg['max_output_tokens'])
         request_hash = digest(json.dumps(body, sort_keys=True).encode())
         prior = sorted(self.folder.glob(f'{product_id}_attempt_*.json'),
                        key=lambda path: int(path.stem.rsplit('_', 1)[-1]))
@@ -75,6 +78,8 @@ class ExtractionClient:
             attempt = json.loads(path.read_text())
             if attempt['request_sha256'] != request_hash:
                 raise APIError(f'Changed request for {product_id}; use a new run name')
+            if attempt['status'] in ('invalid_response', 'transport_uncertain'):
+                return None, attempt
             if attempt['status'] == 'completed':
                 return attempt['parsed_output'], attempt
             if attempt.get('http_status') in REJECTED_HTTP_STATUSES:
@@ -107,7 +112,7 @@ class ExtractionClient:
             attempt = {'call_id': f'{self.folder.parent.name}/{product_id}/{number}',
                        'product_id': product_id, 'attempt': number, 'status': 'reserved',
                        'started_at_utc': datetime.now(timezone.utc).isoformat(),
-                       'request_sha256': request_hash, 'images': images, **context,
+                       'request_sha256': request_hash, **context,
                        'model': cfg['model'], 'generation_config': body['generationConfig'],
                        'accounted_usd': reservation, 'reservation_usd': reservation}
             write_json(path, attempt)
@@ -117,7 +122,7 @@ class ExtractionClient:
             except Exception as error:
                 attempt.update(status='transport_uncertain', error=str(error), seconds=time.monotonic()-start)
                 write_json(path, attempt)
-                raise APIError('Transport outcome uncertain; inspect saved reservation before retrying') from error
+                return None, attempt
             attempt.update(seconds=time.monotonic()-start, http_status=response.status_code)
             try:
                 attempt['response'] = response.json()

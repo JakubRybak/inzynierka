@@ -1,21 +1,21 @@
 category: Hoodies & Zipups
-feature_notes:
-  hood: 'IMPORTANT: In Hoodies & Zipups, the word ''hoodie'' / ''hoodies'' / ''hooded'' / ''z kapturem'' / ''con
-    capucha'' explicitly sets hood = With Hood. ''without a hood'' / ''bez kaptura'' sets hood = Without Hood. A
-    ''zip-up'' or ''half-zip'' without mentioning hoodie/hood leaves hood unspecified.'
-  closure_type: 'IMPORTANT: ''zip-up'' / ''zip up'' / ''zipper'' / ''na suwak'' / ''con cremallera'' -> Zip; ''half-zip''
-    / ''quarter-zip'' / ''z krótkim zamkiem'' -> Half-Zip; ''pullover'' -> Pullover.'
-substyle_rules: []
+feature_instructions:
+  hood:
+    filter: >-
+      Hoodie or hooded specifies With Hood. A zip-up or half-zip alone does not specify a hood.
+  closure_type:
+    filter: >-
+      Zip-up or zipper specifies Zip. Half-zip and quarter-zip specify Half-Zip. Pullover specifies Pullover.
 few_shots:
 - query: all-black cotton and elastane zip-up hoodie up to 180 PLN
   output:
     filters:
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Black
     - feature: main_composition
-      operator: contains_all
+      operator: contains_exactly
       values:
       - Cotton
       - Elastane
@@ -28,11 +28,9 @@ few_shots:
       values:
       - With Hood
     - feature: price
-      operator: lte
+      operator: max
       value: 180
     residual: []
-  note: In Hoodies & Zipups, 'hoodie' explicitly requests hood=With Hood (Without Hood stays not_specified, NOT
-    excluded).
 - query: men's navy Nike half-zip sweatshirt without a hood, around $70
   output:
     filters:
@@ -41,7 +39,7 @@ few_shots:
       values:
       - Men
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Blue
     - feature: brand
@@ -61,7 +59,6 @@ few_shots:
       value: 70
     residual:
     - navy
-  note: '''half-zip'' -> Half-Zip; ''without a hood'' -> Without Hood; ''navy'' -> Blue + residual.'
 - query: women's oversized cropped pullover hoodie in 100% cotton, not slim
   output:
     filters:
@@ -90,16 +87,15 @@ few_shots:
       values:
       - With Hood
     - feature: main_composition
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Cotton
     residual: []
-  note: '''100% cotton'' -> equals_set [''Cotton''].'
 - query: grey and black camo zip-up sweatshirt without polyester between 120 and 240 PLN
   output:
     filters:
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Black
       - Grey
@@ -116,18 +112,17 @@ few_shots:
       values:
       - Polyester
     - feature: price
-      operator: gte
+      operator: min
       value: 120
     - feature: price
-      operator: lte
+      operator: max
       value: 240
     residual: []
-  note: A 'zip-up sweatshirt' without mentioning a hood leaves hood unspecified.
 - query: 2x olive sleeveless gym hoodie for men, not emerald
   output:
     filters:
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Green
     - feature: sleeve_length
@@ -147,4 +142,3 @@ few_shots:
     - olive
     - gym
     - not emerald
-  note: '''2x'', ''olive'', ''gym'', and ''not emerald'' stay in residual.'

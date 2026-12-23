@@ -197,8 +197,9 @@ class Integration(unittest.TestCase):
                                    pa.Parser("test", lambda q: dict(category="Dresses", filters=[], residual=[])),
                                    self.embedder, bank, T, jev.JevReranker(image_dir=self.image_dir, timeout=15.0))
         self.addCleanup(self.engine.pool.shutdown)
-        self.post = self.enterContext(patch.object(jev.requests, "post", side_effect=self.answer))
-        self.key = self.enterContext(patch.object(jev, "api_key", return_value="test"))
+        self.post = patch.object(jev.requests, "post", side_effect=self.answer).start()
+        self.key = patch.object(jev, "api_key", return_value="test").start()
+        self.addCleanup(patch.stopall)
 
     def answer(self, *args, **kwargs):
         return response(sent(kwargs)[0], {"d1": 0, "d2": 3, "d3": 1})

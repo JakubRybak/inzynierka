@@ -2,16 +2,18 @@
   "category": "Dresses",
   "features": {
     "sleeve_length": {
-      "instruction": "Return one value for the garment sleeve itself, not an undershirt, gloves, or sleeves rolled up for styling. Consider the original sleeve endpoint. If the design has genuinely incompatible sleeve lengths and no single label describes it, outside_schema is permitted.",
+      "definition": "The extent of the sleeve from the shoulder toward the wrist.",
+      "instruction": "Judge the original sleeve endpoint. Ignore undershirts, gloves and sleeves rolled up for styling. If the garment has incompatible sleeve lengths and no label describes both, use outside_schema.",
       "values": {
         "Sleeveless": "No sleeve extends over the upper arm; shoulder straps are not sleeves.",
         "Short Sleeve": "A sleeve covering part of the upper arm and ending above the elbow, including cap sleeves.",
-        "Three-Quarter Sleeve": "A sleeve ending below the elbow and before the wrist. In this project, an explicit cropped sleeve description also maps here.",
+        "Three-Quarter Sleeve": "A sleeve ending below the elbow and before the wrist. Includes cropped sleeves.",
         "Long Sleeve": "A full-length sleeve reaching the wrist or beyond."
       }
     },
     "neckline": {
-      "instruction": "Return one value for the front neckline of the target garment. A low back does not make the front a V-Neck. Do not classify a separate garment worn underneath.",
+      "definition": "The shape and height of the front neck opening.",
+      "instruction": "Ignore the neckline of any garment underneath. A low back does not establish a V-Neck.",
       "values": {
         "Crewneck": "A relatively close, rounded neckline at the base of the neck.",
         "Scoop Neck": "A visibly lower and wider rounded or U-shaped neckline.",
@@ -22,7 +24,8 @@
       }
     },
     "dress_silhouette": {
-      "instruction": "Return one value for the overall body-and-skirt outline, not just whether the bodice is tight. A fitted bodice with a clearly flared skirt belongs to A-Line.",
+      "definition": "The overall outline of the dress from bodice to hem.",
+      "instruction": "Consider the bodice and skirt together. Choose A-Line for a fitted bodice with a clearly flared skirt.",
       "values": {
         "Fitted": "The dress closely follows the torso and hips, with a bodycon or similarly close outline.",
         "Straight": "A predominantly straight or column-like outline, including shift dresses; it need not be tight.",
@@ -31,7 +34,8 @@
       }
     },
     "dress_type": {
-      "instruction": "Return a nonempty list of distinct types. Multiple types are allowed only when the target genuinely combines them. Other must appear alone. A lining or a separate slip underneath does not make the target a Slip dress. A belt alone does not make a Wrap dress. T-Shirt Dress does not imply Shirt Dress.",
+      "definition": "The design and construction of the dress, independent of length and silhouette.",
+      "instruction": "Combine types only when the design genuinely combines them. A lining or separate slip underneath does not establish Slip. A belt alone does not establish Wrap. T-Shirt Dress does not imply Shirt Dress.",
       "values": {
         "Slip": "A slip/camisole-style dress, typically with lingerie-like construction and shoulder straps.",
         "Shirt Dress": "A dress constructed like a shirt, typically with a placket, shirt detailing or collar.",
@@ -43,25 +47,35 @@
       }
     },
     "strap_style": {
-      "instruction": "Return one value for the upper-body and shoulder construction. Distinctive construction takes precedence over an ordinary configuration; use Other for an unlisted combination that cannot be represented faithfully by one label. The mere presence of sleeves does not establish a standard shoulder construction.",
+      "definition": "The upper construction that supports the garment at the shoulders or neck.",
+      "instruction": "Give distinctive construction priority over ordinary styles. Choose Other if no single label captures the combination. Sleeves alone do not establish standard shoulder construction. Strapless alone does not establish sleeve length.",
       "values": {
-        "Standard": "An ordinary sleeveless upper construction with two shoulder straps or two conventional shoulder sections, without the special constructions listed below.",
+        "Standard": "An ordinary sleeveless upper construction with two shoulder straps or two conventional shoulder sections, without a distinctive strap arrangement.",
         "Standard Sleeved": "A conventional sleeved upper construction with covered shoulders, without off-shoulder, one-shoulder, halter or other special construction.",
         "Racerback": "Shoulder straps or back panels converge into a central athletic Y/T-shaped back; ordinary crossed straps are not necessarily racerback.",
         "Halter": "The upper garment is supported around or behind the neck, rather than by two ordinary shoulder straps.",
         "One-Shoulder": "An asymmetric upper construction supported on or covering one shoulder.",
-        "Strapless": "A strap-free upper construction with neither shoulder nor neck support. Do not infer absence of sleeves solely from this label.",
+        "Strapless": "A strap-free upper construction with neither shoulder nor neck support.",
         "Off-Shoulder": "An upper edge sitting below the shoulders and exposing both shoulder tops; do not confuse with a low neckline that retains ordinary shoulder support.",
         "Other": "Another upper construction, e.g. a distinct crossed-back arrangement or a combination not represented by one offered label."
       }
     },
     "strap_width": {
-      "instruction": "Return one value for the actual shoulder-support fabric, not the neckline binding. Look at front and back views. A sleeveless garment with broad shoulder sections counts as having broad straps for this taxonomy.",
+      "definition": "The width of the fabric supporting the garment at the shoulders.",
+      "instruction": "Compare the front and back views. Exclude neckline binding. Count broad shoulder sections on a sleeveless garment as wide straps.",
       "values": {
         "Spaghetti": "Very thin cord-like or narrow ribbon straps.",
         "Wide": "Clearly broad straps or broad shoulder sections; not merely thicker than a spaghetti strap.",
         "Other": "Intermediate-width straps, different widths on the two sides, or another width configuration outside the offered labels.",
-        "Not Applicable": "Use only for a strapless upper construction or, where supported by this category, a conventional sleeved upper construction. Do not use it merely because straps are difficult to see."
+        "Not Applicable": "A strapless or conventional sleeved upper construction."
+      }
+    },
+    "length": {
+      "definition": "The position of the skirt or dress hem relative to the knee and ankle.",
+      "values": {
+        "Mini": "Mini, short skirt/dress ending above the knee.",
+        "Midi": "Midi, knee-length or calf-length skirt/dress.",
+        "Maxi": "Maxi, long, ankle-length or floor-length skirt/dress or gown."
       }
     }
   }

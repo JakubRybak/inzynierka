@@ -1,8 +1,4 @@
 category: Vests
-category_criterion: Vest, gilet, sleeveless jacket, bodywarmer, down vest, quilted vest, waistcoat, kamizelka, chaleco.
-feature_notes: {}
-jev_scopes: {}
-substyle_rules: []
 few_shots:
 - query: men's navy Patagonia goose down vest with zipper and without a hood under 500 PLN
   output:
@@ -12,7 +8,7 @@ few_shots:
       values:
       - Men
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Blue
     - feature: brand
@@ -32,25 +28,24 @@ few_shots:
       values:
       - Without Hood
     - feature: price
-      operator: lte
+      operator: max
       value: 500
     residual:
     - navy
     - goose down
-  note: '''goose down'' maps to insulation=Down and stays in residual.'
 - query: unlined all-black tailored waistcoat in 100% wool with button closure, around $120
   output:
     filters:
     - feature: lining_composition
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Unlined
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Black
     - feature: main_composition
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Wool
     - feature: closure_type
@@ -62,7 +57,6 @@ few_shots:
       value: 120
     residual:
     - tailored
-  note: '''unlined'', ''all-black'', and ''100% wool'' all use equals_set.'
 - query: women's oversized longline hooded vest with synthetic padding between 150 and 300 PLN
   output:
     filters:
@@ -87,18 +81,17 @@ few_shots:
       values:
       - Synthetic Padding
     - feature: price
-      operator: gte
+      operator: min
       value: 150
     - feature: price
-      operator: lte
+      operator: max
       value: 300
     residual: []
-  note: '''synthetic padding'' maps to insulation=Synthetic Padding.'
 - query: olive and black camo gilet in nylon and cotton without polyester, with silk lining
   output:
     filters:
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Black
       - Green
@@ -107,7 +100,7 @@ few_shots:
       values:
       - Camo
     - feature: main_composition
-      operator: contains_all
+      operator: contains_exactly
       values:
       - Cotton
       - Nylon
@@ -116,12 +109,11 @@ few_shots:
       values:
       - Polyester
     - feature: lining_composition
-      operator: contains_any
+      operator: contains_exactly
       values:
       - Silk
     residual:
     - olive
-  note: '''olive and black'' -> equals_set [''Black'', ''Green''] + residual [''olive''].'
 - query: cropped green fleece-lined vest, not emerald, not oversized
   output:
     filters:
@@ -130,7 +122,7 @@ few_shots:
       values:
       - Cropped
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Green
     - feature: insulation
@@ -143,4 +135,3 @@ few_shots:
       - Oversized
     residual:
     - not emerald
-  note: '''fleece-lined'' maps to insulation=Fleece Lined; ''not emerald'' stays in residual.'

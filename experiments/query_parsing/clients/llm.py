@@ -14,6 +14,7 @@ import google.auth
 from google.auth.transport.requests import AuthorizedSession, Request
 import requests
 
+from .metrics import cerebras_metrics, vertex_metrics
 from ..core.catalog import (
     build_cerebras_full_schema,
     build_cerebras_open_schema,
@@ -21,12 +22,13 @@ from ..core.catalog import (
     build_vertex_full_schema,
     validate_response,
 )
+from ..core.feature_output import build_feature_schema, feature_example, normalize_features
 from ..core.few_shots import CATEGORY_FEW_SHOTS, PER_CATEGORY_FEW_SHOTS
 from ..core.prompts_loader import (
     load_category_prompt_configs,
     load_category_classification_prompt,
     load_single_prompt,
-    load_feature_definitions_prompt,
+    load_feature_instructions,
     load_full_extraction_prompt,
     load_open_extraction_prompt,
 )
@@ -43,77 +45,72 @@ GPT_OSS_MODEL = "gpt-oss-120b"
 # Pricing per 1M tokens (USD)
 PRICING = {
     "gemini-3.5-flash-lite": (0.30 / 1_000_000, 2.50 / 1_000_000),
-    "qwen-3.8-27b": (0.30 / 1_000_000, 0.60 / 1_000_000),
-    "gpt-oss-120b": (0.25 / 1_000_000, 0.69 / 1_000_000),
+    # Cerebras Developer pricing per million tokens: https://www.cerebras.ai/pricing
+    "qwen-3.8-27b": (0.99 / 1_000_000, 1.49 / 1_000_000),
+    "gpt-oss-120b": (0.35 / 1_000_000, 0.75 / 1_000_000),
 }
 
 
-def _category_narrow_substyle_rules(category: str, cat_features: Dict[str, Dict[str, Any]]) -> List[str]:
-    """Return narrow sub-style residual rules strictly applicable to `category` from YAML."""
-    sub_cfg = load_feature_definitions_prompt()["substyle_rules"]
-    cat_sub_rules = load_category_prompt_configs().get(category, {}).get("substyle_rules", [])
+def _residual_bullets(*rules: str) -> str:
+    """Append optional rules to the preceding bullet without leaving empty lines."""
+    return "".join(f"\n- {rule}" for rule in rules if rule)
 
-    rules: List[str] = list(sub_cfg.get("always", []))
-    by_feat = sub_cfg.get("by_feature_value", [])
 
-    for cond in by_feat:
-        feat = cond["feature"]
-        val = cond["value"]
-        if feat == "neckline" and feat in cat_features and (val is None or val in cat_features[feat]["values"]):
-            rules.append(cond["rule"])
-
-    if category in ("Shirts", "Classic Coats"):
-        rules.extend(cat_sub_rules)
-
-    for cond in by_feat:
-        feat = cond["feature"]
-        val = cond["value"]
-        if feat != "neckline" and feat in cat_features and (val is None or val in cat_features[feat]["values"]):
-            rules.append(cond["rule"])
-
-    if category not in ("Shirts", "Classic Coats"):
-        rules.extend(cat_sub_rules)
-
-    return rules
+def _residual_instructions(category, features):
+    common = load_feature_instructions()
+    local = load_category_prompt_configs()[category].get("feature_instructions", {})
+    return [
+        rule
+        for name in ("category", *features)
+        for source in (common, local)
+        if (rule := source.get(name, {}).get("residual"))
+    ]
 
 
 def build_full_system_prompt(
     category: str,
     catalog: Dict[str, Dict[str, Dict[str, Any]]],
+    *, feature_based=False,
 ) -> str:
     """Build a full_extraction system prompt strictly scoped to `category` from YAML."""
     full_cfg = load_full_extraction_prompt()
     cat_spec = catalog[category]
     single_feats = [f for f, s in cat_spec.items() if not s["multi"]]
-    multi_feats = [f for f, s in cat_spec.items() if s["multi"] and f != "colors"]
+    multi_feats = [f for f, s in cat_spec.items() if s["group"] == "multi_choice"]
 
     defs = []
     for feature, spec in cat_spec.items():
-        op_kind = "multi-choice / composition" if spec["multi"] else "single-choice"
+        op_kind = spec["group"].replace("_", "-")
         defs.append(f"### {feature} ({op_kind}; operators: {', '.join(spec['operators'])})\n{spec['definition']}")
     defs_text = "\n\n".join(defs)
 
-    equals_set_examples = full_cfg["equals_set_base"]
-    if "lining_composition" in cat_spec:
-        equals_set_examples += full_cfg["equals_set_lining_suffix"]
-
-    substyle_lines = "\n".join(_category_narrow_substyle_rules(category, cat_spec))
     shots = PER_CATEGORY_FEW_SHOTS[category]
-    examples_text = "\n".join(
-        f"Category: {category}\nQuery: {ex['query']}\nOutput: {json.dumps(ex['output'], ensure_ascii=False)}\n"
+    examples_text = "\n\n".join(
+        f"Query: {ex['query']}\nOutput: {json.dumps(feature_example(ex['output'], cat_spec) if feature_based else ex['output'], ensure_ascii=False)}"
         for ex in shots
     )
 
-    rules = full_cfg["rules_template"].format(
-        category=category,
+    filter_rules = full_cfg["filter_rules_template"].format(
+        brand_rule="" if feature_based else full_cfg["brand_rule"],
         category_upper=category.upper(),
         single_feats=", ".join(single_feats),
-        multi_feats=", ".join(multi_feats),
-        equals_set_examples=equals_set_examples,
-        substyle_lines=substyle_lines,
+        multi_rules=full_cfg["multi_rules"].format(multi_feats=", ".join(multi_feats)) if multi_feats else "",
+        lining_rule=full_cfg["lining_rule" if "lining_composition" in cat_spec else "unsupported_lining"],
+    )
+    if feature_based:
+        return full_cfg["feature_system_template"].format(
+            category=category, category_upper=category.upper(), filter_rules=filter_rules,
+            defs_text=defs_text, open_rules=_open_rules(category, cat_spec), examples_text=examples_text,
+        )
+    filter_rules += "\n\n" + full_cfg["price_rules"]
+    residual_rules = full_cfg["residual_rules_template"].format(
+        category=category, category_upper=category.upper(),
+        multi_residual=_residual_bullets(full_cfg["multi_residual"]) if multi_feats else "",
+        feature_residual_lines=_residual_bullets(*_residual_instructions(category, cat_spec)),
     )
     return full_cfg["system_template"].format(
-        category=category, category_upper=category.upper(), rules_text=rules,
+        category=category, category_upper=category.upper(),
+        filter_rules=filter_rules, residual_rules=residual_rules,
         defs_text=defs_text,
         examples_text=examples_text,
     )
@@ -122,30 +119,52 @@ def build_full_system_prompt(
 def build_single_system_prompt(catalog):
     classification = load_category_classification_prompt()
     full = load_full_extraction_prompt()
+    single = load_single_prompt()
     definitions = {}
     sections = []
+    feature_residuals = []
     for category, features in catalog.items():
         sections.append(f"{category}: {classification['categories'][category]}")
         for name, spec in features.items():
             definition = f"{name} ({', '.join(spec['operators'])})\n{spec['definition']}"
             definitions.setdefault(definition, []).append(category)
-        sections.extend(_category_narrow_substyle_rules(category, features))
+        feature_residuals.extend(_residual_instructions(category, features))
 
-    rules = full["rules_template"].format(
-        category="selected category", category_upper="THE SELECTED CATEGORY",
-        single_feats="see feature operators below", multi_feats="see feature operators below",
-        equals_set_examples=full["equals_set_base"] + full["equals_set_lining_suffix"],
-        substyle_lines="Apply the substyle rules listed under the selected category.",
+    filter_rules = full["filter_rules_template"].format(
+        brand_rule=full["brand_rule"],
+        category_upper="THE SELECTED CATEGORY",
+        single_feats="the selected category's single-choice features",
+        multi_rules=full["multi_rules"].format(multi_feats="the selected category's ordinary multi-choice features"),
+        lining_rule=f"If the category supports lining_composition: {full['lining_rule']} Otherwise: {full['unsupported_lining']}",
     )
-    return load_single_prompt()["system_template"].format(
+    filter_rules += "\n\n" + full["price_rules"]
+    residual_rules = full["residual_rules_template"].format(
+        category="selected category", category_upper="THE SELECTED CATEGORY",
+        multi_residual=_residual_bullets(full["multi_residual"]),
+        feature_residual_lines=_residual_bullets(single["feature_residual_intro"], *dict.fromkeys(feature_residuals)),
+    )
+    return single["system_template"].format(
         classification_examples=json.dumps(CATEGORY_FEW_SHOTS, ensure_ascii=False),
         classification=classification["instructions"], outside=classification["outside_description"],
-        rules=rules, categories="\n".join(sections),
+        filter_rules=filter_rules, residual_rules=residual_rules, categories="\n".join(sections),
         definitions="\n\n".join(f"{', '.join(categories)}\n{definition}"
                                 for definition, categories in definitions.items()),
         examples="\n".join(json.dumps({"query": ex["query"], "category": category, **ex["output"]},
                                       ensure_ascii=False)
                            for category in catalog for ex in PER_CATEGORY_FEW_SHOTS[category]),
+    )
+
+
+def _open_rules(category, cat_spec):
+    open_cfg = load_open_extraction_prompt()
+    full_cfg = load_full_extraction_prompt()
+    return open_cfg["open_rules"].format(
+        category=category, category_upper=category.upper(),
+        optional_rules=_residual_bullets(
+            full_cfg["multi_residual"] if any(s["group"] == "multi_choice" for s in cat_spec.values()) else "",
+            open_cfg["unsupported_lining"] if "lining_composition" not in cat_spec else "",
+        ),
+        feature_residual_lines=_residual_bullets(*_residual_instructions(category, cat_spec)),
     )
 
 
@@ -157,13 +176,11 @@ def build_open_system_prompt(
     open_cfg = load_open_extraction_prompt()
     cat_spec = catalog[category]
     vocab = {feat: spec["values"] for feat, spec in cat_spec.items()}
-    substyle_lines = "\n".join(_category_narrow_substyle_rules(category, cat_spec))
     shots = PER_CATEGORY_FEW_SHOTS[category]
-    examples_text = "\n".join(
-        f"Category: {category}\n"
+    examples_text = "\n\n".join(
         f"Already Extracted Catalog Filters: {json.dumps([f for f in ex['output']['filters'] if f['feature'] not in ('brand', 'price')], ensure_ascii=False)}\n"
         f"Query: {ex['query']}\n"
-        f"Output: {json.dumps({'filters': [f for f in ex['output']['filters'] if f['feature'] in ('brand', 'price')], 'residual': ex['output']['residual']}, ensure_ascii=False)}\n"
+        f"Output: {json.dumps({'filters': [f for f in ex['output']['filters'] if f['feature'] in ('brand', 'price')], 'residual': ex['output']['residual']}, ensure_ascii=False)}"
         for ex in shots
     )
 
@@ -171,7 +188,7 @@ def build_open_system_prompt(
         category=category,
         category_upper=category.upper(),
         vocab_json=json.dumps(vocab, ensure_ascii=False),
-        substyle_lines=substyle_lines,
+        open_rules=_open_rules(category, cat_spec),
         examples_text=examples_text,
     )
 
@@ -193,7 +210,6 @@ def load_cerebras_key() -> str:
 def build_full_user_message(
     query: str,
     category: str,
-    catalog: Optional[Dict[str, Dict[str, Dict[str, Any]]]] = None,
 ) -> str:
     return load_full_extraction_prompt()["user_template"].format(category=category, query=query)
 
@@ -202,7 +218,6 @@ def build_open_user_message(
     query: str,
     category: str,
     closed_filters: List[Dict[str, Any]],
-    catalog: Optional[Dict[str, Dict[str, Dict[str, Any]]]] = None,
 ) -> str:
     return load_open_extraction_prompt()["user_template"].format(
         category=category,
@@ -217,18 +232,19 @@ build_auxiliary_user_message = build_open_user_message
 class InvalidModelResponse(ValueError):
     """A completed model response that cannot be used by the parser."""
 
-    def __init__(self, message, raw_response, latency_seconds, cost_usd=0.0):
+    def __init__(self, message, raw_response, latency_seconds, cost_usd=0.0, *, metrics=None):
         super().__init__(message)
         self.raw_response = raw_response
         self.latency_seconds = latency_seconds
-        self.cost_usd = cost_usd
+        self.metrics = metrics
+        self.cost_usd = metrics["cost"]["total_usd"] if metrics else cost_usd
 
 
-def validate_model_response(raw, category, catalog, elapsed, cost=0.0, **kwargs):
+def validate_model_response(raw, category, catalog, elapsed, details, **kwargs):
     try:
         return validate_response(raw, category, catalog, **kwargs)
     except (ValueError, KeyError, TypeError) as error:
-        raise InvalidModelResponse(str(error), raw, elapsed, cost) from error
+        raise InvalidModelResponse(str(error), raw, elapsed, metrics=details) from error
 
 
 @dataclass
@@ -238,6 +254,7 @@ class LLMCallResult:
     cost_usd: float
     model: str
     usage: Dict[str, Any]
+    metrics: dict | None = None
 
 
 class VertexGeminiClient:
@@ -287,7 +304,7 @@ class VertexGeminiClient:
     ) -> LLMCallResult:
         schema = build_vertex_full_schema(category, catalog)
         sys_prompt = build_full_system_prompt(category, catalog)
-        user_msg = build_full_user_message(query, category, catalog)
+        user_msg = build_full_user_message(query, category)
         payload = {
             "systemInstruction": {"parts": [{"text": sys_prompt}]},
             "contents": [{"role": "user", "parts": [{"text": user_msg}]}],
@@ -325,19 +342,17 @@ class VertexGeminiClient:
         candidates = raw.get("candidates", [])
         if not candidates:
             raise RuntimeError(f"Vertex Gemini returned no candidates: {raw}")
+        usage = raw.get("usageMetadata", {})
+        details = vertex_metrics(usage, elapsed, *PRICING[self.model])
         parts = candidates[0].get("content", {}).get("parts", [])
         text = "".join(part.get("text", "") for part in parts if not part.get("thought"))
         try:
             parsed_raw = json.loads(text)
         except (ValueError, TypeError) as error:
-            raise InvalidModelResponse(str(error), text, elapsed) from error
-        validated = validate_model_response(parsed_raw, category, catalog, elapsed, open_only=False)
+            raise InvalidModelResponse(str(error), text, elapsed, metrics=details) from error
+        validated = validate_model_response(parsed_raw, category, catalog, elapsed, details, open_only=False)
 
-        usage = raw.get("usageMetadata", {})
-        in_tok = usage.get("promptTokenCount", 0)
-        out_tok = usage.get("candidatesTokenCount", 0) + usage.get("thoughtsTokenCount", 0)
-        in_rate, out_rate = PRICING.get(self.model, (0.0, 0.0))
-        cost = in_tok * in_rate + out_tok * out_rate
+        cost = details["cost"]["total_usd"]
         self.total_cost_usd += cost
 
         return LLMCallResult(
@@ -346,6 +361,7 @@ class VertexGeminiClient:
             cost_usd=cost,
             model=self.model,
             usage=usage,
+            metrics=details,
         )
 
     def warmup(self, catalog: Dict[str, Dict[str, Dict[str, Any]]]) -> float:
@@ -422,12 +438,13 @@ class CerebrasClient:
                         continue
                     raise RuntimeError(f"Cerebras ({self.model}) network error: {e}") from e
 
+        usage = {**raw.get("usage", {}), "time_info": raw.get("time_info")}
         content = raw["choices"][0]["message"].get("content")
         try:
             parsed_raw = json.loads(content)
         except (ValueError, TypeError) as error:
-            raise InvalidModelResponse(str(error), content, elapsed) from error
-        usage = raw.get("usage", {})
+            details = cerebras_metrics(usage, elapsed, *PRICING[self.model])
+            raise InvalidModelResponse(str(error), content, elapsed, metrics=details) from error
         return parsed_raw, elapsed, usage
 
     def extract_single(self, query, catalog) -> LLMCallResult:
@@ -435,6 +452,7 @@ class CerebrasClient:
         raw, elapsed, usage = self._post_structured(
             build_single_system_prompt(catalog), f"Query: {query}", "query_single_extraction", schema
         )
+        details = cerebras_metrics(usage, elapsed, *PRICING[self.model])
         original = dict(raw)
         try:
             if set(raw) != {"category", "filters", "residual"}:
@@ -450,10 +468,21 @@ class CerebrasClient:
                     raise ValueError(f"Unknown category: {category}")
                 validated = {"category": category, **validate_response(content, category, catalog)}
         except (ValueError, KeyError, TypeError) as error:
-            in_rate, out_rate = PRICING.get(self.model, (0.0, 0.0))
-            cost = usage.get("prompt_tokens", 0) * in_rate + usage.get("completion_tokens", 0) * out_rate
-            raise InvalidModelResponse(str(error), original, elapsed, cost) from error
-        return self._result(validated, elapsed, usage)
+            raise InvalidModelResponse(str(error), original, elapsed, metrics=details) from error
+        return self._result(validated, elapsed, usage, details)
+
+    def extract_features(self, query, category, catalog) -> LLMCallResult:
+        raw, elapsed, usage = self._post_structured(
+            build_full_system_prompt(category, catalog, feature_based=True),
+            build_full_user_message(query, category), "query_feature_extraction",
+            build_feature_schema(category, catalog),
+        )
+        details = cerebras_metrics(usage, elapsed, *PRICING[self.model])
+        try:
+            validated = normalize_features(raw, category, catalog)
+        except (ValueError, KeyError, TypeError) as error:
+            raise InvalidModelResponse(str(error), raw, elapsed, metrics=details) from error
+        return self._result(validated, elapsed, usage, details)
 
     def extract_full(
         self,
@@ -463,16 +492,16 @@ class CerebrasClient:
     ) -> LLMCallResult:
         schema = build_cerebras_full_schema(category, catalog)
         sys_prompt = build_full_system_prompt(category, catalog)
-        user_msg = build_full_user_message(query, category, catalog)
+        user_msg = build_full_user_message(query, category)
         parsed_raw, elapsed, usage = self._post_structured(
             sys_prompt, user_msg, "query_full_extraction", schema
         )
-        validated = validate_model_response(parsed_raw, category, catalog, elapsed, open_only=False)
-        return self._result(validated, elapsed, usage)
+        details = cerebras_metrics(usage, elapsed, *PRICING[self.model])
+        validated = validate_model_response(parsed_raw, category, catalog, elapsed, details, open_only=False)
+        return self._result(validated, elapsed, usage, details)
 
-    def _result(self, validated, elapsed, usage) -> LLMCallResult:
-        in_rate, out_rate = PRICING.get(self.model, (0.0, 0.0))
-        cost = usage.get("prompt_tokens", 0) * in_rate + usage.get("completion_tokens", 0) * out_rate
+    def _result(self, validated, elapsed, usage, details) -> LLMCallResult:
+        cost = details["cost"]["total_usd"]
         self.total_cost_usd += cost
         return LLMCallResult(
             parsed=validated,
@@ -480,6 +509,7 @@ class CerebrasClient:
             cost_usd=cost,
             model=self.model,
             usage=usage,
+            metrics=details,
         )
 
     def extract_open(
@@ -491,21 +521,13 @@ class CerebrasClient:
     ) -> LLMCallResult:
         schema = build_cerebras_open_schema()
         sys_prompt = build_open_system_prompt(category, catalog)
-        user_msg = build_open_user_message(query, category, closed_filters, catalog)
+        user_msg = build_open_user_message(query, category, closed_filters)
         parsed_raw, elapsed, usage = self._post_structured(
             sys_prompt, user_msg, "query_open_extraction", schema
         )
-        validated = validate_model_response(parsed_raw, category, catalog, elapsed, open_only=True)
-        in_rate, out_rate = PRICING.get(self.model, (0.0, 0.0))
-        cost = usage.get("prompt_tokens", 0) * in_rate + usage.get("completion_tokens", 0) * out_rate
-        self.total_cost_usd += cost
-        return LLMCallResult(
-            parsed=validated,
-            latency_seconds=elapsed,
-            cost_usd=cost,
-            model=self.model,
-            usage=usage,
-        )
+        details = cerebras_metrics(usage, elapsed, *PRICING[self.model])
+        validated = validate_model_response(parsed_raw, category, catalog, elapsed, details, open_only=True)
+        return self._result(validated, elapsed, usage, details)
 
     extract_auxiliary = extract_open
 
@@ -517,7 +539,7 @@ class CerebrasClient:
         res = self.extract_open(
             "black t-shirt",
             "T-shirts",
-            [{"feature": "colors", "operator": "equals_set", "values": ["Black"]}],
+            [{"feature": "colors", "operator": "contains_exactly", "values": ["Black"]}],
             catalog,
         )
         return res.latency_seconds

@@ -1,4 +1,4 @@
-"""Two-step LLM query parser adapter using query_parsing (full_qwen) for product_search.
+"""Two-step LLM query parser adapter using query_parsing (two_stage_loose_qwen) for product_search.
 
 Supports all 22 categories, catalog attribute validation, open brand/price extraction,
 and residual concepts for vector ranking.
@@ -19,12 +19,12 @@ from query_parsing.core.catalog import load_query_catalog
 
 CATALOG = load_query_catalog()
 CATEGORIES = list(CATALOG.keys())
-DEFAULT_CONFIG = "full_qwen"
+DEFAULT_CONFIG = "two_stage_loose_qwen"
 NAME = f"QueryParser ({DEFAULT_CONFIG} · Jev + Qwen 3.8 27B)"
 
 
 def parse(query: str) -> Dict[str, Any]:
-    """Parse query using query_parsing (full_qwen)."""
+    """Parse query using query_parsing (two_stage_loose_qwen)."""
     raw = parse_query(query, include_meta=True)
     meta = raw.get("_meta", {})
     return {

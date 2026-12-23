@@ -1,11 +1,5 @@
 # Categories & Features
 
-Product colors are assigned exclusively by the LLM using the text and all
-product images. Dictionary rules leave `colors` unresolved. For a solid-colored
-base, colors from a small, localized logo, text, or graphic are ignored. Large prints,
-repeated patterns, and contrasting panels contribute additional colors. After applying
-these rules, more than two color families are represented as `Multicolor` alone.
-
 
 ## 1. Tops
 

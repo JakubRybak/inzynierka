@@ -1,16 +1,14 @@
 category: Knit Sweaters
-feature_notes: {}
-substyle_rules: []
 few_shots:
 - query: 100% wool burgundy turtleneck sweater for women under 350 PLN
   output:
     filters:
     - feature: main_composition
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Wool
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Red
     - feature: neckline
@@ -22,12 +20,11 @@ few_shots:
       values:
       - Women
     - feature: price
-      operator: lte
+      operator: max
       value: 350
     residual:
     - burgundy
     - turtleneck
-  note: '''100% wool'' -> equals_set; ''burgundy'' and ''turtleneck'' map to Red/High Neck and stay in residual.'
 - query: men's oversized cable-knit crewneck jumper in wool and cashmere without acrylic
   output:
     filters:
@@ -44,7 +41,7 @@ few_shots:
       values:
       - Crewneck
     - feature: main_composition
-      operator: contains_all
+      operator: contains_exactly
       values:
       - Cashmere
       - Wool
@@ -54,8 +51,6 @@ few_shots:
       - Acrylic
     residual:
     - cable-knit
-  note: '''wool and cashmere'' uses contains_all; ''without acrylic'' uses contains_none; ''cable-knit'' stays in
-    residual.'
 - query: cropped striped V-neck knit sweater without a hood, around $75
   output:
     filters:
@@ -79,12 +74,11 @@ few_shots:
       operator: around
       value: 75
     residual: []
-  note: '''without a hood'' sets hood=Without Hood.'
 - query: all-black hooded knit sweater by Massimo Dutti between 150 and 300 PLN
   output:
     filters:
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Black
     - feature: hood
@@ -96,13 +90,12 @@ few_shots:
       values:
       - Massimo Dutti
     - feature: price
-      operator: gte
+      operator: min
       value: 150
     - feature: price
-      operator: lte
+      operator: max
       value: 300
     residual: []
-  note: '''all-black'' -> equals_set [''Black'']; ''hooded'' -> hood=With Hood.'
 - query: 30% wool green sweater with short sleeves, not emerald, not slim
   output:
     filters:
@@ -111,7 +104,7 @@ few_shots:
       values:
       - Wool
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Green
     - feature: sleeve_length
@@ -124,4 +117,3 @@ few_shots:
       - Slim
     residual:
     - not emerald
-  note: 30% share uses contains_any; excluded shade stays in residual.

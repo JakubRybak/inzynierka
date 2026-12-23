@@ -1,6 +1,4 @@
 category: Cargo Pants
-feature_notes: {}
-substyle_rules: []
 few_shots:
 - query: men's olive relaxed fit cargo pants in 100% cotton with elasticized cuffs under 200 PLN
   output:
@@ -10,7 +8,7 @@ few_shots:
       values:
       - Men
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Green
     - feature: fit
@@ -18,7 +16,7 @@ few_shots:
       values:
       - Relaxed
     - feature: main_composition
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Cotton
     - feature: cuff_style
@@ -26,16 +24,15 @@ few_shots:
       values:
       - Elasticized Cuff
     - feature: price
-      operator: lte
+      operator: max
       value: 200
     residual:
     - olive
-  note: '''olive'' -> Green + residual; ''100% cotton'' -> equals_set.'
 - query: black cargo trousers with elasticized waistband up to 220 PLN, not skinny
   output:
     filters:
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Black
     - feature: waistband_type
@@ -43,14 +40,13 @@ few_shots:
       values:
       - Elasticized
     - feature: price
-      operator: lte
+      operator: max
       value: 220
     - feature: fit
       operator: not_in
       values:
       - Skinny
     residual: []
-  note: '''elasticized waistband'' (''z gumką w pasie'') sets ONLY waistband_type=Elasticized, NOT leg_shape=Tapered.'
 - query: women's high-rise wide-leg camo cargo pants in cotton and nylon without polyester, around $75
   output:
     filters:
@@ -71,7 +67,7 @@ few_shots:
       values:
       - Camo
     - feature: main_composition
-      operator: contains_all
+      operator: contains_exactly
       values:
       - Cotton
       - Nylon
@@ -83,12 +79,11 @@ few_shots:
       operator: around
       value: 75
     residual: []
-  note: '''cotton and nylon'' -> contains_all; ''without polyester'' -> contains_none.'
 - query: all-black tapered cropped cargo pants by Carhartt between 180 and 350 PLN
   output:
     filters:
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Black
     - feature: leg_shape
@@ -104,18 +99,17 @@ few_shots:
       values:
       - Carhartt
     - feature: price
-      operator: gte
+      operator: min
       value: 180
     - feature: price
-      operator: lte
+      operator: max
       value: 350
     residual: []
-  note: '''all-black'' -> equals_set [''Black''].'
 - query: green and beige straight-leg cargo pants with open hem, not emerald
   output:
     filters:
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Beige
       - Green
@@ -129,4 +123,3 @@ few_shots:
       - Open Hem
     residual:
     - not emerald
-  note: '''green and beige'' -> equals_set; ''not emerald'' stays in residual.'

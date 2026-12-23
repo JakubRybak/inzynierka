@@ -1,4 +1,5 @@
-"""Queries of the parser benchmark with their reviewed parses, split into dev and test."""
+"""Queries of the parser benchmark as of December 2026, kept for the ranking evaluation with their reviewed parses, split
+into dev and test."""
 import csv
 import hashlib
 import io
@@ -6,12 +7,15 @@ import json
 
 import common
 
-BENCHMARK = common.REPO / "experiments/query_parsing/benchmark/queries"
+BENCHMARK = common.REPO / "evaluation/ranking/benchmark_queries"
 
 
 def benchmark_files(folder=BENCHMARK):
     """-> [(path, csv text)] of the benchmark files."""
-    return [(p.relative_to(common.REPO).as_posix(), p.read_text(encoding="utf-8")) for p in sorted(folder.rglob("*.csv"))]
+    files = [(p.relative_to(common.REPO).as_posix(), p.read_text(encoding="utf-8")) for p in sorted(folder.rglob("*.csv"))]
+    if not files:
+        raise FileNotFoundError(f"no benchmark queries in {folder}")
+    return files
 
 
 def query_id(query, category):

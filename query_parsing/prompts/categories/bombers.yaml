@@ -1,16 +1,14 @@
 category: Bombers
-feature_notes: {}
-substyle_rules: []
 few_shots:
 - query: unlined olive bomber jacket with leopard print for spring
   output:
     filters:
     - feature: lining_composition
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Unlined
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Green
     - feature: pattern
@@ -21,7 +19,6 @@ few_shots:
     - olive
     - leopard print
     - for spring
-  note: '''unlined'' -> lining_composition equals_set [''Unlined'']; ''olive'' and ''leopard print'' stay in residual.'
 - query: men's all-black leather bomber by Alpha Industries with down insulation under 800 PLN
   output:
     filters:
@@ -30,11 +27,11 @@ few_shots:
       values:
       - Men
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Black
     - feature: main_composition
-      operator: contains_any
+      operator: contains_exactly
       values:
       - Leather
     - feature: brand
@@ -46,10 +43,9 @@ few_shots:
       values:
       - Down
     - feature: price
-      operator: lte
+      operator: max
       value: 800
     residual: []
-  note: '''all-black'' -> equals_set [''Black'']; ''down insulation'' -> insulation=Down.'
 - query: women's oversized cropped nylon bomber with zip and press-stud closure, around $95
   output:
     filters:
@@ -66,7 +62,7 @@ few_shots:
       values:
       - Cropped
     - feature: main_composition
-      operator: contains_any
+      operator: contains_exactly
       values:
       - Nylon
     - feature: closure_type
@@ -78,12 +74,11 @@ few_shots:
       operator: around
       value: 95
     residual: []
-  note: Combined closures in Bombers use contains_all.
 - query: navy and white varsity bomber jacket with wool and polyester, without a hood, between 200 and 450 PLN
   output:
     filters:
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Blue
       - White
@@ -97,20 +92,19 @@ few_shots:
       values:
       - Without Hood
     - feature: price
-      operator: gte
+      operator: min
       value: 200
     - feature: price
-      operator: lte
+      operator: max
       value: 450
     residual:
     - navy
     - varsity
-  note: '''navy'' and ''varsity'' stay in residual.'
 - query: green hooded bomber with silk lining, without acrylic, not emerald, not oversized
   output:
     filters:
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Green
     - feature: hood
@@ -118,7 +112,7 @@ few_shots:
       values:
       - With Hood
     - feature: lining_composition
-      operator: contains_any
+      operator: contains_exactly
       values:
       - Silk
     - feature: main_composition
@@ -131,4 +125,3 @@ few_shots:
       - Oversized
     residual:
     - not emerald
-  note: '''with silk lining'' -> lining_composition contains_any [''Silk''].'

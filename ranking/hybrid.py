@@ -8,7 +8,7 @@ import common
 # detail 0.25: chosen on the dev queries of the benchmark (0.25, 0.5 and 1.0 measured)
 HYBRID = dict(concept=0.5, negation=1.0, colour=1.0, detail=0.25)
 COLOUR_IMAGE_WEIGHT = 2.0
-POSITIVE = {"in", "contains_any", "contains_all", "equals_set", "equals_any_set"}
+POSITIVE = {"in", "contains_any", "contains_all", "contains_exactly", "contains_only_one_of"}
 
 
 def asks_colour(filters, routes):

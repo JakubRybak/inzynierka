@@ -8,11 +8,12 @@ import unittest
 from unittest.mock import patch
 
 from PIL import Image
+import pyarrow as pa
 import pyarrow.parquet as pq
 
-from feature_extraction.data import load_inputs
+from feature_extraction.shared.data import load_inputs
 from feature_extraction.pipeline import apply_response, run
-from feature_extraction.storage import JSON_COLUMNS, export_products, read_jsonl
+from feature_extraction.shared.storage import JSON_COLUMNS, read_jsonl, read_records, write_records
 
 
 GOLD = {
@@ -67,7 +68,7 @@ class FeatureIOIntegrationTests(unittest.TestCase):
         self.settings = {
             'dataset': str(self.dataset), 'categories': ['T-shirts'],
             'selection': str(self.root / 'selection.csv'),
-            'embeddings': str(self.root / 'embeddings'), 'artifacts': str(self.root / 'artifacts'),
+            'results': str(self.root / 'results'),
             'api': {
                 'model': 'fake-offline', 'thinking_level': 'LOW', 'media_resolution': 'MEDIA_RESOLUTION_MEDIUM',
                 'temperature': 0, 'max_output_tokens': 2048, 'max_input_tokens': 20000,
@@ -75,7 +76,7 @@ class FeatureIOIntegrationTests(unittest.TestCase):
                 'max_attempts': 1, 'timeout_seconds': 1, 'retry_delay_seconds': 0,
             },
         }
-        self.folder = self.root / 'artifacts/runs/integration'
+        self.folder = self.root / 'results/runs/integration'
         self.write_catalog()
 
     def write_csv(self, path, rows, fields):
@@ -108,10 +109,12 @@ class FeatureIOIntegrationTests(unittest.TestCase):
     def test_keywords_to_default_batch_and_resume(self):
         self.write_catalog(selection=('target', 'second', 'excluded'), excluded=True)
         run(self.settings, 'integration', stage='keywords')
+        self.assertFalse((self.folder / 'keywords.parquet').exists())
         self.settings['batch'] = dict(bucket='test', prefix='test', budget_usd=1, poll_seconds=1,
-                                      input_usd_per_million=.15, output_usd_per_million=1.25)
+                                      products_per_job=64, batch_price_multiplier=.5)
         summary = run(self.settings, 'integration')
         self.assertEqual(summary['planned_calls'], 2)
+        self.assertFalse((self.folder / 'keywords.parquet').exists())
         rows = read_jsonl(self.folder / 'batch/000001/input.jsonl')
         self.assertEqual(len(rows), 2)
         for row in rows:
@@ -145,15 +148,16 @@ class FeatureIOIntegrationTests(unittest.TestCase):
                     load_inputs(self.settings)
 
     def test_full_pipeline_uses_only_missing_features_and_writes_merged_outputs(self):
+        run(self.settings, 'integration', stage='keywords', mode='online')
+        original = read_records(self.folder / 'products.parquet')[0]
         vertex = FakeVertex()
         summary = self.offline_run(vertex)
         self.assertTrue(summary['complete'])
-        records = read_jsonl(self.folder / 'products.jsonl')
+        records = read_records(self.folder / 'products.parquet')
         self.assertEqual(len(records), 1)
         final = records[0]
         self.assertEqual(final['status'], 'ready')
         self.assertEqual(final['features'], GOLD)
-        original = read_jsonl(self.folder / 'keywords.jsonl')[0]
         requested = next(body['generationConfig']['responseSchema']['properties']['features']['properties']
                          for method, body in vertex.requests if method == 'generateContent')
         self.assertEqual(set(requested), set(GOLD) - set(original['features']))
@@ -162,6 +166,8 @@ class FeatureIOIntegrationTests(unittest.TestCase):
         self.assertEqual(final['feature_metadata']['main_composition']['source'], 'parser')
         self.assertEqual(final['feature_metadata']['colors']['source'], 'llm')
         self.assertTrue((self.folder / 'products.parquet').is_file())
+        self.assertFalse(list(self.folder.glob('*.jsonl')))
+        self.assertFalse((self.folder / 'keywords.parquet').exists())
         attempt = json.loads((self.folder / 'requests/target_attempt_1.json').read_text())
         self.assertEqual(attempt['status'], 'completed')
         self.assertEqual(attempt['images'][0]['path'], str((self.dataset / 'target_1.png').resolve()))
@@ -171,7 +177,7 @@ class FeatureIOIntegrationTests(unittest.TestCase):
         vertex = FakeVertex()
         summary = self.offline_run(vertex)
         self.assertTrue(summary['complete'])
-        records = {r['product_id']: r for r in read_jsonl(self.folder / 'products.jsonl')}
+        records = {r['product_id']: r for r in read_records(self.folder / 'products.parquet')}
         self.assertEqual(records['excluded']['status'], 'excluded')
         self.assertTrue(any(r['feature'] == 'main_composition' for r in records['excluded']['exclusion_reasons']))
         self.assertEqual(records['target']['status'], 'ready')
@@ -181,9 +187,10 @@ class FeatureIOIntegrationTests(unittest.TestCase):
                          ['target_attempt_1.json'])
 
     def test_invalid_llm_response_is_recorded_without_overwriting_rule_features(self):
+        run(self.settings, 'integration', stage='keywords', mode='online')
+        original = read_records(self.folder / 'products.parquet')[0]
         self.offline_run(FakeVertex(invalid=True))
-        original = read_jsonl(self.folder / 'keywords.jsonl')[0]
-        final = read_jsonl(self.folder / 'products.jsonl')[0]
+        final = read_records(self.folder / 'products.parquet')[0]
         self.assertEqual(final['status'], 'needs_review')
         self.assertEqual(final['product_status'], 'processing_error')
         self.assertIn('Reasons must match', final['product_reason'])
@@ -193,7 +200,7 @@ class FeatureIOIntegrationTests(unittest.TestCase):
         self.assertIn('colors', saved['parsed_output']['outside_schema_reasons'])
         self.assertEqual(saved['status'], 'completed')  # Successful HTTP/JSON, failed business validation.
 
-    def test_jsonl_and_parquet_roundtrip_preserves_nested_values_and_metadata(self):
+    def test_parquet_roundtrip_preserves_nested_values_and_metadata(self):
         records = [
             dict(product_id='001', brand='Marka Łódź', section='Tops', category='T-shirts',
                  features={'colors': ['Black', 'White'], 'main_composition': {'Cotton': 97.5, 'Elastane': 2.5}},
@@ -201,8 +208,8 @@ class FeatureIOIntegrationTests(unittest.TestCase):
                  status='ready', exclusion_reasons=[], outside_schema_reasons={},
                  llm_metadata={'usage': {'promptTokenCount': 100}, 'note': 'a,b\n"quoted"'})
         ]
-        export_products(self.root / 'export', iter(records))
-        self.assertEqual(read_jsonl(self.root / 'export/products.jsonl'), records)
+        write_records(self.root / 'export/products.parquet', iter(records))
+        self.assertEqual(read_records(self.root / 'export/products.parquet'), records)
         parquet = pq.read_table(self.root / 'export/products.parquet').to_pylist()
         for record in parquet:
             for name in JSON_COLUMNS & record.keys():
@@ -220,13 +227,13 @@ class FeatureIOIntegrationTests(unittest.TestCase):
         with patch('feature_extraction.pipeline.apply_response', side_effect=interrupt_after_second_response):
             with self.assertRaises(KeyboardInterrupt):
                 self.offline_run(vertex)
-        first = read_jsonl(self.folder / 'products.jsonl')
+        first = read_records(self.folder / 'products.parquet')
         self.assertEqual([r['product_id'] for r in first], ['target'])
         self.assertEqual(sum(method == 'generateContent' for method, _ in vertex.requests), 2)
         previous_attempt = (self.folder / 'requests/target_attempt_1.json').read_bytes()
         summary = self.offline_run(vertex)
         self.assertTrue(summary['complete'])
-        self.assertEqual([r['product_id'] for r in read_jsonl(self.folder / 'products.jsonl')], ['target', 'second'])
+        self.assertEqual([r['product_id'] for r in read_records(self.folder / 'products.parquet')], ['target', 'second'])
         self.assertEqual(sum(method == 'generateContent' for method, _ in vertex.requests), 2)
         self.assertEqual((self.folder / 'requests/target_attempt_1.json').read_bytes(), previous_attempt)
         self.assertEqual(len(list((self.folder / 'requests').glob('*_attempt_*.json'))), 2)
@@ -234,17 +241,17 @@ class FeatureIOIntegrationTests(unittest.TestCase):
     def test_corrupt_checkpoint_fails_without_overwriting_outputs_or_new_api_calls(self):
         vertex = FakeVertex()
         self.offline_run(vertex)
-        products = self.folder / 'products.jsonl'
+        products = self.folder / 'products.parquet'
         corrupted = b'{"product_id": "target", BROKEN\n'
         products.write_bytes(corrupted)
         snapshot_before = (self.folder / 'config.json').read_bytes()
-        parquet_before = (self.folder / 'products.parquet').read_bytes()
+        summary_before = (self.folder / 'summary.json').read_bytes()
         requests_before = copy.deepcopy(vertex.requests)
-        with self.assertRaises(json.JSONDecodeError):
+        with self.assertRaises(pa.ArrowInvalid):
             self.offline_run(vertex)
         self.assertEqual(products.read_bytes(), corrupted)
         self.assertEqual((self.folder / 'config.json').read_bytes(), snapshot_before)
-        self.assertEqual((self.folder / 'products.parquet').read_bytes(), parquet_before)
+        self.assertEqual((self.folder / 'summary.json').read_bytes(), summary_before)
         self.assertEqual(vertex.requests, requests_before)
 
 

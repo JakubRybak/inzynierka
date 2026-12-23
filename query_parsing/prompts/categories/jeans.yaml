@@ -1,6 +1,4 @@
 category: Jeans
-feature_notes: {}
-substyle_rules: []
 few_shots:
 - query: women's high-rise bootcut Levi's jeans, not ripped, 34 x 28, under 300 PLN
   output:
@@ -26,13 +24,11 @@ few_shots:
       values:
       - Distressed
     - feature: price
-      operator: lte
+      operator: max
       value: 300
     residual:
     - bootcut
     - 34 x 28
-  note: '''bootcut'' -> leg_shape=Flared + residual; ''not ripped'' -> distressing contains_none [''Distressed''];
-    ''34 x 28'' is size in residual.'
 - query: men's skinny fit biker jeans in black cotton and elastane, around $90
   output:
     filters:
@@ -45,11 +41,11 @@ few_shots:
       values:
       - Skinny
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Black
     - feature: main_composition
-      operator: contains_all
+      operator: contains_exactly
       values:
       - Cotton
       - Elastane
@@ -58,12 +54,11 @@ few_shots:
       value: 90
     residual:
     - biker
-  note: '''skinny fit'' maps ONLY to fit=Skinny (do NOT infer leg_shape=Tapered); ''biker'' stays in residual.'
 - query: 100% cotton all-white wide-leg cropped jeans with clean wash, without elastane
   output:
     filters:
     - feature: main_composition
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Cotton
     - feature: main_composition
@@ -71,7 +66,7 @@ few_shots:
       values:
       - Elastane
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - White
     - feature: leg_shape
@@ -87,7 +82,6 @@ few_shots:
       values:
       - Clean
     residual: []
-  note: '''100% cotton'' and ''all-white'' use equals_set; ''clean wash'' -> distressing contains_any [''Clean''].'
 - query: faded and distressed low-rise relaxed straight jeans by Wrangler between 150 and 280 PLN
   output:
     filters:
@@ -113,18 +107,17 @@ few_shots:
       values:
       - Wrangler
     - feature: price
-      operator: gte
+      operator: min
       value: 150
     - feature: price
-      operator: lte
+      operator: max
       value: 280
     residual: []
-  note: '''faded and distressed'' requires both -> distressing contains_all [''Distressed'', ''Faded''].'
 - query: blue or grey tapered jeans with elasticized waistband, not turquoise
   output:
     filters:
     - feature: colors
-      operator: equals_any_set
+      operator: contains_only_one_of
       values:
       - Blue
       - Grey
@@ -138,4 +131,3 @@ few_shots:
       - Elasticized
     residual:
     - not turquoise
-  note: Excluded shade 'not turquoise' stays only in residual.

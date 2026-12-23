@@ -23,7 +23,7 @@ from .prompts_loader import (
     load_category_classification_prompt,
     load_category_prompt_configs,
     load_closed_features_prompt,
-    load_feature_definitions_prompt,
+    load_feature_instructions,
     load_full_extraction_prompt,
     load_open_extraction_prompt,
 )
@@ -43,7 +43,7 @@ __all__ = [
     "load_category_classification_prompt",
     "load_category_prompt_configs",
     "load_closed_features_prompt",
-    "load_feature_definitions_prompt",
+    "load_feature_instructions",
     "load_full_extraction_prompt",
     "load_open_extraction_prompt",
     "load_query_catalog",

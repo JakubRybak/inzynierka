@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional
 
 import requests
 
+from .metrics import cerebras_metrics
 from ..core.catalog import (
     build_cerebras_full_schema,
     validate_response,
@@ -19,7 +20,7 @@ from ..core.catalog import (
 from ..core.few_shots import PER_CATEGORY_FEW_SHOTS
 from ..core.prompts_loader import (
     load_category_prompt_configs,
-    load_feature_definitions_prompt,
+    load_feature_instructions,
     load_full_extraction_prompt,
 )
 
@@ -27,37 +28,25 @@ ROOT = Path(__file__).resolve().parents[3]
 CEREBRAS_ENDPOINT = "https://api.cerebras.ai/v1/chat/completions"
 QWEN_MODEL = "qwen-3.8-27b"
 
-INPUT_RATE = 0.30 / 1_000_000
-OUTPUT_RATE = 0.60 / 1_000_000
+# Cerebras Developer pricing per million tokens: https://www.cerebras.ai/pricing
+INPUT_RATE = 0.99 / 1_000_000
+OUTPUT_RATE = 1.49 / 1_000_000
 
 
-def _category_narrow_substyle_rules(category: str, cat_features: Dict[str, Dict[str, Any]]) -> List[str]:
-    """Return narrow sub-style residual rules strictly applicable to `category` from YAML."""
-    sub_cfg = load_feature_definitions_prompt()["substyle_rules"]
-    cat_sub_rules = load_category_prompt_configs().get(category, {}).get("substyle_rules", [])
+def _residual_bullets(*rules: str) -> str:
+    """Append optional rules to the preceding bullet without leaving empty lines."""
+    return "".join(f"\n- {rule}" for rule in rules if rule)
 
-    rules: List[str] = list(sub_cfg.get("always", []))
-    by_feat = sub_cfg.get("by_feature_value", [])
 
-    for cond in by_feat:
-        feat = cond["feature"]
-        val = cond["value"]
-        if feat == "neckline" and feat in cat_features and (val is None or val in cat_features[feat]["values"]):
-            rules.append(cond["rule"])
-
-    if category in ("Shirts", "Classic Coats"):
-        rules.extend(cat_sub_rules)
-
-    for cond in by_feat:
-        feat = cond["feature"]
-        val = cond["value"]
-        if feat != "neckline" and feat in cat_features and (val is None or val in cat_features[feat]["values"]):
-            rules.append(cond["rule"])
-
-    if category not in ("Shirts", "Classic Coats"):
-        rules.extend(cat_sub_rules)
-
-    return rules
+def _residual_instructions(category, features):
+    common = load_feature_instructions()
+    local = load_category_prompt_configs()[category].get("feature_instructions", {})
+    return [
+        rule
+        for name in ("category", *features)
+        for source in (common, local)
+        if (rule := source.get(name, {}).get("residual"))
+    ]
 
 
 def build_full_system_prompt(
@@ -68,35 +57,34 @@ def build_full_system_prompt(
     full_cfg = load_full_extraction_prompt()
     cat_spec = catalog[category]
     single_feats = [f for f, s in cat_spec.items() if not s["multi"]]
-    multi_feats = [f for f, s in cat_spec.items() if s["multi"] and f != "colors"]
+    multi_feats = [f for f, s in cat_spec.items() if s["group"] == "multi_choice"]
 
     defs = []
     for feature, spec in cat_spec.items():
-        op_kind = "multi-choice / composition" if spec["multi"] else "single-choice"
+        op_kind = spec["group"].replace("_", "-")
         defs.append(f"### {feature} ({op_kind}; operators: {', '.join(spec['operators'])})\n{spec['definition']}")
     defs_text = "\n\n".join(defs)
 
-    equals_set_examples = full_cfg["equals_set_base"]
-    if "lining_composition" in cat_spec:
-        equals_set_examples += full_cfg["equals_set_lining_suffix"]
-
-    substyle_lines = "\n".join(_category_narrow_substyle_rules(category, cat_spec))
     shots = PER_CATEGORY_FEW_SHOTS[category]
-    examples_text = "\n".join(
-        f"Category: {category}\nQuery: {ex['query']}\nOutput: {json.dumps(ex['output'], ensure_ascii=False)}\n"
+    examples_text = "\n\n".join(
+        f"Query: {ex['query']}\nOutput: {json.dumps(ex['output'], ensure_ascii=False)}"
         for ex in shots
     )
 
-    rules = full_cfg["rules_template"].format(
-        category=category,
+    filter_rules = full_cfg["filter_rules_template"].format(
         category_upper=category.upper(),
         single_feats=", ".join(single_feats),
-        multi_feats=", ".join(multi_feats),
-        equals_set_examples=equals_set_examples,
-        substyle_lines=substyle_lines,
+        multi_rules=full_cfg["multi_rules"].format(multi_feats=", ".join(multi_feats)) if multi_feats else "",
+        lining_rule=full_cfg["lining_rule" if "lining_composition" in cat_spec else "unsupported_lining"],
+    )
+    residual_rules = full_cfg["residual_rules_template"].format(
+        category=category, category_upper=category.upper(),
+        multi_residual=_residual_bullets(full_cfg["multi_residual"]) if multi_feats else "",
+        feature_residual_lines=_residual_bullets(*_residual_instructions(category, cat_spec)),
     )
     return full_cfg["system_template"].format(
-        category=category, category_upper=category.upper(), rules_text=rules,
+        category=category, category_upper=category.upper(),
+        filter_rules=filter_rules, residual_rules=residual_rules,
         defs_text=defs_text,
         examples_text=examples_text,
     )
@@ -123,18 +111,19 @@ def build_full_user_message(
 class InvalidModelResponse(ValueError):
     """A completed model response that cannot be used by the parser."""
 
-    def __init__(self, message, raw_response, latency_seconds, cost_usd=0.0):
+    def __init__(self, message, raw_response, latency_seconds, cost_usd=0.0, *, metrics=None):
         super().__init__(message)
         self.raw_response = raw_response
         self.latency_seconds = latency_seconds
-        self.cost_usd = cost_usd
+        self.metrics = metrics
+        self.cost_usd = metrics["cost"]["total_usd"] if metrics else cost_usd
 
 
-def validate_model_response(raw, category, catalog, elapsed, cost=0.0):
+def validate_model_response(raw, category, catalog, elapsed, details):
     try:
         return validate_response(raw, category, catalog)
     except (ValueError, KeyError, TypeError) as error:
-        raise InvalidModelResponse(str(error), raw, elapsed, cost) from error
+        raise InvalidModelResponse(str(error), raw, elapsed, metrics=details) from error
 
 
 @dataclass
@@ -144,6 +133,7 @@ class LLMCallResult:
     cost_usd: float
     model: str
     usage: Dict[str, Any]
+    metrics: dict | None = None
 
 
 class CerebrasClient:
@@ -213,12 +203,13 @@ class CerebrasClient:
                         continue
                     raise RuntimeError(f"Cerebras ({self.model}) network error: {e}") from e
 
+        usage = {**raw.get("usage", {}), "time_info": raw.get("time_info")}
         content = raw["choices"][0]["message"].get("content")
         try:
             parsed_raw = json.loads(content)
         except (ValueError, TypeError) as error:
-            raise InvalidModelResponse(str(error), content, elapsed) from error
-        usage = raw.get("usage", {})
+            details = cerebras_metrics(usage, elapsed, INPUT_RATE, OUTPUT_RATE)
+            raise InvalidModelResponse(str(error), content, elapsed, metrics=details) from error
         return parsed_raw, elapsed, usage
 
     def extract_full(
@@ -233,11 +224,12 @@ class CerebrasClient:
         parsed_raw, elapsed, usage = self._post_structured(
             sys_prompt, user_msg, "query_full_extraction", schema
         )
-        validated = validate_model_response(parsed_raw, category, catalog, elapsed)
-        return self._result(validated, elapsed, usage)
+        details = cerebras_metrics(usage, elapsed, INPUT_RATE, OUTPUT_RATE)
+        validated = validate_model_response(parsed_raw, category, catalog, elapsed, details)
+        return self._result(validated, elapsed, usage, details)
 
-    def _result(self, validated, elapsed, usage) -> LLMCallResult:
-        cost = usage.get("prompt_tokens", 0) * INPUT_RATE + usage.get("completion_tokens", 0) * OUTPUT_RATE
+    def _result(self, validated, elapsed, usage, details) -> LLMCallResult:
+        cost = details["cost"]["total_usd"]
         self.total_cost_usd += cost
         return LLMCallResult(
             parsed=validated,
@@ -245,6 +237,7 @@ class CerebrasClient:
             cost_usd=cost,
             model=self.model,
             usage=usage,
+            metrics=details,
         )
 
     def warmup_full(self, catalog: Dict[str, Dict[str, Dict[str, Any]]]) -> float:

@@ -10,13 +10,12 @@ import argparse
 import sys
 from pathlib import Path
 
-# Add the experiment directory to sys.path so superres package can be imported directly
 HERE = Path(__file__).resolve().parent
-if str(HERE) not in sys.path:
-    sys.path.insert(0, str(HERE))
+if not __package__:
+    sys.path.insert(0, str(HERE.parents[2]))
 
-from superres.paths import REPORT_PATH
-from superres.report import build_report
+from experiments.image_processing.enhancement.superres.paths import REPORT_PATH
+from experiments.image_processing.enhancement.superres.report import build_report
 
 
 def main():

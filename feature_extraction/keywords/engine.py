@@ -3,7 +3,7 @@ import copy
 import re
 from pathlib import Path
 
-from ..config_io import read_yaml
+from ..shared.config_io import read_yaml
 from ..schema import allowed_values
 from .composition import composition
 from .text import normalize, phrase

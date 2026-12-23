@@ -8,47 +8,36 @@ from typing import Any, Dict, List, Optional
 
 import requests
 
+from .metrics import cerebras_metrics
 from ..core.catalog import build_cerebras_full_schema, validate_response
 from ..core.few_shots import PER_CATEGORY_FEW_SHOTS
 from ..core.prompts_loader import (
     load_category_prompt_configs,
-    load_feature_definitions_prompt,
+    load_feature_instructions,
     load_full_extraction_prompt,
 )
 from .credentials import load_api_key
 
 CEREBRAS_ENDPOINT = "https://api.cerebras.ai/v1/chat/completions"
 QWEN_MODEL = "qwen-3.8-27b"
-TOKEN_COST_USD = (0.30 / 1_000_000, 0.60 / 1_000_000)
+# Cerebras Developer pricing per million tokens: https://www.cerebras.ai/pricing
+TOKEN_COST_USD = (0.99 / 1_000_000, 1.49 / 1_000_000)
 
 
-def _category_narrow_substyle_rules(category: str, cat_features: Dict[str, Dict[str, Any]]) -> List[str]:
-    """Return narrow sub-style residual rules strictly applicable to `category` from YAML."""
-    sub_cfg = load_feature_definitions_prompt()["substyle_rules"]
-    cat_sub_rules = load_category_prompt_configs().get(category, {}).get("substyle_rules", [])
+def _residual_bullets(*rules: str) -> str:
+    """Append optional rules to the preceding bullet without leaving empty lines."""
+    return "".join(f"\n- {rule}" for rule in rules if rule)
 
-    rules: List[str] = list(sub_cfg.get("always", []))
-    by_feat = sub_cfg.get("by_feature_value", [])
 
-    for cond in by_feat:
-        feat = cond["feature"]
-        val = cond["value"]
-        if feat == "neckline" and feat in cat_features and (val is None or val in cat_features[feat]["values"]):
-            rules.append(cond["rule"])
-
-    if category in ("Shirts", "Classic Coats"):
-        rules.extend(cat_sub_rules)
-
-    for cond in by_feat:
-        feat = cond["feature"]
-        val = cond["value"]
-        if feat != "neckline" and feat in cat_features and (val is None or val in cat_features[feat]["values"]):
-            rules.append(cond["rule"])
-
-    if category not in ("Shirts", "Classic Coats"):
-        rules.extend(cat_sub_rules)
-
-    return rules
+def _residual_instructions(category, features):
+    common = load_feature_instructions()
+    local = load_category_prompt_configs()[category].get("feature_instructions", {})
+    return [
+        rule
+        for name in ("category", *features)
+        for source in (common, local)
+        if (rule := source.get(name, {}).get("residual"))
+    ]
 
 
 def build_full_system_prompt(
@@ -59,32 +48,34 @@ def build_full_system_prompt(
     full_cfg = load_full_extraction_prompt()
     cat_spec = catalog[category]
     single_feats = [f for f, s in cat_spec.items() if not s["multi"]]
-    multi_feats = [f for f, s in cat_spec.items() if s["multi"] and f != "colors"]
+    multi_feats = [f for f, s in cat_spec.items() if s["group"] == "multi_choice"]
 
     defs = []
     for feature, spec in cat_spec.items():
-        op_kind = "multi-choice / composition" if spec["multi"] else "single-choice"
+        op_kind = spec["group"].replace("_", "-")
         defs.append(f"### {feature} ({op_kind}; operators: {', '.join(spec['operators'])})\n{spec['definition']}")
     defs_text = "\n\n".join(defs)
 
-    equals_set_examples = full_cfg["equals_set_base"]
-    if "lining_composition" in cat_spec:
-        equals_set_examples += full_cfg["equals_set_lining_suffix"]
-
-    substyle_lines = "\n".join(_category_narrow_substyle_rules(category, cat_spec))
     shots = PER_CATEGORY_FEW_SHOTS[category]
-    examples_text = "\n".join(
-        f"Category: {category}\nQuery: {ex['query']}\nOutput: {json.dumps(ex['output'], ensure_ascii=False)}\n"
+    examples_text = "\n\n".join(
+        f"Query: {ex['query']}\nOutput: {json.dumps(ex['output'], ensure_ascii=False)}"
         for ex in shots
     )
 
-    return full_cfg["system_template"].format(
-        category=category,
+    filter_rules = full_cfg["filter_rules_template"].format(
         category_upper=category.upper(),
         single_feats=", ".join(single_feats),
-        multi_feats=", ".join(multi_feats),
-        equals_set_examples=equals_set_examples,
-        substyle_lines=substyle_lines,
+        multi_rules=full_cfg["multi_rules"].format(multi_feats=", ".join(multi_feats)) if multi_feats else "",
+        lining_rule=full_cfg["lining_rule" if "lining_composition" in cat_spec else "unsupported_lining"],
+    )
+    residual_rules = full_cfg["residual_rules_template"].format(
+        category=category, category_upper=category.upper(),
+        multi_residual=_residual_bullets(full_cfg["multi_residual"]) if multi_feats else "",
+        feature_residual_lines=_residual_bullets(*_residual_instructions(category, cat_spec)),
+    )
+    return full_cfg["system_template"].format(
+        category=category, category_upper=category.upper(),
+        filter_rules=filter_rules, residual_rules=residual_rules,
         defs_text=defs_text,
         examples_text=examples_text,
     )
@@ -93,7 +84,6 @@ def build_full_system_prompt(
 def build_full_user_message(
     query: str,
     category: str,
-    catalog: Optional[Dict[str, Dict[str, Dict[str, Any]]]] = None,
 ) -> str:
     return load_full_extraction_prompt()["user_template"].format(category=category, query=query)
 
@@ -105,6 +95,7 @@ class LLMCallResult:
     cost_usd: float
     model: str
     usage: Dict[str, Any]
+    metrics: dict | None = None
 
 
 class QwenClient:
@@ -134,7 +125,7 @@ class QwenClient:
                 {"role": "user", "content": user_msg},
             ],
             "temperature": 0,
-            "max_completion_tokens": 512,
+            "max_completion_tokens": 2048,
             "reasoning_effort": "none",
             "response_format": {
                 "type": "json_schema",
@@ -173,7 +164,7 @@ class QwenClient:
 
         content = raw["choices"][0]["message"]["content"]
         parsed_raw = json.loads(content)
-        usage = raw.get("usage", {})
+        usage = {**raw.get("usage", {}), "time_info": raw.get("time_info")}
         return parsed_raw, elapsed, usage
 
     def extract_full(
@@ -184,17 +175,18 @@ class QwenClient:
     ) -> LLMCallResult:
         schema = build_cerebras_full_schema(category, catalog)
         sys_prompt = build_full_system_prompt(category, catalog)
-        user_msg = build_full_user_message(query, category, catalog)
+        user_msg = build_full_user_message(query, category)
         parsed_raw, elapsed, usage = self._post_structured(
             sys_prompt, user_msg, schema
         )
         validated = validate_response(parsed_raw, category, catalog)
-        in_rate, out_rate = TOKEN_COST_USD
-        cost = usage.get("prompt_tokens", 0) * in_rate + usage.get("completion_tokens", 0) * out_rate
+        details = cerebras_metrics(usage, elapsed, *TOKEN_COST_USD)
+        cost = details["cost"]["total_usd"]
         return LLMCallResult(
             parsed=validated,
             latency_seconds=elapsed,
             cost_usd=cost,
             model=QWEN_MODEL,
             usage=usage,
+            metrics=details,
         )

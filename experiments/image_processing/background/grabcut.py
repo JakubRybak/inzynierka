@@ -4,7 +4,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from reproducibility import seed_image
+from experiments.image_processing.reproducibility import seed_image
 
 
 def grabcut_mask(image):

@@ -14,6 +14,7 @@ import unicodedata
 from typesafe_sdk import TypeSafeClient, RetryPolicy, TypeSafeAPIError, TypeSafeAPIConnectionError
 import httpx2
 
+from .metrics import jev_metrics
 from ..core.catalog import CATEGORY_CRITERIA
 from ..core.few_shots import (
     CATEGORY_FEW_SHOTS,
@@ -21,7 +22,6 @@ from ..core.few_shots import (
 )
 from ..core.prompts_loader import (
     load_category_classification_prompt,
-    load_category_prompt_configs,
     load_closed_features_prompt,
 )
 
@@ -30,27 +30,9 @@ ENDPOINT = "https://api.typesafe.ai/v1/systemone"
 MODEL = "jev-1.14.0"
 
 
-def build_closed_features_rules(category: str, catalog: Dict[str, Dict[str, Dict[str, Any]]]) -> str:
-    """Build category-scoped Jev closed-feature extraction rules from YAML configuration."""
-    rules_cfg = load_closed_features_prompt()["rules"]
-    cat_features = set(catalog[category].keys())
-    parts = [
-        rules_cfg["intro_template"].format(category=category),
-        *rules_cfg["base_rules"],
-        rules_cfg["relation_rule_base"],
-    ]
-    if "lining_composition" in cat_features:
-        parts[-1] += rules_cfg["relation_rule_lining_suffix"]
-    else:
-        parts[-1] += rules_cfg["relation_rule_default_suffix"]
-    parts.append(rules_cfg["color_relation_rule"])
-    parts.append(rules_cfg["faux_leather_rule"])
-    if "insulation" in cat_features:
-        parts.append(rules_cfg["insulation_rule"])
-    if "leg_shape" in cat_features:
-        parts.append(rules_cfg["leg_shape_rule"])
-    parts.append(rules_cfg["closing_rule"])
-    return " ".join(parts)
+def build_closed_features_rules(category: str) -> str:
+    """Return rules shared by every closed-feature question."""
+    return load_closed_features_prompt()["rules"].format(category=category)
 
 
 build_jev_rules = build_closed_features_rules
@@ -100,13 +82,12 @@ def closed_features_payload(
     common_scopes: Dict[str, str] = jev_cfg.get("feature_scopes", {})
     val_q_cfg = jev_cfg["value_question"]
     rel_q_cfg = jev_cfg["relation_question"]
-    cat_scopes: Dict[str, str] = load_category_prompt_configs().get(category, {}).get("jev_scopes", {})
 
     questions: Dict[str, Any] = {}
     mapping: Dict[str, Tuple[str, str]] = {}
     for feature, spec in catalog[category].items():
         examples = build_jev_feature_examples_json(category, feature, catalog)
-        scope = cat_scopes.get(feature, common_scopes.get(feature, ""))
+        instruction = " ".join(filter(None, (spec["instruction"], common_scopes.get(feature))))
 
         for index, value in enumerate(spec["values"]):
             qid = f"{feature}_{index}"
@@ -117,8 +98,7 @@ def closed_features_payload(
                 value_repr=repr(value),
                 val_desc=val_desc,
                 category=category,
-                scope=scope,
-                instruction=spec["instruction"],
+                instruction=instruction,
             )
             questions[qid] = {
                 "type": "choice",
@@ -130,17 +110,20 @@ def closed_features_payload(
             }
         if spec["multi"]:
             rel_instr = rel_q_cfg["instructions_template"].format(feature=feature, category=category)
+            relation_scope = rel_q_cfg.get("feature_scopes", {}).get(feature)
+            if relation_scope:
+                rel_instr += " " + relation_scope
             questions[f"{feature}_relation"] = {
                 "type": "choice",
                 "instructions": rel_instr + (f"\nExamples ({category}): {examples}" if examples != "[]" else ""),
-                "criteria": dict(rel_q_cfg["color_criteria"] if feature == "colors" else rel_q_cfg["criteria"]),
+                "criteria": dict(rel_q_cfg["criteria"][spec["group"]]),
             }
     payload = {
         "model": MODEL,
         "state": {
             "CURRENT_QUERY": query,
             "category": category,
-            "rules": build_closed_features_rules(category, catalog),
+            "rules": build_closed_features_rules(category),
         },
         "questions": questions,
     }
@@ -170,14 +153,12 @@ def filters_from_answers(
         pos_vals = positive.get(feature, [])
         if pos_vals:
             op = "in"
-            if feature == "colors":
-                relation = answers["colors_relation"]["choice"]
-                op = "equals_any_set" if relation == "ANY" and len(pos_vals) > 1 else "equals_set"
-            elif spec["multi"]:
-                relation = answers[f"{feature}_relation"]["choice"]
-                op = {"ANY": "contains_any", "ALL": "contains_all", "EXACT": "equals_set"}[relation]
-                if op == "contains_all" and len(pos_vals) == 1:
-                    op = "contains_any"
+            if spec["multi"]:
+                op = answers[f"{feature}_relation"]["choice"]
+                if op not in spec["operators"] or op == "contains_none":
+                    raise ValueError(f"Invalid positive relation for {feature}: {op}")
+                if len(pos_vals) == 1:
+                    op = {"contains_all": "contains_any", "contains_only_one_of": "contains_exactly"}.get(op, op)
             filters.append({"feature": feature, "operator": op, "values": pos_vals})
         neg_vals = negative.get(feature, [])
         if neg_vals:
@@ -197,6 +178,7 @@ class JevCallResult:
     latency_seconds: float
     cost_usd: float
     usage: Dict[str, Any]
+    metrics: dict | None = None
 
 
 class JevClient:
@@ -246,9 +228,11 @@ class JevClient:
                 raise ValueError("Jev response is missing valid input_tokens")
             cost = tokens * (0.042 / 1_000_000)
             self.total_cost_usd += float(cost)
+            elapsed = time.perf_counter() - t0
             return JevCallResult(
                 answers=answers,
-                latency_seconds=time.perf_counter() - t0,
+                latency_seconds=elapsed,
+                metrics=jev_metrics(usage, elapsed, cost),
                 cost_usd=float(cost),
                 usage=usage,
             )

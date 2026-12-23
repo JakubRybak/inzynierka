@@ -1,11 +1,8 @@
 category: Shirts
-category_criterion: Shirt, dress shirt, button-down shirt, button-up shirt, oxford shirt, flannel shirt, koszula,
-  camisa. Excludes T-shirts (T-shirts), polo shirts (Polos), sweatshirts (Sweatshirts), and shirt dresses (Dresses).
-feature_notes: {}
-jev_scopes: {}
-substyle_rules:
-- '   - In Shirts: ''dress shirt'' puts ''dress'' in residual; ''button-down'', ''button-up'', ''oxford'', ''flannel''
-  stay in residual.'
+feature_instructions:
+  category:
+    residual: >-
+      In Shirts: 'dress shirt' puts 'dress' in residual; 'button-down', 'button-up', 'oxford', 'flannel' stay in residual.
 few_shots:
 - query: men's slim fit dress shirt by Calvin Klein with point collar under $85
   output:
@@ -27,16 +24,15 @@ few_shots:
       values:
       - Point Collar
     - feature: price
-      operator: lte
+      operator: max
       value: 85
     residual:
     - dress
-  note: In Shirts, 'dress shirt' keeps 'dress' in residual.
 - query: 100% linen short-sleeve camp collar shirt in olive for beach
   output:
     filters:
     - feature: main_composition
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Linen
     - feature: sleeve_length
@@ -48,18 +44,17 @@ few_shots:
       values:
       - Camp Collar
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Green
     residual:
     - olive
     - for beach
-  note: '''100% linen'' -> equals_set; ''olive'' -> Green + residual.'
 - query: red and black plaid long-sleeve flannel shirt, not oversized, around 160 PLN
   output:
     filters:
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Black
       - Red
@@ -80,7 +75,6 @@ few_shots:
       value: 160
     residual:
     - flannel
-  note: '''red and black'' uses equals_set; ''flannel'' stays in residual.'
 - query: women's oversized button-down oxford shirt in cotton without polyester
   output:
     filters:
@@ -93,7 +87,7 @@ few_shots:
       values:
       - Oversized
     - feature: main_composition
-      operator: contains_any
+      operator: contains_exactly
       values:
       - Cotton
     - feature: main_composition
@@ -103,12 +97,11 @@ few_shots:
     residual:
     - button-down
     - oxford
-  note: '''button-down'' and ''oxford'' stay in residual.'
 - query: all-white collarless cropped shirt between 90 and 180 PLN, not turquoise
   output:
     filters:
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - White
     - feature: collar_type
@@ -120,11 +113,10 @@ few_shots:
       values:
       - Cropped
     - feature: price
-      operator: gte
+      operator: min
       value: 90
     - feature: price
-      operator: lte
+      operator: max
       value: 180
     residual:
     - not turquoise
-  note: '''all-white'' -> equals_set [''White''].'

@@ -1,0 +1,308 @@
+{
+  "call_id": "lite_medium_medium/1219313/1",
+  "product_id": "1219313",
+  "attempt": 1,
+  "status": "completed",
+  "started_at_utc": "2026-12-21T15:49:57.425272+00:00",
+  "request_sha256": "8eddeac1d6062abec5d064a2e98ca00886b1d7dcce748ef74d77c68aa5c28596",
+  "neighbors": [
+    {
+      "product_id": "1464223",
+      "modality": "image",
+      "cosine_similarity": 0.8577109575271606,
+      "image_ids": [
+        "1464223_id_gridfs_1",
+        "1464223_id_gridfs_3"
+      ]
+    },
+    {
+      "product_id": "1924363",
+      "modality": "text",
+      "cosine_similarity": 0.7621846199035645,
+      "image_ids": [
+        "1924363_id_gridfs_1",
+        "1924363_id_gridfs_3"
+      ]
+    }
+  ],
+  "references_enabled": true,
+  "model": "gemini-3.5-flash-lite",
+  "generation_config": {
+    "responseMimeType": "application/json",
+    "responseSchema": {
+      "type": "OBJECT",
+      "properties": {
+        "product_status": {
+          "type": "STRING",
+          "enum": [
+            "ok",
+            "out_of_category",
+            "unusable_product"
+          ]
+        },
+        "product_reason": {
+          "type": "STRING",
+          "description": "Empty when ok; otherwise one short factual sentence."
+        },
+        "features": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "anyOf": [
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Black",
+                      "White",
+                      "Grey",
+                      "Blue",
+                      "Red",
+                      "Green",
+                      "Pink",
+                      "Beige",
+                      "Brown",
+                      "Yellow",
+                      "Orange",
+                      "Purple"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 2
+                },
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Multicolor"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                {
+                  "type": "STRING",
+                  "enum": [
+                    "outside_schema"
+                  ]
+                }
+              ]
+            },
+            "pattern": {
+              "type": "STRING",
+              "enum": [
+                "Solid",
+                "Striped",
+                "Plaid",
+                "Floral",
+                "Camo",
+                "Animal Print",
+                "Polka Dot",
+                "Other"
+              ]
+            },
+            "dress_silhouette": {
+              "type": "STRING",
+              "enum": [
+                "Fitted",
+                "Straight",
+                "A-Line",
+                "Other"
+              ]
+            },
+            "dress_type": {
+              "anyOf": [
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Slip",
+                      "Shirt Dress",
+                      "Wrap",
+                      "Sweater Dress",
+                      "Sweatshirt Dress",
+                      "T-Shirt Dress"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 6
+                },
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Other"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                }
+              ]
+            },
+            "strap_style": {
+              "type": "STRING",
+              "enum": [
+                "Standard",
+                "Standard Sleeved",
+                "Racerback",
+                "Halter",
+                "One-Shoulder",
+                "Strapless",
+                "Off-Shoulder",
+                "Other"
+              ]
+            },
+            "strap_width": {
+              "type": "STRING",
+              "enum": [
+                "Spaghetti",
+                "Wide",
+                "Other",
+                "Not Applicable"
+              ]
+            }
+          },
+          "required": [
+            "colors",
+            "pattern",
+            "dress_silhouette",
+            "dress_type",
+            "strap_style",
+            "strap_width"
+          ],
+          "propertyOrdering": [
+            "colors",
+            "pattern",
+            "dress_silhouette",
+            "dress_type",
+            "strap_style",
+            "strap_width"
+          ],
+          "nullable": true,
+          "description": "Complete requested values when ok; null only for a product-level problem."
+        },
+        "outside_schema_reasons": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            }
+          },
+          "required": [],
+          "propertyOrdering": [
+            "colors"
+          ]
+        }
+      },
+      "required": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ],
+      "propertyOrdering": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ]
+    },
+    "thinkingConfig": {
+      "thinkingLevel": "MEDIUM"
+    },
+    "mediaResolution": "MEDIA_RESOLUTION_MEDIUM",
+    "temperature": 0,
+    "maxOutputTokens": 32768
+  },
+  "accounted_usd": 0.0031458,
+  "reservation_usd": 0.08521340000000001,
+  "seconds": 1.8547387089929543,
+  "http_status": 200,
+  "response": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "{\n  \"product_status\": \"ok\",\n  \"product_reason\": \"\",\n  \"features\": {\n    \"colors\": [\n      \"Black\"\n    ],\n    \"pattern\": \"Solid\",\n    \"dress_silhouette\": \"A-Line\",\n    \"dress_type\": [\n      \"Sweater Dress\"\n    ],\n    \"strap_style\": \"Standard\",\n    \"strap_width\": \"Wide\"\n  },\n  \"outside_schema_reasons\": {}\n}",
+              "thoughtSignature": "AY89a18yOHuiG3vdMOrx55QN5L9V+5KBNWbEoyU53CB+jrR/jc06w7s4OECPPeRlVsYVQj77aNsgw9DPxTfmhAcZOw9QFnyARAnB35w/bAnL4+GXO7d/ChrhpXeU6buKtWZuRUK+VMiy20X0YGKOrApwXrbFmWMzPTCWFxsxH2+sO/ocgF6rsdulTII2/cQ1BHeXmPNgUZh/XGP3jP5BqQVhuJu+6GjQoHZEi33GUTW3N+KsuL15svkvNym1Y2CTySIcfDzi8gHdyaVpHfBO+ZF/Lh01G/dpHI8KiLxhBgyZj0DxTWNT2A0z8nBHg/KqTA7JAje9wmIBCSVBFeNoTJeT0zHc52xU4zE+ynht/MZ2WEJcN+4eCxJ4/2TWLTFvlhEqnk1AFKzxK4KaBddmUG2uW91pDppVky4CP/vEct33EoTQdbqaLIArGc9L8PxUE5GjDXvBAB4Yl9mRMBhnb6anCJUBhRTOrZCENyqqrO5HnhFGoj4zwkh8ncNIPCfBL0VHR62Mx5/fYZFM9Xwa+mOLKjWrjm0S+utzAC3F/90YxbVuLeSH1v7xCeFfrp42QlN9+N9mhbxzGm3u23Jr/Zr+4ZxNrsi1QmP0xuvFsYLTuV3Q2/gZt2YGKJ4rPIP0yQSvp2dRBC0A1pE23GPLYlJUQELmvQIIrZ/CILUZI3WVORAbuVEGd5jmRmsKCF4Q8nmcmiAwTVnL2pnOKTofKG0CSPI2w20+5Wqt4421j8A4myGenP5AVMWYzR0bdTXfYvjl16ceW/HdNflQUopF0yh0ObgY3iC9ciAUQSzkGhohOdhfF2GoPG4jdZH2871A2WHfUe3cVwJ0rHfWIAbr9E4qP/YSTCamcYUz4Gd4k3vy8f+D7Yn0ZqPWC7dnRjHvufoIkKzPqYDcZEw+cdYZN3pZi9S71CTBBw6QaWeis8+KTvW3GF1GpVg/k0sBplizRi7AfDQf44MaA/phXIqGFw06oDdayAwL/sqeLGri+uAO0PRMWVsX591fgj+NEEnoH4SMkQBZtTde+vZdN3P/Hsx7CPinXGiBiDGK+lSj7gxH55c4jLQJFFGPI+4BIDQmLhZnvCBWUCU0K3YtKtwdpbdxMVvJLWmsAQxcA51BG4qHBLJXo5ttCTVhue4U28ofykiegMmHrxzNPsuLKqfPB6J54B3gElcNe5w8wo1aN9JSNrgvwMvZsXoGRHGEfeWAESn/LSo4ZA6hrsc4JnEbm+t3EN5SG9encgCW4u9LKQ7XnpA71YVJV90IdG5+1htAPhLJ5Gg/1ixPXDiG+7znHn7KPVD8t2cwI9lGi61UN5UIDK9YSZVm3U8eUxKhTC1E7wD+9GFpr13xXqPzmTT/lFvsW8VggQB2z2NLzNMbNOkXQbVQ54XtxOv3E3NelDDP+T4t5pI64rQNkfa6y3JhbuVQJxvK48FVwX9jhyesulG9GPJ4FBUGBtWXE1y4RkOFKCijdDdcLr55l+Gnx1E4kqGSCTwG8d2Dlgs3YSj4+BlAERZmGkOa0G7JLPST4/8pLrpxEU2guMj/3VCWiKtszqtRJ3VRLrYPEG3fTOrZ2AY8TPF1SXk="
+            }
+          ]
+        },
+        "finishReason": "STOP"
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 7111,
+      "candidatesTokenCount": 113,
+      "totalTokenCount": 7516,
+      "trafficType": "ON_DEMAND",
+      "promptTokensDetails": [
+        {
+          "modality": "IMAGE",
+          "tokenCount": 4232
+        },
+        {
+          "modality": "TEXT",
+          "tokenCount": 2879
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 113
+        }
+      ],
+      "thoughtsTokenCount": 292
+    },
+    "modelVersion": "gemini-3.5-flash-lite",
+    "createTime": "2026-12-21T15:49:57.567634Z",
+    "responseId": "pUopa9LSIo60g7QPx-KdsAw"
+  },
+  "usage": {
+    "input_tokens": 7111,
+    "input_text_tokens": 2879,
+    "input_image_tokens": 4232,
+    "output_tokens": 113,
+    "reasoning_tokens": 292,
+    "cached_tokens": null,
+    "total_tokens": 7516
+  },
+  "timing": {
+    "latency_seconds": 1.8547387089929543,
+    "queue_seconds": null,
+    "prompt_seconds": null,
+    "generation_seconds": null,
+    "server_total_seconds": null
+  },
+  "cost": {
+    "input_usd": 0.0021333,
+    "output_usd": 0.0010125000000000002,
+    "total_usd": 0.0031458,
+    "total_without_cache_discount_usd": 0.0031458
+  },
+  "estimated_usd": 0.0031458,
+  "parsed_output": {
+    "product_status": "ok",
+    "product_reason": "",
+    "features": {
+      "colors": [
+        "Black"
+      ],
+      "pattern": "Solid",
+      "dress_silhouette": "A-Line",
+      "dress_type": [
+        "Sweater Dress"
+      ],
+      "strap_style": "Standard",
+      "strap_width": "Wide"
+    },
+    "outside_schema_reasons": {}
+  }
+}

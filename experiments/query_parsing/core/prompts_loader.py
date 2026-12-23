@@ -26,8 +26,8 @@ def load_category_classification_prompt() -> Dict[str, Any]:
 
 
 @lru_cache(maxsize=1)
-def load_feature_definitions_prompt() -> Dict[str, Any]:
-    return _read_yaml(PROMPTS_DIR / "feature_definitions.yaml")
+def load_feature_instructions() -> Dict[str, Any]:
+    return _read_yaml(PROMPTS_DIR / "feature_instructions.yaml")["feature_instructions"]
 
 
 @lru_cache(maxsize=1)

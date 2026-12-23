@@ -3,7 +3,7 @@ import copy
 import math
 from pathlib import Path
 
-from ..config_io import read_yaml
+from ..shared.config_io import read_yaml
 
 DIRECTORY = Path(__file__).resolve().parent
 TYPES = {'single_choice', 'multi_choice', 'composition'}

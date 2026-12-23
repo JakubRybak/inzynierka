@@ -50,7 +50,9 @@ def requested_features(record):
 def category_definitions(category):
     if category not in DEFINITIONS:
         raise ValueError(f'No LLM feature definitions for category: {category}')
-    return {**COMMON_DEFINITIONS, **DEFINITIONS[category]}
+    # Fields assigned by source data or deterministic rules have no LLM instruction.
+    definitions = {**COMMON_DEFINITIONS, **DEFINITIONS[category]}
+    return {name: spec for name, spec in definitions.items() if spec.get('instruction')}
 
 
 def choices(category, feature, rule, assigned=None):
@@ -85,16 +87,6 @@ def build_schema(rules, category, assigned=None):
             if not has_other:
                 variants.append(enum(['outside_schema']))
             value_schema = variants[0] if len(variants) == 1 else {'anyOf': variants}
-        elif rule['type'] == 'composition':
-            specials = rule.get('special_values', [])
-            materials = {value: {'type': 'NUMBER', 'minimum': 0, 'maximum': rule['total']}
-                         for value in values if value not in specials}
-            variants = [obj(materials, required=[])]
-            if specials:
-                variants.append(enum(specials))
-            if not has_other:
-                variants.append(enum(['outside_schema']))
-            value_schema = {'anyOf': variants}
         else:
             value_schema = enum(values if has_other else values + ['outside_schema'])
         fields[feature] = value_schema
@@ -113,6 +105,24 @@ def build_schema(rules, category, assigned=None):
     return obj(properties)
 
 
+def feature_block(feature, rule, spec, values):
+    """Describe the choices available for this target using the response schema's limits."""
+    kind = rule['type'].replace('_', '-')
+    exclusive = []
+    if is_multi_value(rule):
+        exclusive, maximum = list_constraints(rule)
+        kind += f', 1–{maximum} values'
+    if 'Other' not in allowed_values(rule):
+        kind += ', outside_schema allowed'
+
+    lines = [f'{feature} ({kind})', spec['definition'], spec['instruction'], 'Allowed values:']
+    lines.extend(f"- {value}: {spec['values'][value]}" for value in values)
+    exclusive = [value for value in exclusive if value in values]
+    if exclusive:
+        lines.append('Exclusive labels: ' + ', '.join(exclusive) + '.')
+    return lines
+
+
 def build_prompt(record, source, images):
     rules = requested_features(record)
     if not rules:
@@ -121,16 +131,9 @@ def build_prompt(record, source, images):
     definitions = category_definitions(category)
     definition_lines = ['REQUESTED FEATURES']
     for feature, rule in rules.items():
-        definition_lines.extend(['', feature, definitions[feature]['instruction']])
         values = choices(category, feature, rule, record['features'])
-        for value in values:
-            definition_lines.append(f"- {value}: {definitions[feature]['values'][value]}")
-        if 'Other' in values:
-            definition_lines.append('Other is available: only the listed values are allowed.')
-        elif 'Other' in allowed_values(rule):
-            definition_lines.append('Only the listed value is allowed for the target.')
-        else:
-            definition_lines.append('Other is unavailable: outside_schema is permitted under the decision rules.')
+        definition_lines.append('')
+        definition_lines.extend(feature_block(feature, rule, definitions[feature], values))
     # Include a dependency only when both features are requested; assigned values stay hidden.
     for feature, definition in rules.items():
         dependency = definition.get('value_dependency')

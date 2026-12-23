@@ -1,0 +1,252 @@
+{
+  "call_id": "lite_medium_low/99960/1",
+  "product_id": "99960",
+  "attempt": 1,
+  "status": "completed",
+  "started_at_utc": "2026-12-21T15:35:55.858253+00:00",
+  "request_sha256": "65599b74f3c0d6db2b88500f84d75817534074490e73f328c506c6209671218d",
+  "neighbors": [],
+  "references_enabled": false,
+  "model": "gemini-3.5-flash-lite",
+  "generation_config": {
+    "responseMimeType": "application/json",
+    "responseSchema": {
+      "type": "OBJECT",
+      "properties": {
+        "product_status": {
+          "type": "STRING",
+          "enum": [
+            "ok",
+            "out_of_category",
+            "unusable_product"
+          ]
+        },
+        "product_reason": {
+          "type": "STRING",
+          "description": "Empty when ok; otherwise one short factual sentence."
+        },
+        "features": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "anyOf": [
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Black",
+                      "White",
+                      "Grey",
+                      "Blue",
+                      "Red",
+                      "Green",
+                      "Pink",
+                      "Beige",
+                      "Brown",
+                      "Yellow",
+                      "Orange",
+                      "Purple"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 2
+                },
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Multicolor"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                {
+                  "type": "STRING",
+                  "enum": [
+                    "outside_schema"
+                  ]
+                }
+              ]
+            },
+            "pattern": {
+              "type": "STRING",
+              "enum": [
+                "Solid",
+                "Striped",
+                "Plaid",
+                "Floral",
+                "Camo",
+                "Animal Print",
+                "Polka Dot",
+                "Other"
+              ]
+            },
+            "fit": {
+              "type": "STRING",
+              "enum": [
+                "Slim",
+                "Regular",
+                "Oversized",
+                "outside_schema"
+              ]
+            },
+            "length": {
+              "type": "STRING",
+              "enum": [
+                "Cropped",
+                "Regular",
+                "Longline",
+                "outside_schema"
+              ]
+            },
+            "neckline": {
+              "type": "STRING",
+              "enum": [
+                "Crewneck",
+                "V-Neck",
+                "High Neck",
+                "Collared",
+                "Other"
+              ]
+            }
+          },
+          "required": [
+            "colors",
+            "pattern",
+            "fit",
+            "length",
+            "neckline"
+          ],
+          "propertyOrdering": [
+            "colors",
+            "pattern",
+            "fit",
+            "length",
+            "neckline"
+          ],
+          "nullable": true,
+          "description": "Complete requested values when ok; null only for a product-level problem."
+        },
+        "outside_schema_reasons": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            },
+            "fit": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            },
+            "length": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            }
+          },
+          "required": [],
+          "propertyOrdering": [
+            "colors",
+            "fit",
+            "length"
+          ]
+        }
+      },
+      "required": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ],
+      "propertyOrdering": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ]
+    },
+    "thinkingConfig": {
+      "thinkingLevel": "MEDIUM"
+    },
+    "mediaResolution": "MEDIA_RESOLUTION_LOW",
+    "temperature": 0,
+    "maxOutputTokens": 32768
+  },
+  "accounted_usd": 0.0026476,
+  "reservation_usd": 0.0839588,
+  "seconds": 2.58257870801026,
+  "http_status": 200,
+  "response": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "{\n  \"product_status\": \"out_of_category\",\n  \"product_reason\": \"A woven organza hoodie clearly belongs outside the knit sweaters category.\",\n  \"features\": null,\n  \"outside_schema_reasons\": {}\n}",
+              "thoughtSignature": "AY89a18UculSLCDZ7Mhj56gTVC3bda8NhUIMrhdtss6a/Ws/5dWlzum6Qr4M7nYm9UwGVmS+FMS0yaClB40mOzfT870UEP4i2UPUGRqiJN0oCUrzcFT6SxCgK5tDszXhF5NhdNaemp9xMKoX32hLiG+FK5pwP/A5yF1B+5F0csDcsB6j218eymE3tR5AmiJgFUwQp7nHQ5bz50ghhL1VTpJyLSv/ksJO6Fkn/NMhOOP7xSQYeL2e5zTLb8I5xF3hYqsv32KQR5JdJzFg/S5GxxeYtm6HsmqGdk7nvUAMUmBUYD7If7hTOkgV4hyNMrXV3xW/wOJEsl+QObzuAfVIXORqzQ35GifZp+9KU3rTlOlRoYUcYjRF+IIdaR+gpBOybuF03WUHQ0w/Lu7/1cpcd5lNYseB3gfaRCRQbzW86nGMFhO3HxCw6Dc9O8ucY0n+XOAZhKg5k9BcQf0GOmg5VXAkP//blm0p9zMllRAqThnFbf/dYxAj6UX1Elu8AQCjXhCP4SOGEnUvqIQbJ8iYh2SXSpGWJZGNRFIul+iLqkVGZ/vCBt8swTIHYrhJPs9lR3i5n0Pwq35+8JrBxRzCKMiNeHAVwW8qIpEoiiv7VDTKOu26fF04jw9thpIEJVp2+cv6X3e0Knu5xfCFn+jLcwqiIDB+eyiqE6kzrijKESNuPSlFhQgKlmOJAnO8+1dmCWDb7jTUOA8mnz/BwovxJgswlGDf8VTJSlWqDtzmClsrdRiNhIlB+k7skLyGZOaz0Zg5UzffEvFPpgLxf5rd3jih19OZousyERw7gxgL7CQ7ea4VbXPExvrNIr8N+Z9m9LwOYniVANXdC+6LbVnv8xb2qIyPbfFrxOA1+Qqb9J806Ez+kZU6E9cNCApVJqkn3KXVtE2yPbclBfDFrwDn5GGKkCyFf6GWUGGV+9mHCCfJFBl+Y8Yn3Su9hdr8Bkukm2G9YZK+fuWE2rtuQAGq+fFnEwmsRd1LQpyQeqrQszLBaXlpalBynCWVSHBQ5uim6187GS98kj3BovFAZ/CEwyq3FLyX2QLv/xATN9+bm5JokrEb8ZUFsQrGsFw5INBR664p75w/8miv3pTQxHn5FNlrTO+YBk5UpunuiahfKO/lmcF1xCJONhx9Rl4OypI1GmZsFuwn0brqnXUtwH9EMC82nbnXG8MNQ4DVEP4UK/WGs+6O0lfpxJUOP7EWMh1KgkaFiuHZNmlsLR1p38afxcVy83EgGEWGhXVumvTzgRU2ARLa6uMJ1aCCn51z+sA8DrQj7ZDQnXMzmtC8NLKL5oAdJXZsNKWYuZfCdtWRtbFcyVzHuYwKPWhflhceYQYP29qvnADRbOoTO3iPp0qHktNr0nu/lXPLCp2JkrR6wKznkS3OCrJoItkz3+yVpgN8RG7uxsJIfXh+MQQzsYYxE2O5262UYD3XrwWEDwtBtANGM4GE+zQ/l661Pc99cXXGlwDj6Dphh1ZqUm8m6InQQtEzMgs2VfbvFK0t0wsteJWGi2dk+HgtGEBnVnArRo5VjNO5yB21C5dcgk2C9zXztKLqsg9CTSPtqBu84i01c6DmZLG4BlY3iFxRNFl6T/GAFMpt9jSJ+BrhO71vPfqistWZEsTGtftnr4p2+Y8flJION7QQifAkW6VzRi3oYAK4/PbNbioeM2CZNzw+TLn//j2Zov7vEhQ3Ze9p3PWWa/FhITnYzZtAPXt2avFHqlp0w7A5qTZ2FbiiKgGI6sBZVE5Ju0jWQ+YlndIg9e+MqBUkeorsR89/ICtDNHl5tzh1b63Dxl8iZY9XlKIx05cCb3awZL2SunOIVZOFFgCSDvj0hFjJoDJfjpPPzTcQwG9zcMkYfUCTyiMt5fsE8PtDhzMFBa/PwP0chI+BCeabc1HXBtQWp0vAa1E+yhi0GtknSZlyXIjIXqsCJ6r+J56IaqtnCtYcxXF+VyrYvyETnDNuujYownzv7uzrgTfSO7RsTlAUuLzCxm0rXhxlMlRSpDcBQWN8Acqa/X5nBtn3TUSMNs+1ZsF0jSGqNad/J6lFxg4l1jJQ6S0i/OFbEYqAbupYRAb7J4cIeCQlAvPnMlNrdcR53/Z5REt761OC9ZLHh1B6dFifo7j2hBM19q2QP0FHDDJVQykZvwS3UC/ap3tsc0M6WvsHUXXIyA9I9fWvWCBurSM6L1AyekZ6c8W+TwnJ+id7I8oS0zhAipwTfMpG4XvHC6RussVLRBWMdcZnhSyVPhzfzxLo3OMHL3mOXIZOJB0Y928Kzp47ivVpb+knOjb2sgXQSw2Sc5NALzGMn76dt1HlIYSNiwsGga5PGfLCgGZeP3K6mUr8y1TNHpkStbMcr5zVB2wc485Y8iQPJnVY7xsLmnHSDQw0agedgHIkswsdonRYHyNipRAYa/ot+sRLH7ItpwGzU2S4v3SMpyMaw6nLr2bS1JSqotVgUvTzuv0DLHz94BhFUGXctspIPjPQ1lpY8SsWBdwXxehAeXu1XLSudx1vFIMhCG5i02sV9Meg6Wa/7ZJE9O6uslqBSfYsa3N37Pcg0rrgHy1wuHv4+ofheeiXDGJJa1haNaQGEKMxqfdSh8mtpc8FyhY3XYqteiA5jOtGieLFBhG+j5MPjZX7Y1HwaQe3PZUyAJU1U8JB4Q3BVgXHW0GMK12Loxdd0b4TcEQ3m76Xvd4re25i240ljUyv4uirzmI3vRQ8edFlpQsXvk673HetLA7vFCdJospklgdjHxzONULWbqpBTifTLpQSTsDT7p7iyYUfJAr5QGyesh6SVBhVRERbNMk9ZmFEBIP2+XBYxp8PcwxsJ+d9jtSLbt50vOc3yVxX0sNYAt/N/7sDK82p/J1br2e3SEjNQ01oq6TslARGlY5IYb4UlShZqaXSblR02tuN5Q298N5XYwCIe/oqAJlgJFB/Fjko3ndcnX8upmqEcl23xOUeOC7bA7XlaWKAet0livZSnZLOitLN1Ld3GRMiv10tq+MX6NaU89Q+mp0H0Iet/9iGJp7/KygJJlrg50+HtVqw7no4srxThLvtIPokXo0axwC8Up4LUYGBxRluPOq7wikvvFcNF5DxOF3xc0ZzeMPPXbpGDNsWEodE0grU8KuvNtqJopZo3PFbsm5VhQqz6e/vrWhpAc6sQic01Qlfay0v6pfVEgVgzEdamUcxxF48halbFH+oDGNqvIwU4AUGvyjDDtm4PfPf7JCcBBQh4ZxlM/Q1tTTPtHoSpxBUrDlQ2rxwL5L4BLUaExJBfQtwMSrXq7gfZeqf9/f7kSqXWMgB4oYEmu4r7/qeG2A6flfhiCzZljSd2SBwzZBBLlqQ+1MI6xai2W4I6lej+iisoi7WTzAhgYeKv/7x00CAd3QSPYc6qfkWPheVZkdJL5cSozaaJTo8xvOmSyFtH0MZKcz6/DoCE3K8MOrmnZZUyIjgs5duuD9G22A/c8HoAAMzX6M+tG3cVnh/O0c3q23fxy9H3zthIyZZGSn233gF"
+            }
+          ]
+        },
+        "finishReason": "STOP"
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 3167,
+      "candidatesTokenCount": 56,
+      "totalTokenCount": 3846,
+      "trafficType": "ON_DEMAND",
+      "promptTokensDetails": [
+        {
+          "modality": "IMAGE",
+          "tokenCount": 1024
+        },
+        {
+          "modality": "TEXT",
+          "tokenCount": 2143
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 56
+        }
+      ],
+      "thoughtsTokenCount": 623
+    },
+    "modelVersion": "gemini-3.5-flash-lite",
+    "createTime": "2026-12-21T15:35:55.941828Z",
+    "responseId": "W0cpa4S-OffVg7QP7Z-BgQ4"
+  },
+  "usage": {
+    "input_tokens": 3167,
+    "input_text_tokens": 2143,
+    "input_image_tokens": 1024,
+    "output_tokens": 56,
+    "reasoning_tokens": 623,
+    "cached_tokens": null,
+    "total_tokens": 3846
+  },
+  "timing": {
+    "latency_seconds": 2.58257870801026,
+    "queue_seconds": null,
+    "prompt_seconds": null,
+    "generation_seconds": null,
+    "server_total_seconds": null
+  },
+  "cost": {
+    "input_usd": 0.0009501,
+    "output_usd": 0.0016975000000000002,
+    "total_usd": 0.0026476,
+    "total_without_cache_discount_usd": 0.0026476
+  },
+  "estimated_usd": 0.0026476,
+  "parsed_output": {
+    "product_status": "out_of_category",
+    "product_reason": "A woven organza hoodie clearly belongs outside the knit sweaters category.",
+    "features": null,
+    "outside_schema_reasons": {}
+  }
+}

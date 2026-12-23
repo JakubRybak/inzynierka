@@ -20,6 +20,9 @@ def validate_response(response, record):
         if not reason.strip() or features is not None or reasons:
             raise ValueError('Invalid product problem response')
         return None
+    if isinstance(features, dict):
+        # Batch responses can repeat fields already assigned by rules.
+        features = {k: v for k, v in features.items() if k not in record['features']}
     if status != 'ok' or reason != '' or not isinstance(features, dict) or set(features) != set(rules):
         raise ValueError('Expected exactly the missing features for an ok product')
     outside = set()

@@ -7,30 +7,34 @@ import math
 from pathlib import Path
 from typing import Any, Dict, List
 
-from ..schema import allowed_values, load_schemas
+from ...feature_extraction.schema import load_schemas
 
 from .prompts_loader import (
     load_category_classification_prompt,
     load_category_prompt_configs,
-    load_feature_definitions_prompt,
+    load_feature_instructions,
 )
 
-LLM_PROMPTS_DIR = Path(__file__).resolve().parents[1] / "feature_definitions"
+LLM_PROMPTS_DIR = Path(__file__).resolve().parents[2] / "feature_extraction" / "llm" / "prompts"
 
 EXCLUDED_FILTER_VALUES = {"Other", "Not Applicable", "Unknown"}
 SINGLE_OPERATORS = ["in", "not_in"]
-MULTI_OPERATORS = ["contains_any", "contains_all", "contains_none", "equals_set"]
-COLOR_OPERATORS = ["equals_set", "equals_any_set", "contains_none"]
-PRICE_OPERATORS = ["lte", "gte", "around"]
+MULTI_OPERATORS = ["contains_any", "contains_all", "contains_none"]
+COLOR_OPERATORS = ["contains_exactly", "contains_only_one_of", "contains_none"]
+COMPOSITION_OPERATORS = [*MULTI_OPERATORS, "contains_exactly", "contains_only_one_of"]
+FEATURE_OPERATORS = {
+    "single_choice": SINGLE_OPERATORS,
+    "multi_choice": MULTI_OPERATORS,
+    "colors": COLOR_OPERATORS,
+    "composition": COMPOSITION_OPERATORS,
+}
+PRICE_OPERATORS = ["max", "min", "around"]
 
 CATEGORY_CRITERIA: Dict[str, str] = dict(load_category_classification_prompt()["categories"])
-EXTRA_FEATURE_DEFINITIONS: Dict[str, Dict[str, Any]] = dict(
-    load_feature_definitions_prompt()["extra_definitions"]
-)
 
 
 def load_query_catalog() -> Dict[str, Dict[str, Dict[str, Any]]]:
-    """Build the query-parsing catalog for all 22 categories from YAML prompt definitions."""
+    """Build the query-parsing catalog for all 22 categories from shared definitions and query instructions."""
     schemas, _ = load_schemas()
     common_prompts = json.loads((LLM_PROMPTS_DIR / "common.json").read_text(encoding="utf-8"))
     cat_prompts: Dict[str, Dict[str, Any]] = {}
@@ -38,64 +42,39 @@ def load_query_catalog() -> Dict[str, Dict[str, Dict[str, Any]]]:
         data = json.loads(path.read_text(encoding="utf-8"))
         cat_prompts[data["category"]] = data["features"]
 
-    common_feat_cfg = load_feature_definitions_prompt()
-    value_overrides: Dict[str, Dict[str, str]] = common_feat_cfg.get("value_overrides", {})
-    common_notes: Dict[str, str] = common_feat_cfg.get("feature_notes", {})
+    instructions = load_feature_instructions()
     per_cat_cfgs = load_category_prompt_configs()
 
     catalog: Dict[str, Dict[str, Dict[str, Any]]] = {}
     for (_section, category), schema in sorted(schemas.items(), key=lambda item: item[0][1]):
         cat_dict: Dict[str, Dict[str, Any]] = {}
+        definitions = {**common_prompts, **cat_prompts[category]}
         cat_cfg = per_cat_cfgs.get(category, {})
-        cat_notes: Dict[str, str] = cat_cfg.get("feature_notes", {})
+        category_instructions = cat_cfg.get("feature_instructions", {})
 
         for feature, spec in schema.items():
-            values = [v for v in allowed_values(spec) if v not in EXCLUDED_FILTER_VALUES]
-            multi = spec["type"] in ("multi_choice", "composition")
-            operators = MULTI_OPERATORS if multi else SINGLE_OPERATORS
-            if feature == "colors":
-                operators = COLOR_OPERATORS
+            # Preserve YAML order in prompt definitions and response schema enums.
+            values = [v for v in spec["values"] if v not in EXCLUDED_FILTER_VALUES]
+            group = "colors" if feature == "colors" else spec["type"]
+            operators = FEATURE_OPERATORS[group]
 
-            if feature in common_prompts:
-                prompt_def = common_prompts[feature]
-            elif feature in cat_prompts.get(category, {}):
-                prompt_def = cat_prompts[category][feature]
-            elif feature == "fit" and set(values) == {"Oversized", "Regular"}:
-                prompt_def = EXTRA_FEATURE_DEFINITIONS["outerwear_fit"]
-            elif feature == "length" and set(values) == {"Mini", "Midi", "Maxi"}:
-                prompt_def = EXTRA_FEATURE_DEFINITIONS["skirt_dress_length"]
-            else:
-                prompt_def = EXTRA_FEATURE_DEFINITIONS[feature]
-
-            val_descriptions = {
-                v: prompt_def["values"].get(v, v)
-                for v in values
-            }
-            if feature in value_overrides:
-                for over_val, over_desc in value_overrides[feature].items():
-                    if over_val in val_descriptions:
-                        val_descriptions[over_val] = over_desc
-
-            lines = [prompt_def["instruction"]]
-            for v in values:
-                lines.append(f"- {v}: {val_descriptions[v]}")
-
-            if feature in cat_notes:
-                lines.append(cat_notes[feature])
-            elif feature == "insulation" and "insulation" in common_notes:
-                lines.append(common_notes["insulation"])
-            elif feature == "leg_shape" and "Flared" in values and "leg_shape_flared" in common_notes:
-                lines.append(common_notes["leg_shape_flared"])
-            elif feature == "neckline" and "High Neck" in values and "neckline_high_neck" in common_notes:
-                lines.append(common_notes["neckline_high_neck"])
-            elif feature == "colors" and "colors" in common_notes:
-                lines.append(common_notes["colors"])
+            prompt_def = definitions[feature]
+            # Use shared meanings, never the product classifier's decision instructions.
+            val_descriptions = {value: prompt_def["values"][value] for value in values}
+            lines = [prompt_def["definition"]]
+            for source in (instructions, category_instructions):
+                rule = source.get(feature, {}).get("filter")
+                if rule:
+                    lines.append(rule)
+            instruction = " ".join(lines)
+            lines.extend(f"- {value}: {description}" for value, description in val_descriptions.items())
 
             cat_dict[feature] = {
                 "values": values,
-                "multi": multi,
+                "group": group,
+                "multi": group != "single_choice",
                 "operators": operators,
-                "instruction": prompt_def["instruction"],
+                "instruction": instruction,
                 "value_descriptions": val_descriptions,
                 "definition": "\n".join(lines),
             }
@@ -208,8 +187,8 @@ def validate_response(
             ):
                 raise ValueError(f"Invalid categorical filter for {category}: {clause!r}")
             dedup = list(dict.fromkeys(vals))
-            if op == "equals_any_set" and len(dedup) == 1:
-                op = "equals_set"
+            if op == "contains_only_one_of" and len(dedup) == 1:
+                op = "contains_exactly"
             if op == "contains_all" and len(dedup) == 1:
                 op = "contains_any"
             cleaned_filters.append({"feature": feat, "operator": op, "values": dedup})

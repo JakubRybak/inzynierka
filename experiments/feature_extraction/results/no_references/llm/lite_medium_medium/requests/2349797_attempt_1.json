@@ -1,0 +1,243 @@
+{
+  "call_id": "lite_medium_medium/2349797/1",
+  "product_id": "2349797",
+  "attempt": 1,
+  "status": "completed",
+  "started_at_utc": "2026-12-21T15:47:24.765060+00:00",
+  "request_sha256": "ec1b220ae5d13e57df2cab5ad11ee535c653c17c5add69c5832097764f461a8a",
+  "neighbors": [],
+  "references_enabled": false,
+  "model": "gemini-3.5-flash-lite",
+  "generation_config": {
+    "responseMimeType": "application/json",
+    "responseSchema": {
+      "type": "OBJECT",
+      "properties": {
+        "product_status": {
+          "type": "STRING",
+          "enum": [
+            "ok",
+            "out_of_category",
+            "unusable_product"
+          ]
+        },
+        "product_reason": {
+          "type": "STRING",
+          "description": "Empty when ok; otherwise one short factual sentence."
+        },
+        "features": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "anyOf": [
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Black",
+                      "White",
+                      "Grey",
+                      "Blue",
+                      "Red",
+                      "Green",
+                      "Pink",
+                      "Beige",
+                      "Brown",
+                      "Yellow",
+                      "Orange",
+                      "Purple"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 2
+                },
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Multicolor"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                {
+                  "type": "STRING",
+                  "enum": [
+                    "outside_schema"
+                  ]
+                }
+              ]
+            },
+            "pattern": {
+              "type": "STRING",
+              "enum": [
+                "Solid",
+                "Striped",
+                "Plaid",
+                "Floral",
+                "Camo",
+                "Animal Print",
+                "Polka Dot",
+                "Other"
+              ]
+            },
+            "leg_shape": {
+              "type": "STRING",
+              "enum": [
+                "Straight",
+                "Tapered",
+                "Wide-Leg",
+                "Flared",
+                "Other"
+              ]
+            },
+            "length": {
+              "type": "STRING",
+              "enum": [
+                "Cropped",
+                "Full-Length",
+                "outside_schema"
+              ]
+            }
+          },
+          "required": [
+            "colors",
+            "pattern",
+            "leg_shape",
+            "length"
+          ],
+          "propertyOrdering": [
+            "colors",
+            "pattern",
+            "leg_shape",
+            "length"
+          ],
+          "nullable": true,
+          "description": "Complete requested values when ok; null only for a product-level problem."
+        },
+        "outside_schema_reasons": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            },
+            "length": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            }
+          },
+          "required": [],
+          "propertyOrdering": [
+            "colors",
+            "length"
+          ]
+        }
+      },
+      "required": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ],
+      "propertyOrdering": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ]
+    },
+    "thinkingConfig": {
+      "thinkingLevel": "MEDIUM"
+    },
+    "mediaResolution": "MEDIA_RESOLUTION_MEDIUM",
+    "temperature": 0,
+    "maxOutputTokens": 32768
+  },
+  "accounted_usd": 0.0028510000000000002,
+  "reservation_usd": 0.0841997,
+  "seconds": 2.8695667919819243,
+  "http_status": 200,
+  "response": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "{\n  \"product_status\": \"ok\",\n  \"product_reason\": \"\",\n  \"features\": {\n    \"colors\": [\n      \"Black\",\n      \"White\"\n    ],\n    \"pattern\": \"Solid\",\n    \"leg_shape\": \"Tapered\",\n    \"length\": \"Full-Length\"\n  },\n  \"outside_schema_reasons\": {}\n}",
+              "thoughtSignature": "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"
+            }
+          ]
+        },
+        "finishReason": "STOP"
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 4120,
+      "candidatesTokenCount": 90,
+      "totalTokenCount": 4766,
+      "trafficType": "ON_DEMAND",
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 2004
+        },
+        {
+          "modality": "IMAGE",
+          "tokenCount": 2116
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 90
+        }
+      ],
+      "thoughtsTokenCount": 556
+    },
+    "modelVersion": "gemini-3.5-flash-lite",
+    "createTime": "2026-12-21T15:47:24.872726Z",
+    "responseId": "DEopa5aiNf6lstMPm8XfyAQ"
+  },
+  "usage": {
+    "input_tokens": 4120,
+    "input_text_tokens": 2004,
+    "input_image_tokens": 2116,
+    "output_tokens": 90,
+    "reasoning_tokens": 556,
+    "cached_tokens": null,
+    "total_tokens": 4766
+  },
+  "timing": {
+    "latency_seconds": 2.8695667919819243,
+    "queue_seconds": null,
+    "prompt_seconds": null,
+    "generation_seconds": null,
+    "server_total_seconds": null
+  },
+  "cost": {
+    "input_usd": 0.001236,
+    "output_usd": 0.0016150000000000001,
+    "total_usd": 0.0028510000000000002,
+    "total_without_cache_discount_usd": 0.0028510000000000002
+  },
+  "estimated_usd": 0.0028510000000000002,
+  "parsed_output": {
+    "product_status": "ok",
+    "product_reason": "",
+    "features": {
+      "colors": [
+        "Black",
+        "White"
+      ],
+      "pattern": "Solid",
+      "leg_shape": "Tapered",
+      "length": "Full-Length"
+    },
+    "outside_schema_reasons": {}
+  }
+}

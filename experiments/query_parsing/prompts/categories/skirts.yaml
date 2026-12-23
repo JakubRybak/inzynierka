@@ -1,9 +1,8 @@
 category: Skirts
-category_criterion: Skirt, mini/midi/maxi skirt, pleated skirt, wrap skirt, A-line skirt, spódnica, falda.
-feature_notes: {}
-jev_scopes: {}
-substyle_rules:
-- '   - In Skirts: ''pencil'' maps to skirt_silhouette=Fitted AND stays in residual.'
+feature_instructions:
+  skirt_silhouette:
+    residual: >-
+      In Skirts: 'pencil' maps to skirt_silhouette=Fitted and stays in residual.
 few_shots:
 - query: women's high-rise pleated midi skirt in 100% silk, burgundy, under 350 PLN
   output:
@@ -25,24 +24,23 @@ few_shots:
       values:
       - Midi
     - feature: main_composition
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Silk
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Red
     - feature: price
-      operator: lte
+      operator: max
       value: 350
     residual:
     - burgundy
-  note: skirt_type is multi-choice; '100% silk' -> equals_set; 'burgundy' -> Red + residual.
 - query: black and white plaid A-line mini wrap skirt in wool and polyester, around $65
   output:
     filters:
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Black
       - White
@@ -63,7 +61,7 @@ few_shots:
       values:
       - Wrap
     - feature: main_composition
-      operator: contains_all
+      operator: contains_exactly
       values:
       - Polyester
       - Wool
@@ -71,7 +69,6 @@ few_shots:
       operator: around
       value: 65
     residual: []
-  note: '''black and white'' uses equals_set; ''wool and polyester'' uses contains_all.'
 - query: tiered and ruffled floral maxi skirt without acrylic between 120 and 240 PLN
   output:
     filters:
@@ -93,18 +90,17 @@ few_shots:
       values:
       - Acrylic
     - feature: price
-      operator: gte
+      operator: min
       value: 120
     - feature: price
-      operator: lte
+      operator: max
       value: 240
     residual: []
-  note: '''tiered and ruffled'' requires both on multi-choice skirt_type -> contains_all; do not infer gender=Women.'
 - query: all-black fitted leather pencil skirt by Zara, not low-rise
   output:
     filters:
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Black
     - feature: skirt_silhouette
@@ -112,7 +108,7 @@ few_shots:
       values:
       - Fitted
     - feature: main_composition
-      operator: contains_any
+      operator: contains_exactly
       values:
       - Leather
     - feature: brand
@@ -125,12 +121,11 @@ few_shots:
       - Low-Rise
     residual:
     - pencil
-  note: '''all-black'' -> equals_set [''Black'']; ''pencil'' maps to Fitted and stays in residual.'
 - query: green leopard print asymmetric skirt, not emerald
   output:
     filters:
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Green
     - feature: pattern
@@ -144,4 +139,3 @@ few_shots:
     residual:
     - leopard print
     - not emerald
-  note: '''leopard print'' maps to Animal Print and stays in residual; ''not emerald'' stays in residual.'

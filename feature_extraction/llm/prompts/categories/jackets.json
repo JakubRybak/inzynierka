@@ -2,14 +2,16 @@
   "category": "Jackets",
   "features": {
     "hood": {
-      "instruction": "Return one value for whether the target garment itself has a hood, using the description and all available views. Do not count a hood from a sweatshirt or other separate garment worn underneath.",
+      "definition": "The presence or absence of a hood on the garment itself.",
+      "instruction": "Check the description and all views. Ignore hoods belonging to other garments.",
       "values": {
         "With Hood": "The garment has a hood, including detachable, stowable or fold-away hoods.",
         "Without Hood": "The garment has no hood of its own."
       }
     },
     "jacket_style": {
-      "instruction": "Return one value for the jacket style, using construction and fabric rather than a single word in the name. Biker construction takes precedence: a denim biker jacket is Biker. Denim takes precedence over the remaining styles: a denim trucker or chore jacket is Denim. A denim panel or trim alone does not establish Denim, and leather alone does not establish Biker.",
+      "definition": "The jacket design defined by its construction and fabric.",
+      "instruction": "Use construction and fabric together. Prioritize Biker even for denim biker jackets. Otherwise prioritize Denim, including trucker and chore jackets made of denim. Denim trim or panels alone do not establish Denim. Leather alone does not establish Biker.",
       "values": {
         "Biker": "A moto-style jacket, typically with an asymmetric front zip, wide lapels, and zippered cuffs or a belted hem.",
         "Denim": "A jacket made mainly of denim or chambray, including jean and trucker jackets.",
@@ -18,19 +20,21 @@
       }
     },
     "closure_type": {
-      "instruction": "Return a nonempty list of distinct values for the main front closure, using the description and visible views. Ignore closures on parts of the garment, such as the collar, cuffs, hood, pockets or hem. List every main closure: a zip covered by a press-stud placket is Zip and Press-Stud, and a double-breasted button front is Button and Double-Breasted. Open Front and Other must appear alone. A front described as open but closed by a belt or tie at the waist is Belted, not Open Front. Use Other only when none of the other labels applies; a toggle or hook-eye fastening on a double-breasted front is just Double-Breasted.",
+      "definition": "The main front fastening or opening of the garment, excluding pockets, cuffs and decorative fasteners.",
+      "instruction": "Identify every main fastening. Ignore closures on the collar, cuffs, hood, pockets and hem. A zip under a press-stud placket requires Zip and Press-Stud. Pair Double-Breasted with the fastening when it has a label, such as Button. For a toggle or hook-eye on a double-breasted front, use Double-Breasted alone. A waist belt or tie that closes the garment requires Belted even if the description says open front. Use Other only when no specific label applies.",
       "values": {
         "Zip": "A zip closing the main front, including two-way, half-zip, concealed and off-center zips.",
         "Button": "Buttons closing the main front, including concealed button plackets.",
         "Press-Stud": "Press-studs or snap buttons closing the main front.",
-        "Double-Breasted": "Two overlapping front panels with two parallel rows of fastenings; list it together with the fastening type when that has its own label.",
+        "Double-Breasted": "Two overlapping front panels with two parallel rows of fastenings.",
         "Belted": "A belt, sash or tie at the waist that closes the garment, including self-tie and detachable belts. Belts at the hem, back, sides or cuffs do not count.",
-        "Open Front": "No front fastening of any kind, so the garment hangs open; must appear alone.",
-        "Other": "A main closure outside the offered labels, such as toggles, hook-eye, velcro, buckles, clasps or lace-up fastenings, or a pullover with no front opening; must appear alone."
+        "Open Front": "No front fastening of any kind, so the garment hangs open.",
+        "Other": "A main closure outside the offered labels, such as toggles, hook-eye, velcro, buckles, clasps or lace-up fastenings, or a pullover with no front opening."
       }
     },
     "collar_type": {
-      "instruction": "Return one value for the collar of the target garment, not a shirt or sweater worn underneath. Assess the collar shape, not its fabric: a shearling or fur collar is classified by its shape. A hood is not a collar: a hood attached directly to the neckline, with no separate collar, is Other.",
+      "definition": "The shape and construction of the collar attached to the garment.",
+      "instruction": "Judge the shape even for shearling or fur collars. Ignore collars on garments underneath. Choose Other for a hood attached directly to the neckline without a separate collar.",
       "values": {
         "Lapel Collar": "A fold-back collar with lapels, including notched, peak and shawl collars.",
         "Point Collar": "A shirt-style turn-down collar with pointed ends and no lapels, including spread collars.",
@@ -39,9 +43,10 @@
       }
     },
     "insulation": {
-      "instruction": "Return one value for the main insulating layer of the body, not the outer fabric. If several apply, use this order: Down, Shearling Lined, Fleece Lined, Other, Synthetic Padding, Uninsulated. Count a lining only when it lines the body: shearling, fleece or fur at the collar, hood, cuffs or pockets does not count. A conventional lining is not insulation, and a heavy shell such as wool or leather is not insulation by itself. Do not assume Down from a puffy look alone. When a composition is provided, a Fill, Filling or Padding section states the insulating material: down or feathers mean Down, and polyester or other synthetic fibers mean Synthetic Padding. A Lining section of ordinary fabric is not insulation.",
+      "definition": "The insulating layer of the garment body, distinct from the shell and ordinary lining.",
+      "instruction": "If several labels apply, use this priority order: Down, Shearling Lined, Fleece Lined, Other, Synthetic Padding, Uninsulated. Count only insulation covering the body. Ignore shearling, fleece or fur confined to the collar, hood, cuffs or pockets. Ordinary lining and heavy shell fabrics such as wool or leather do not establish insulation. Check the name, description and composition for evidence of Down. A puffy appearance alone is insufficient. In Fill, Filling or Padding sections, down or feathers indicate Down and synthetic fibers such as polyester indicate Synthetic Padding.",
       "values": {
-        "Down": "Filled with down or feathers, as stated in the name, description or composition.",
+        "Down": "Insulation made from down or feathers.",
         "Synthetic Padding": "A padded, quilted or puffer construction with synthetic or unstated fill, including wadding, PrimaLoft and Thinsulate.",
         "Shearling Lined": "The body is lined with genuine shearling, including shearling coats and jackets.",
         "Fleece Lined": "The body is lined with fleece, sherpa, teddy, pile or faux shearling.",
@@ -50,11 +55,39 @@
       }
     },
     "length": {
-      "instruction": "Return one value for the body length of the garment, not sleeve length, judged by where the hem ends relative to the natural waist and the hips. Use a full-body view when available. A rib knit or gathered hem sitting at the hips does not by itself establish a cropped design. Do not infer length from fit or from the length of garments worn underneath.",
+      "definition": "The position of the garment hem relative to the waist and hips.",
+      "instruction": "Prefer full-body views. A ribbed or gathered hem at the hips alone does not establish Cropped. Ignore sleeve length, fit and the length of underlying garments.",
       "values": {
         "Cropped": "A deliberately shortened body ending around or above the natural waist, rather than reaching the usual hip area.",
         "Regular": "A conventional length reaching around the hips, without an intentionally extended body.",
         "Longline": "An intentionally elongated body extending clearly below the usual hip length, toward the upper thigh or beyond."
+      }
+    },
+    "lining_composition": {
+      "definition": "The materials in the lining or its explicit absence.",
+      "values": {
+        "Unknown": "The lining composition is unspecified or cannot be determined.",
+        "Cotton": "Cotton lining.",
+        "Polyester": "Polyester lining.",
+        "Acrylic": "Acrylic lining.",
+        "Wool": "Wool lining.",
+        "Viscose": "Viscose, cupro, rayon, acetate, modal, or lyocell lining.",
+        "Elastane": "Elastane/spandex lining.",
+        "Nylon": "Nylon or polyamide lining.",
+        "Silk": "Silk lining.",
+        "Leather": "Genuine leather lining, excluding faux, vegan, PU and patent leather.",
+        "Cashmere": "Cashmere lining.",
+        "Linen": "Linen lining.",
+        "Down": "Down lining.",
+        "Fur": "Fur lining.",
+        "Unlined": "A garment without a lining."
+      }
+    },
+    "fit": {
+      "definition": "How loosely the outer garment fits the body.",
+      "values": {
+        "Oversized": "Oversized, loose, boxy, relaxed fit.",
+        "Regular": "A standard or classic fit."
       }
     }
   }

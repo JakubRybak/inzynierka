@@ -1,9 +1,4 @@
 category: T-shirts
-category_criterion: T-shirt, tee, tee shirt, koszulka, t-shirt, camiseta. Includes long-sleeve, short-sleeve, and
-  sleeveless tees. Excludes collared tees/polos (Polos) and T-shirt dresses (Dresses).
-feature_notes: {}
-jev_scopes: {}
-substyle_rules: []
 few_shots:
 - query: women’s turquoise Nike T-shirt, cotton without polyester, between 50 and 100 PLN, for hiking
   output:
@@ -17,11 +12,11 @@ few_shots:
       values:
       - Nike
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Blue
     - feature: main_composition
-      operator: contains_any
+      operator: contains_exactly
       values:
       - Cotton
     - feature: main_composition
@@ -29,15 +24,14 @@ few_shots:
       values:
       - Polyester
     - feature: price
-      operator: gte
+      operator: min
       value: 50
     - feature: price
-      operator: lte
+      operator: max
       value: 100
     residual:
     - turquoise
     - for hiking
-  note: Shade 'turquoise' maps to Blue AND stays in residual; range uses gte + lte.
 - query: slim or regular T-shirt, but not oversized, around $30
   output:
     filters:
@@ -54,16 +48,15 @@ few_shots:
       operator: around
       value: 30
     residual: []
-  note: Positive and negative clauses on a single-choice feature are separate filters.
 - query: 100% cotton all-black longline V-neck tee with long sleeves
   output:
     filters:
     - feature: main_composition
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Cotton
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Black
     - feature: length
@@ -79,12 +72,11 @@ few_shots:
       values:
       - Long Sleeve
     residual: []
-  note: '''100% cotton'' and ''all-black'' both require equals_set (EXACT).'
 - query: black and white striped cropped T-shirt, not emerald
   output:
     filters:
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Black
       - White
@@ -98,7 +90,6 @@ few_shots:
       - Cropped
     residual:
     - not emerald
-  note: Color conjunction uses equals_set; excluded shade 'not emerald' stays only in residual.
 - query: 2x men's burgundy turtleneck T-shirt by Adidas up to 140 PLN
   output:
     filters:
@@ -107,7 +98,7 @@ few_shots:
       values:
       - Men
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Red
     - feature: neckline
@@ -119,10 +110,33 @@ few_shots:
       values:
       - Adidas
     - feature: price
-      operator: lte
+      operator: max
       value: 140
     residual:
     - 2x
     - burgundy
     - turtleneck
-  note: '''2x'' is a size/pack (not price); ''burgundy'' and ''turtleneck'' map to Red/High Neck and stay in residual.'
+- query: T-shirt with black elements
+  output:
+    filters: []
+    residual: [with black elements]
+- query: white T-shirt with red trim
+  output:
+    filters: [{feature: colors, operator: contains_exactly, values: [White]}]
+    residual: [with red trim]
+- query: cotton or viscose T-shirt
+  output:
+    filters: [{feature: main_composition, operator: contains_only_one_of, values: [Cotton, Viscose]}]
+    residual: []
+- query: cotton T-shirt with elastane
+  output:
+    filters: [{feature: main_composition, operator: contains_all, values: [Cotton, Elastane]}]
+    residual: []
+- query: T-shirt containing 70% cotton and 30% polyester
+  output:
+    filters: [{feature: main_composition, operator: contains_exactly, values: [Cotton, Polyester]}]
+    residual: []
+- query: T-shirt containing 30% cotton and 20% polyester
+  output:
+    filters: [{feature: main_composition, operator: contains_all, values: [Cotton, Polyester]}]
+    residual: []

@@ -1,0 +1,269 @@
+{
+  "call_id": "flash_low_medium/99960/1",
+  "product_id": "99960",
+  "attempt": 1,
+  "status": "completed",
+  "started_at_utc": "2026-12-21T16:23:19.607453+00:00",
+  "request_sha256": "5f22e7dad6647432011975d4b959e8ffbf250468eec8eb9a6d859c21aa10bb24",
+  "neighbors": [
+    {
+      "product_id": "98420",
+      "modality": "image",
+      "cosine_similarity": 0.747330367565155,
+      "image_ids": [
+        "98420_id_gridfs_1",
+        "98420_id_gridfs_3"
+      ]
+    },
+    {
+      "product_id": "1608483",
+      "modality": "text",
+      "cosine_similarity": 0.6938953995704651,
+      "image_ids": [
+        "1608483_id_gridfs_1",
+        "1608483_id_gridfs_3"
+      ]
+    }
+  ],
+  "references_enabled": true,
+  "model": "gemini-3.8-flash",
+  "generation_config": {
+    "responseMimeType": "application/json",
+    "responseSchema": {
+      "type": "OBJECT",
+      "properties": {
+        "product_status": {
+          "type": "STRING",
+          "enum": [
+            "ok",
+            "out_of_category",
+            "unusable_product"
+          ]
+        },
+        "product_reason": {
+          "type": "STRING",
+          "description": "Empty when ok; otherwise one short factual sentence."
+        },
+        "features": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "anyOf": [
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Black",
+                      "White",
+                      "Grey",
+                      "Blue",
+                      "Red",
+                      "Green",
+                      "Pink",
+                      "Beige",
+                      "Brown",
+                      "Yellow",
+                      "Orange",
+                      "Purple"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 2
+                },
+                {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "Multicolor"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                {
+                  "type": "STRING",
+                  "enum": [
+                    "outside_schema"
+                  ]
+                }
+              ]
+            },
+            "pattern": {
+              "type": "STRING",
+              "enum": [
+                "Solid",
+                "Striped",
+                "Plaid",
+                "Floral",
+                "Camo",
+                "Animal Print",
+                "Polka Dot",
+                "Other"
+              ]
+            },
+            "fit": {
+              "type": "STRING",
+              "enum": [
+                "Slim",
+                "Regular",
+                "Oversized",
+                "outside_schema"
+              ]
+            },
+            "length": {
+              "type": "STRING",
+              "enum": [
+                "Cropped",
+                "Regular",
+                "Longline",
+                "outside_schema"
+              ]
+            },
+            "neckline": {
+              "type": "STRING",
+              "enum": [
+                "Crewneck",
+                "V-Neck",
+                "High Neck",
+                "Collared",
+                "Other"
+              ]
+            }
+          },
+          "required": [
+            "colors",
+            "pattern",
+            "fit",
+            "length",
+            "neckline"
+          ],
+          "propertyOrdering": [
+            "colors",
+            "pattern",
+            "fit",
+            "length",
+            "neckline"
+          ],
+          "nullable": true,
+          "description": "Complete requested values when ok; null only for a product-level problem."
+        },
+        "outside_schema_reasons": {
+          "type": "OBJECT",
+          "properties": {
+            "colors": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            },
+            "fit": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            },
+            "length": {
+              "type": "STRING",
+              "description": "One factual sentence; present only if this feature is outside_schema."
+            }
+          },
+          "required": [],
+          "propertyOrdering": [
+            "colors",
+            "fit",
+            "length"
+          ]
+        }
+      },
+      "required": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ],
+      "propertyOrdering": [
+        "product_status",
+        "product_reason",
+        "features",
+        "outside_schema_reasons"
+      ]
+    },
+    "thinkingConfig": {
+      "thinkingLevel": "LOW"
+    },
+    "mediaResolution": "MEDIA_RESOLUTION_MEDIUM",
+    "maxOutputTokens": 32768
+  },
+  "accounted_usd": 0.00516525,
+  "reservation_usd": 0.13066350000000002,
+  "seconds": 2.5633510839543305,
+  "http_status": 200,
+  "response": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "{\n  \"product_status\": \"out_of_category\",\n  \"product_reason\": \"The garment is a woven organza cargo hoodie rather than a knit sweater.\",\n  \"features\": null,\n  \"outside_schema_reasons\": {}\n}",
+              "thoughtSignature": "AY89a1/px1IBm6Jm/znoluX0p/SnzkBY1rt3gdymARsTV06XQ4WKGkKjGXa7wU0C28sz981TPHhX1GKK4WiQxf7QBnPASq+Tm2R+ESo0oLj4O3ZQYpMQZlCA6t0Wrlqsr3bB54xfl7qWQyzhs8EcZEbR75/YeHxhu4Ffhta1FDIjvRJbXrXRPhQysLlER1uQIxHJvy6nAvvdTA=="
+            }
+          ]
+        },
+        "finishReason": "STOP"
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 6597,
+      "candidatesTokenCount": 58,
+      "totalTokenCount": 6655,
+      "trafficType": "ON_DEMAND",
+      "promptTokensDetails": [
+        {
+          "modality": "IMAGE",
+          "tokenCount": 4232
+        },
+        {
+          "modality": "TEXT",
+          "tokenCount": 2365
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 58
+        }
+      ]
+    },
+    "modelVersion": "gemini-3.8-flash",
+    "createTime": "2026-12-21T16:23:19.756358Z",
+    "responseId": "d1Ipa4aVLv3gg7QPlc-s-AE"
+  },
+  "usage": {
+    "input_tokens": 6597,
+    "input_text_tokens": 2365,
+    "input_image_tokens": 4232,
+    "output_tokens": 58,
+    "reasoning_tokens": null,
+    "cached_tokens": null,
+    "total_tokens": 6655
+  },
+  "timing": {
+    "latency_seconds": 2.5633510839543305,
+    "queue_seconds": null,
+    "prompt_seconds": null,
+    "generation_seconds": null,
+    "server_total_seconds": null
+  },
+  "cost": {
+    "input_usd": 0.00494775,
+    "output_usd": 0.0002175,
+    "total_usd": 0.00516525,
+    "total_without_cache_discount_usd": 0.00516525
+  },
+  "estimated_usd": 0.00516525,
+  "parsed_output": {
+    "product_status": "out_of_category",
+    "product_reason": "The garment is a woven organza cargo hoodie rather than a knit sweater.",
+    "features": null,
+    "outside_schema_reasons": {}
+  }
+}

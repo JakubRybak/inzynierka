@@ -1,8 +1,4 @@
 category: Blouses
-category_criterion: Blouse, dressy blouse, peasant blouse, tunic blouse, bluzka, blusa.
-feature_notes: {}
-jev_scopes: {}
-substyle_rules: []
 few_shots:
 - query: women's 100% silk burgundy V-neck blouse with long sleeves under 300 PLN
   output:
@@ -12,11 +8,11 @@ few_shots:
       values:
       - Women
     - feature: main_composition
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Silk
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Red
     - feature: neckline
@@ -28,16 +24,15 @@ few_shots:
       values:
       - Long Sleeve
     - feature: price
-      operator: lte
+      operator: max
       value: 300
     residual:
     - burgundy
-  note: '''100% silk'' -> equals_set; ''burgundy'' -> Red + residual.'
 - query: black and white polka dot collared blouse, cotton and viscose without polyester
   output:
     filters:
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Black
       - White
@@ -50,7 +45,7 @@ few_shots:
       values:
       - Collared
     - feature: main_composition
-      operator: contains_all
+      operator: contains_exactly
       values:
       - Cotton
       - Viscose
@@ -59,7 +54,6 @@ few_shots:
       values:
       - Polyester
     residual: []
-  note: '''black and white'' uses equals_set; ''cotton and viscose'' uses contains_all.'
 - query: sleeveless cropped leopard print blouse by Mango around $45, not oversized
   output:
     filters:
@@ -88,7 +82,6 @@ few_shots:
       value: 45
     residual:
     - leopard print
-  note: '''leopard print'' maps to Animal Print and stays in residual.'
 - query: fitted turtleneck blouse with three-quarter sleeves in cream for office
   output:
     filters:
@@ -105,19 +98,18 @@ few_shots:
       values:
       - Three-Quarter Sleeve
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - White
     residual:
     - turtleneck
     - cream
     - for office
-  note: '''turtleneck'' -> High Neck + residual; ''cream'' -> White + residual.'
 - query: green floral peasant blouse between 70 and 140 PLN, not emerald
   output:
     filters:
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Green
     - feature: pattern
@@ -125,12 +117,11 @@ few_shots:
       values:
       - Floral
     - feature: price
-      operator: gte
+      operator: min
       value: 70
     - feature: price
-      operator: lte
+      operator: max
       value: 140
     residual:
     - peasant
     - not emerald
-  note: Excluded shade 'not emerald' stays only in residual.

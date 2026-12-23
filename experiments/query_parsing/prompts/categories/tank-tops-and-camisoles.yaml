@@ -1,20 +1,14 @@
 category: Tank tops & Camisoles
-category_criterion: Tank top, camisole, cami, singlet, sleeveless strap top, top na ramiączkach, or generic 'top'
-  / 'crop top' / 'black top' when no more specific supported garment category is named.
-feature_notes: {}
-jev_scopes: {}
-substyle_rules: []
 few_shots:
 - query: green tank top, but not emerald
   output:
     filters:
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Green
     residual:
     - not emerald
-  note: Excluding a shade ('not emerald') does not exclude the Green family; generic tank top does not set strap_style.
 - query: women's fitted silk camisole with spaghetti straps and V-neck under $90
   output:
     filters:
@@ -27,7 +21,7 @@ few_shots:
       values:
       - Slim
     - feature: main_composition
-      operator: contains_any
+      operator: contains_exactly
       values:
       - Silk
     - feature: strap_width
@@ -39,15 +33,14 @@ few_shots:
       values:
       - V-Neck
     - feature: price
-      operator: lte
+      operator: max
       value: 90
     residual: []
-  note: '''spaghetti straps'' sets strap_width=Spaghetti without implying strap_style=Standard.'
 - query: all-black racerback cropped tank in cotton and elastane for yoga
   output:
     filters:
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Black
     - feature: strap_style
@@ -59,13 +52,12 @@ few_shots:
       values:
       - Cropped
     - feature: main_composition
-      operator: contains_all
+      operator: contains_exactly
       values:
       - Cotton
       - Elastane
     residual:
     - for yoga
-  note: '''all-black'' -> equals_set; ''cotton and elastane'' -> contains_all.'
 - query: strapless burgundy tube top without polyester, around 70 PLN
   output:
     filters:
@@ -74,7 +66,7 @@ few_shots:
       values:
       - Strapless
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Red
     - feature: main_composition
@@ -86,12 +78,11 @@ few_shots:
       value: 70
     residual:
     - burgundy
-  note: Do not infer strap_width from Strapless; 'burgundy' maps to Red and stays in residual.
 - query: pink and white floral halter cami by Zara between 40 and 90 PLN
   output:
     filters:
     - feature: colors
-      operator: equals_set
+      operator: contains_exactly
       values:
       - Pink
       - White
@@ -108,10 +99,9 @@ few_shots:
       values:
       - Zara
     - feature: price
-      operator: gte
+      operator: min
       value: 40
     - feature: price
-      operator: lte
+      operator: max
       value: 90
     residual: []
-  note: '''pink and white'' uses equals_set.'
