@@ -50,6 +50,10 @@ class PriceTests(unittest.TestCase):
         tree, _ = conditions.canonicalize(tree, conditions.Vocabulary(self.db))
         self.assertEqual(self.candidates(tree), [])
 
+    def test_min_and_max_include_their_endpoints(self):
+        raw = {"category": "T-shirts", "filters": [price("min", 100), price("max", 200)]}
+        self.assertEqual(self.candidates(parser_adapter.to_condition(raw)), [1, 2])
+
     def test_invalid_price_rejected(self):
         invalid = [price("lt", v) for v in ["200", True, None, -1, float("nan"), float("inf")]]
         invalid += [price("contains_any", 200), price("lt", 200) | {"values": ["200"]}]

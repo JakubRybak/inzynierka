@@ -12,6 +12,8 @@ import conditions
 
 HERE = Path(__file__).resolve().parent
 AROUND = 0.2          # price "around": the rules leave the tolerance open; the ranking evaluation uses the same
+PRICE = {"min": "gte", "max": "lte"}  # both inclusive
+ONE_OF = {"colors", "main_composition", "lining_composition"}  # the features of contains_only_one_of
 
 # parser operator -> (leaf match mode, negated)
 OPERATORS = {
@@ -20,7 +22,7 @@ OPERATORS = {
     "not_in": ("any", True),
     "contains_none": ("any", True),
     "contains_all": ("all", False),
-    "equals_set": ("exact", False),
+    "contains_exactly": ("exact", False),
 }
 
 
@@ -35,8 +37,8 @@ def expand_price(filters):
         if isinstance(f, dict) and f.get("feature") == "price" and f.get("operator") == "around":
             v = f.get("value")
             if type(v) in (int, float):
-                out += [dict(feature="price", operator="gte", value=round(v * (1 - AROUND), 2)),
-                        dict(feature="price", operator="lte", value=round(v * (1 + AROUND), 2))]
+                out += [dict(feature="price", operator="min", value=round(v * (1 - AROUND), 2)),
+                        dict(feature="price", operator="max", value=round(v * (1 + AROUND), 2))]
                 continue
         out.append(f)
     return out
@@ -54,14 +56,16 @@ def to_condition(raw):
     args = [{"feature": "category", "values": [raw["category"]]}]
     for i, f in enumerate(expand_price(filters)):
         if isinstance(f, dict) and f.get("feature") == "price":
-            args.append(conditions.validate(f, f"filters[{i}]"))
+            args.append(conditions.validate(dict(f, operator=PRICE.get(f.get("operator"), f.get("operator"))),
+                                            f"filters[{i}]"))
             continue
-        if isinstance(f, dict) and f.get("operator") == "equals_any_set":
+        if isinstance(f, dict) and f.get("operator") == "contains_only_one_of":
             values = f.get("values")
-            if f.get("feature") != "colors" or not isinstance(values, list) or not values:
-                raise conditions.ConditionError(f"filters[{i}]: equals_any_set requires a non-empty list of colors")
+            if f.get("feature") not in ONE_OF or not isinstance(values, list) or not values:
+                raise conditions.ConditionError(f"filters[{i}]: contains_only_one_of requires a non-empty list of "
+                                                "colors or materials")
             args.append({"op": "or", "args": [
-                {"feature": "colors", "values": [value], "match": "exact"} for value in values
+                {"feature": f["feature"], "values": [value], "match": "exact"} for value in values
             ]})
             continue
         if not isinstance(f, dict) or f.get("operator") not in OPERATORS:
