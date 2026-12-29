@@ -4,7 +4,7 @@ import csv
 import json
 from pathlib import Path
 
-CATALOG = Path(__file__).resolve().parents[2] / "data" / "processed" / "fashiongen"
+CATALOG = Path(__file__).resolve().parents[1] / "data" / "processed" / "fashiongen"
 MAIN_POSE = "id_gridfs_1"
 
 
@@ -70,3 +70,12 @@ def select_images(product_ids: list[str], catalog: Path, *, all_images: bool) ->
     if missing_files:
         raise FileNotFoundError(f"{len(missing_files)} source images missing, first: {catalog / missing_files[0]}")
     return paths
+
+
+def catalog_paths(catalog=CATALOG, selection=None, photos="all"):
+    ids = read_product_ids(selection or catalog / "products.csv")
+    paths = select_images(ids, catalog, all_images=photos == "all")
+    relative = [path.relative_to("images") for path in paths]
+    if len({path.with_suffix(".webp") for path in relative}) != len(relative):
+        raise ValueError("Multiple photos map to the same output")
+    return relative
