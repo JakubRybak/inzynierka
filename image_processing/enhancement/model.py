@@ -20,7 +20,7 @@ from PIL import Image
 
 from image_processing.reproducibility import configure, seed_image
 
-from .weights import DAT2_WEIGHTS, GFPGAN_WEIGHTS, get_checkpoint
+from ..weights import DAT2_WEIGHTS, GFPGAN_WEIGHTS, get_checkpoint
 
 FACE_CROP_SIZE = 512
 
@@ -54,6 +54,7 @@ class FaceRestorer:
             save_ext="png",
             use_parse=True,
             device=str(device),
+            model_rootpath=str(weights_dir),
         )
 
     def restore(self, image_bgr: np.ndarray) -> np.ndarray:

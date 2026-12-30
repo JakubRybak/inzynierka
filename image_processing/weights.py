@@ -1,4 +1,4 @@
-"""Download the two model checkpoints on first use."""
+"""Resolve production checkpoints in the selected model cache."""
 
 from pathlib import Path
 from shutil import copyfileobj
@@ -34,3 +34,14 @@ def get_checkpoint(directory: Path, checkpoint: tuple[str, str]) -> Path:
         finally:
             temporary.unlink(missing_ok=True)
     return destination
+
+
+def birefnet_checkpoint(directory: Path) -> Path:
+    """Pin the snapshot because Transformers executes its model code."""
+    from huggingface_hub import snapshot_download
+
+    return Path(snapshot_download(
+        repo_id="ZhengPeng7/BiRefNet_lite-matting",
+        revision="99c33412e3f58e1f33187abdc8c435c645243690",
+        cache_dir=str(directory / "birefnet"),
+    ))
