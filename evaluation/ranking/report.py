@@ -117,11 +117,12 @@ def bilingual_lines(runs, grades):
 
 def ranking_report(runs, grades):
     lines = ["# Evaluation of the ranking", "",
-             f"Means over queries with 95% bootstrap intervals. nDCG@{K}, MRR and P@1 over the judge's grades 0-3, with "
-             f"a grade of at least {RELEVANT} as relevant; a query whose graded products are all 0 has no nDCG, one "
-             f"without a relevant product no MRR or P@1. P@{K}: share of the shown products with a grade of at least "
-             f"{RELEVANT}; errors@{K}: share with grade 0. The ideal order of nDCG is that of the graded products that "
-             "pass the filters, because the rankings only order those.", ""]
+             f"Means over queries with 95% bootstrap intervals. nDCG@{K}, MRR and P@1 over the grades 0-3 of the "
+             f"judge, Gemini 3.5 Flash Lite, with a grade of at least {RELEVANT} as relevant; a query whose "
+             "graded products are all 0 has no nDCG, one without a relevant product no MRR or P@1. "
+             f"P@{K}: share of the shown products with a grade of at least {RELEVANT}; errors@{K}: share with grade 0. "
+             "The ideal order of nDCG is that of the graded products that pass the filters, because the rankings only "
+             "order those.", ""]
     languages = {r["id"]: r["language"] for r in run.catalogue_rows() + run.bilingual_rows()}
     kinds = {r["id"]: r["kind"] for r in run.bilingual_rows()}
     for (name, split), by in runs.items():

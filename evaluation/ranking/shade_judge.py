@@ -19,7 +19,7 @@ import run
 from judge import load_grades
 from metrics import K, RELEVANT
 import report as tables
-from second_judge import MODEL, RANKINGS, ask, photo, queries, request
+from second_judge import MODEL, MODEL_NAME, RANKINGS, ask, photo, queries, request
 import vertex
 
 JUDGMENTS = run.DATA / "shade_judgments.jsonl"
@@ -139,8 +139,8 @@ def report():
     answers = Counter(done[q["id"], a, b] for q in qs for x, y in verdict[q["id"]] for a, b in ((x, y), (y, x)))
     chosen = sum(v != 0.5 for v in every)
     lines = ["# Order of colour shades", "",
-             f"Judge {MODEL}: two photos and the query, never the ranking. {len(qs)} test queries that ask for a shade, "
-             "with every pair of their shown relevant products of the same grade, in both orders of the photos. Means "
+             f"Judge {MODEL_NAME}: two photos and the query, never the ranking. {len(qs)} test queries that ask for a "
+             "shade, with every pair of their shown relevant products of the same grade, in both orders of the photos. Means "
              "with 95% bootstrap intervals over queries; differences paired by query.", "",
              f"- pairs: {len(every)}; the same product chosen in both orders: {chosen} ({chosen / len(every):.0%}), the "
              "others are ties",

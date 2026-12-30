@@ -12,7 +12,6 @@ RANKING = common.RANKING_DATA
 CONCEPTS_YAML = RANKING / "concepts.yaml"
 SCORES = RANKING / "concept_scores.parquet"
 FILE = "concepts.parquet"
-PREFIX = "concept__"
 
 
 def file_hash(path):
@@ -36,7 +35,7 @@ def build(index, concept_list, scores, names, embed):
             scored[category] = full
         if 0 < len(full) < len(ids):
             partial[category] = [len(full), len(ids)]
-    index = index.assign(**{PREFIX + i: wide[i].to_numpy(dtype=float) for i in ids})
+    index = index.assign(**{common.CONCEPT_PREFIX + i: wide[i].to_numpy(dtype=float) for i in ids})
     known = {r.id: r for r in names.itertuples()} if names is not None else {}
     rows = []
     for c in concept_list:

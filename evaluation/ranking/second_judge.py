@@ -11,6 +11,7 @@ import vertex
 
 ENDPOINT = "https://openrouter.ai/api/v1/chat/completions"
 MODEL = "anthropic/claude-haiku-5.5"
+MODEL_NAME = "Claude Haiku 5.5"
 RANKINGS = ("combined", "hybrid", "hybrid_jev_vision")
 
 

@@ -6,6 +6,8 @@ import random
 import threading
 import time
 
+import requests
+
 MODEL = "gemini-3.5-flash-lite"
 INPUT_RATE = 0.30 / 1_000_000
 OUTPUT_RATE = 2.50 / 1_000_000
@@ -27,7 +29,9 @@ def retry(f, attempts=4):
         try:
             return f()
         except Exception as e:
-            if attempt == attempts - 1 or not any(s in str(e) for s in ("429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE")):
+            passing = isinstance(e, (requests.ConnectionError, requests.Timeout)) \
+                or any(s in str(e) for s in ("429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE"))
+            if attempt == attempts - 1 or not passing:
                 raise
             time.sleep(2 ** attempt + random.random())
 

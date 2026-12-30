@@ -3,6 +3,7 @@ import csv
 from concurrent.futures import ThreadPoolExecutor
 import json
 import random
+import sqlite3
 import time
 from pathlib import Path
 
@@ -14,13 +15,12 @@ REPO = Path(__file__).resolve().parents[1]
 RANKING_DATA = REPO / "ranking" / "data"
 DATA = REPO / "product_search" / "data"
 DATASET = REPO / "data/processed/fashiongen"
-PILOT = DATASET / "pilot_9922"
-FEATURES = PILOT / "products.parquet"
-EMBEDDINGS = PILOT / "embeddings"
-INDEX = "index.parquet"
-ENHANCED_IMAGE_EMBEDDINGS = RANKING_DATA / "enhanced_image_embeddings.parquet"
+FEATURES = REPO / "feature_extraction/results/runs/fashiongen_full/products.parquet"
+EMBEDDINGS = RANKING_DATA / "product_embeddings"
+CATALOG = "catalog.sqlite"
 META = "meta.json"
 FEATURE_VECTORS = "feature_embeddings.npz"
+CONCEPT_PREFIX = "concept__"
 JSON_COLUMNS = ["features", "feature_metadata", "exclusion_reasons"]
 EXCLUDED_PRODUCTS = RANKING_DATA / "excluded_products.csv"
 
@@ -136,11 +136,14 @@ class QueryEmbedder:
 
 
 def load_index(folder=DATA):
+    """The products of the catalog database with their concept scores as concept__<id>, and the metadata."""
     folder = Path(folder)
-    if not (folder / INDEX).is_file():
-        raise FileNotFoundError(f"{folder / INDEX} not found, run prepare.py first")
-    d = pd.read_parquet(folder / INDEX)
-    d = exclude_products(d)
+    if not (folder / CATALOG).is_file():
+        raise FileNotFoundError(f"{folder / CATALOG} not found, run prepare.py first")
+    db = sqlite3.connect(f"file:{folder / CATALOG}?mode=ro", uri=True)
+    d = exclude_products(pd.read_sql("select * from products order by rowid", db))
+    scores = db.execute("select product_id, concept, score from product_concepts").fetchall()
+    db.close()
     for k in ("features", "images"):
         d[k] = d[k].map(json.loads)
     meta = json.loads((folder / META).read_text(encoding="utf-8"))
@@ -150,4 +153,9 @@ def load_index(folder=DATA):
             info[key] = str(REPO / info[key])
     meta["products"] = len(d)
     meta["categories"] = d["category"].value_counts().to_dict()
-    return d.to_dict("records"), meta
+    products = d.to_dict("records")
+    by_id = {p["product_id"]: p for p in products}
+    for pid, concept, score in scores:
+        if pid in by_id:
+            by_id[pid][CONCEPT_PREFIX + concept] = score
+    return products, meta

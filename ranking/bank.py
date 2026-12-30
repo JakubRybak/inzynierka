@@ -8,7 +8,6 @@ from scipy.stats import rankdata
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 import common
-from concepts import PREFIX
 
 BANK = common.RANKING_DATA / "phrase_bank.jsonl"
 VECTORS = "bank_embeddings.npz"
@@ -138,8 +137,9 @@ class BankRanker:
             concept_categories = dict.fromkeys(concept_categories, self.concept_ids)
         self.scored = {c: set(v) for c, v in concept_categories.items()}
         self.concept_column = {c: j for j, c in enumerate(self.concept_ids)}
-        self.concepts = np.array([[p.get(PREFIX + c, np.nan) for c in self.concept_ids] for p in products],
-                                 dtype=float) if self.concept_ids else np.zeros((len(products), 0))
+        columns = [common.CONCEPT_PREFIX + c for c in self.concept_ids]
+        self.concepts = np.array([[p.get(c, np.nan) for c in columns] for p in products],
+                                 dtype=float) if columns else np.zeros((len(products), 0))
         self.concept_E = common.normalize(np.asarray(concept_vectors, np.float32)) \
             if concept_vectors is not None and len(self.concept_ids) else None
 

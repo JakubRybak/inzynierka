@@ -4,40 +4,40 @@ Test queries read by the real parser. The vector search orders the whole catalog
 
 ## benchmark_parser
 
-279 queries with a relevant product in the catalogue, 233 of them with at least ten candidates after the filters; 47 queries with none.
+321 queries with a relevant product in the catalogue, 273 of them with at least ten candidates after the filters; 29 queries with none.
 
 | method | relevant shown | excellent shown | wrong shown | P@1 | empty results | nDCG@10, 10+ candidates | vs our search |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| vector search, description | 51.4% | 39.6% | 15.2% | 64.9% | 0 | 0.647 [0.615, 0.678] | -0.182 [-0.215, -0.150] |
-| vector search, description and image | 59.3% | 46.2% | 9.4% | 75.3% | 0 | 0.736 [0.707, 0.764] | -0.093 [-0.118, -0.067] |
-| our search, filters + first stage | 65.6% | 51.5% | 2.6% | 81.0% | 1 | 0.772 [0.740, 0.802] | -0.057 [-0.072, -0.043] |
-| our search, filters + both stages | 68.6% | 54.3% | 1.9% | 87.8% | 1 | 0.828 [0.800, 0.856] |  |
+| vector search, description | 55.5% | 41.8% | 14.7% | 68.8% | 0 | 0.634 [0.603, 0.666] | -0.193 [-0.223, -0.165] |
+| vector search, description and image | 65.9% | 51.5% | 7.9% | 77.9% | 0 | 0.750 [0.721, 0.777] | -0.078 [-0.103, -0.054] |
+| our search, filters + first stage | 70.7% | 56.3% | 3.4% | 81.0% | 4 | 0.774 [0.742, 0.803] | -0.054 [-0.066, -0.042] |
+| our search, filters + both stages | 74.1% | 60.5% | 3.0% | 85.7% | 4 | 0.828 [0.800, 0.854] |  |
 
-Queries with no relevant product in the catalogue (47):
+Queries with no relevant product in the catalogue (29):
 
 | method | wrong shown | empty results |
 | --- | ---: | ---: |
-| vector search, description | 30.9% | 0 |
-| vector search, description and image | 26.4% | 0 |
-| our search, filters + first stage | 18.6% | 1 |
-| our search, filters + both stages | 19.3% | 1 |
+| vector search, description | 30.7% | 0 |
+| vector search, description and image | 23.4% | 0 |
+| our search, filters + first stage | 20.6% | 1 |
+| our search, filters + both stages | 18.8% | 1 |
 
 ## catalogue
 
-420 queries with a relevant product in the catalogue, 340 of them with at least ten candidates after the filters; 20 queries with none.
+433 queries with a relevant product in the catalogue, 374 of them with at least ten candidates after the filters; 7 queries with none.
 
 | method | relevant shown | excellent shown | wrong shown | P@1 | empty results | nDCG@10, 10+ candidates | vs our search |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| vector search, description | 64.6% | 55.3% | 12.9% | 80.2% | 0 | 0.764 [0.740, 0.787] | -0.124 [-0.151, -0.097] |
-| vector search, description and image | 72.6% | 62.7% | 6.2% | 86.7% | 0 | 0.844 [0.823, 0.864] | -0.044 [-0.065, -0.022] |
-| our search, filters + first stage | 78.6% | 67.8% | 3.5% | 85.0% | 15 | 0.837 [0.813, 0.861] | -0.051 [-0.062, -0.040] |
-| our search, filters + both stages | 81.6% | 71.6% | 3.5% | 91.0% | 15 | 0.888 [0.867, 0.909] |  |
+| vector search, description | 74.3% | 64.6% | 10.3% | 84.5% | 0 | 0.786 [0.764, 0.808] | -0.110 [-0.136, -0.085] |
+| vector search, description and image | 83.5% | 74.5% | 3.7% | 92.1% | 0 | 0.886 [0.868, 0.902] | -0.011 [-0.030, +0.012] |
+| our search, filters + first stage | 83.0% | 74.2% | 3.2% | 84.8% | 25 | 0.853 [0.829, 0.877] | -0.043 [-0.054, -0.032] |
+| our search, filters + both stages | 85.7% | 78.7% | 3.0% | 89.1% | 25 | 0.896 [0.875, 0.917] |  |
 
-Queries with no relevant product in the catalogue (20):
+Queries with no relevant product in the catalogue (7):
 
 | method | wrong shown | empty results |
 | --- | ---: | ---: |
-| vector search, description | 38.5% | 0 |
-| vector search, description and image | 33.0% | 0 |
-| our search, filters + first stage | 17.5% | 8 |
-| our search, filters + both stages | 16.7% | 8 |
+| vector search, description | 50.0% | 0 |
+| vector search, description and image | 48.6% | 0 |
+| our search, filters + first stage | 0.0% | 4 |
+| our search, filters + both stages | 0.0% | 4 |

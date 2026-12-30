@@ -13,7 +13,7 @@ import numpy as np
 
 import run
 import report as tables
-from second_judge import MODEL, RANKINGS, ask, photo, queries, request
+from second_judge import MODEL, MODEL_NAME, RANKINGS, ask, photo, queries, request
 import jev_reranker
 import vertex
 
@@ -106,8 +106,8 @@ def table(module, qs, done):
 def report():
     done = judged()
     lines = ["# Parts of the query, product by product", "",
-             f"Judge {MODEL}, one call per query and product: it sees the query, the product's photo and text, never the "
-             "ranking. Attribute precision@10: share of the shown products that have what the query asks for (yes 1, "
+             f"Judge {MODEL_NAME}, one call per query and product: it sees the query, the product's photo and text, never "
+             "the ranking. Attribute precision@10: share of the shown products that have what the query asks for (yes 1, "
              "partly 0.5, no and cannot tell 0); violations@10: share that has what the query rules out. Means over "
              "queries with 95% bootstrap intervals; differences paired by query.", ""]
     for module, title in TITLES.items():

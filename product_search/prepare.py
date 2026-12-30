@@ -1,4 +1,4 @@
-"""Builds the search index, the catalog database and the embeddings of the ranking in data/; only what is new is embedded.
+"""Builds the catalog database and the embeddings of the ranking in data/; only what is new is embedded.
 
     python product_search/prepare.py
 """
@@ -59,8 +59,11 @@ def main():
     rows.to_parquet(output / concepts.FILE, index=False)
     print(f"Concepts: {len(rows)}" + "".join(f"; {c}: only {a} of {b} scored" for c, (a, b) in partial.items()))
 
-    d.assign(features=d["features"].map(lambda f: json.dumps(f, ensure_ascii=False, sort_keys=True)),
-             images=d["images"].map(json.dumps)).to_parquet(output / common.INDEX, index=False)
+    scores = d.melt("product_id", [c for c in d if c.startswith(common.CONCEPT_PREFIX)], "concept", "score").dropna()
+    scores["concept"] = scores["concept"].str.removeprefix(common.CONCEPT_PREFIX)
+    (output / common.CATALOG).unlink(missing_ok=True)
+    database.create(d.to_dict("records"), output / common.CATALOG, scores.itertuples(index=False, name=None)).close()
+    print(f"Database: {output / common.CATALOG}")
     meta = dict(created=datetime.now().isoformat(timespec="seconds"),
                 features=[common.repo_relative(p) for p in args.features],
                 dataset=common.repo_relative(common.DATASET), embeddings=common.repo_relative(args.embeddings),
@@ -71,13 +74,8 @@ def main():
                               scores=common.repo_relative(concepts.SCORES),
                               scores_sha256=concepts.file_hash(concepts.SCORES), scored=scored))
     (output / common.META).write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"Index: {output / common.INDEX}")
 
     products, _ = common.load_index(output)
-    (output / database.FILE).unlink(missing_ok=True)
-    database.create(products, output / database.FILE).close()
-    print(f"Database: {output / database.FILE}")
-
     vectors, new = bank.embed_bank(bank.load_rows(), embedder, output)
     print(f"Phrase bank: {len(vectors)} phrases ({new} new)")
     names = list(pd.read_parquet(colours.NAMES)["name"])

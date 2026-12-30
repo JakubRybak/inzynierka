@@ -20,7 +20,7 @@ import batch
 import common
 import vertex
 from product_colors import stratified
-from score_concepts import images as original_images
+from score_concepts import images
 
 SYSTEM = Path(__file__).resolve().parent / "prompts/detail_system.txt"
 DATA = common.DATA / "product_details"
@@ -32,20 +32,6 @@ THINKING = "MINIMAL"
 DETAILED = re.compile(r"lace|sequin|bead|embroider|ruffle|fringe|stud|crochet|eyelet|cable|quilt|mesh|sheer|pleat|"
                       r"cut-?out|slit|graphic|print|logo|distress|ripped|patch|tie-dye|bow|tassel|feather|metallic|"
                       r"velvet|appliqu", re.I)
-
-
-def images(p):
-    """The photos of a request, as paths in the dataset folder: the enhanced front photo (1024 px) when there is one,
-    and the original back photo."""
-    paths = original_images(p)
-    front = f"{common.PILOT.name}/images_enhanced/{p['product_id']}/{p['product_id']}_id_gridfs_1.webp"
-    if paths and "id_gridfs_1." in paths[0] and (common.DATASET / front).is_file():
-        paths = [front] + paths[1:]
-    return paths
-
-
-def mime(path):
-    return "image/webp" if str(path).endswith(".webp") else "image/png"
 
 
 def singular(word):
@@ -85,8 +71,8 @@ def user_text(p):
 
 def body(p, uri=None):
     """The request; uri(path) gives the Cloud Storage URI of a photo for a batch request, otherwise photos go inline."""
-    photos = [{"fileData": {"mimeType": mime(path), "fileUri": uri(path)}} if uri else
-              {"inlineData": {"mimeType": mime(path), "data": base64.b64encode((common.DATASET / path).read_bytes())
+    photos = [{"fileData": {"mimeType": "image/png", "fileUri": uri(path)}} if uri else
+              {"inlineData": {"mimeType": "image/png", "data": base64.b64encode((common.DATASET / path).read_bytes())
                               .decode()}} for path in images(p)]
     config = {"temperature": 0, "maxOutputTokens": 1024, "mediaResolution": "MEDIA_RESOLUTION_MEDIUM",
               "responseMimeType": "application/json", "responseSchema": schema(),
@@ -142,7 +128,7 @@ def review(log, products, path):
         p = by_id.get(r["product_id"])
         if p is None:
             continue
-        photos = "".join(f'<img src="data:{mime(path)};base64,'
+        photos = "".join('<img src="data:image/png;base64,'
                          f'{base64.b64encode((common.DATASET / path).read_bytes()).decode()}">' for path in images(p))
         chips = "".join(f'<span class="chip {d["extent"]}">{html.escape(d["name"])} · {d["extent"]}'
                         f'{" · " + d["evidence"] if d.get("evidence") else ""}</span>'
