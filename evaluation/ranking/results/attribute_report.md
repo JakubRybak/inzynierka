@@ -1,71 +1,71 @@
 # Parts of the query, product by product
 
-Judge anthropic/claude-haiku-5.5, one call per query and product: it sees the query, the product's photo and text, never the ranking. Attribute precision@10: share of the shown products that have what the query asks for (yes 1, partly 0.5, no and cannot tell 0); violations@10: share that has what the query rules out. Means over queries with 95% bootstrap intervals; differences paired by query.
+Judge Claude Haiku 5.5, one call per query and product: it sees the query, the product's photo and text, never the ranking. Attribute precision@10: share of the shown products that have what the query asks for (yes 1, partly 0.5, no and cannot tell 0); violations@10: share that has what the query rules out. Means over queries with 95% bootstrap intervals; differences paired by query.
 
 ## Occasion, style or season (test queries)
 
-Verdicts: yes 1167, partly 1402, no 426.
+Verdicts: yes 1514, partly 1347, no 410.
 
-### all (196 queries)
-
-| ranking | attribute precision@10 | vs combined | vs hybrid | wins / losses / ties vs combined | cannot tell |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| combined | 0.607 [0.573, 0.641] |  | -0.023 [-0.034, -0.012] |  | 0% |
-| hybrid | 0.630 [0.594, 0.664] | +0.023 [+0.012, +0.034] |  | 71 / 37 / 88 | 0% |
-| hybrid_jev_vision | 0.648 [0.613, 0.682] | +0.041 [+0.029, +0.054] | +0.018 [+0.011, +0.027] | 93 / 31 / 72 | 0% |
-
-### benchmark (124 queries)
+### all (205 queries)
 
 | ranking | attribute precision@10 | vs combined | vs hybrid | wins / losses / ties vs combined | cannot tell |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| combined | 0.573 [0.531, 0.613] |  | -0.019 [-0.033, -0.004] |  | 0% |
-| hybrid | 0.593 [0.548, 0.635] | +0.019 [+0.004, +0.033] |  | 42 / 28 / 54 | 0% |
-| hybrid_jev_vision | 0.606 [0.564, 0.649] | +0.033 [+0.017, +0.048] | +0.014 [+0.004, +0.024] | 52 / 23 / 49 | 0% |
+| combined | 0.656 [0.621, 0.689] |  | -0.026 [-0.040, -0.012] |  | 0% |
+| hybrid | 0.682 [0.646, 0.715] | +0.026 [+0.012, +0.040] |  | 84 / 42 / 79 | 0% |
+| hybrid_jev_vision | 0.697 [0.661, 0.729] | +0.041 [+0.027, +0.056] | +0.015 [+0.007, +0.023] | 89 / 36 / 80 | 0% |
 
-### catalogue (72 queries)
+### benchmark (135 queries)
 
 | ranking | attribute precision@10 | vs combined | vs hybrid | wins / losses / ties vs combined | cannot tell |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| combined | 0.664 [0.610, 0.719] |  | -0.029 [-0.044, -0.013] |  | 0% |
-| hybrid | 0.693 [0.641, 0.746] | +0.029 [+0.013, +0.044] |  | 29 / 9 / 34 | 0% |
-| hybrid_jev_vision | 0.719 [0.665, 0.774] | +0.056 [+0.035, +0.075] | +0.026 [+0.014, +0.039] | 41 / 8 / 23 | 0% |
+| combined | 0.629 [0.588, 0.670] |  | -0.025 [-0.042, -0.008] |  | 0% |
+| hybrid | 0.653 [0.610, 0.697] | +0.025 [+0.008, +0.042] |  | 51 / 26 / 58 | 0% |
+| hybrid_jev_vision | 0.666 [0.623, 0.708] | +0.037 [+0.020, +0.056] | +0.013 [+0.001, +0.024] | 54 / 26 / 55 | 0% |
+
+### catalogue (70 queries)
+
+| ranking | attribute precision@10 | vs combined | vs hybrid | wins / losses / ties vs combined | cannot tell |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| combined | 0.709 [0.650, 0.764] |  | -0.029 [-0.051, -0.005] |  | 0% |
+| hybrid | 0.737 [0.681, 0.793] | +0.029 [+0.005, +0.051] |  | 33 / 16 / 21 | 0% |
+| hybrid_jev_vision | 0.756 [0.699, 0.811] | +0.048 [+0.025, +0.070] | +0.019 [+0.009, +0.030] | 35 / 10 / 25 | 0% |
 
 ## Detail (test queries)
 
-Verdicts: yes 1021, partly 306, no 779, cannot tell 289.
+Verdicts: yes 1529, partly 293, no 619, cannot tell 355.
 
-### all (168 queries)
-
-| ranking | attribute precision@10 | vs combined | vs hybrid | wins / losses / ties vs combined | cannot tell |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| combined | 0.509 [0.457, 0.562] |  | +0.000 [-0.015, +0.015] |  | 10% |
-| hybrid | 0.509 [0.458, 0.561] | -0.000 [-0.015, +0.015] |  | 33 / 42 / 93 | 11% |
-| hybrid_jev_vision | 0.550 [0.500, 0.603] | +0.041 [+0.027, +0.056] | +0.041 [+0.028, +0.055] | 58 / 18 / 92 | 10% |
-
-### benchmark (80 queries)
+### all (191 queries)
 
 | ranking | attribute precision@10 | vs combined | vs hybrid | wins / losses / ties vs combined | cannot tell |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| combined | 0.468 [0.392, 0.545] |  | +0.015 [-0.002, +0.034] |  | 9% |
-| hybrid | 0.453 [0.379, 0.529] | -0.015 [-0.034, +0.002] |  | 14 / 22 / 44 | 10% |
-| hybrid_jev_vision | 0.490 [0.415, 0.562] | +0.022 [+0.006, +0.039] | +0.037 [+0.021, +0.054] | 26 / 12 / 42 | 9% |
+| combined | 0.606 [0.556, 0.656] |  | +0.021 [+0.003, +0.040] |  | 11% |
+| hybrid | 0.585 [0.532, 0.636] | -0.021 [-0.040, -0.003] |  | 31 / 50 / 110 | 13% |
+| hybrid_jev_vision | 0.630 [0.577, 0.681] | +0.024 [+0.010, +0.038] | +0.045 [+0.029, +0.063] | 55 / 34 / 102 | 13% |
 
-### catalogue (88 queries)
+### benchmark (97 queries)
 
 | ranking | attribute precision@10 | vs combined | vs hybrid | wins / losses / ties vs combined | cannot tell |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| combined | 0.547 [0.479, 0.620] |  | -0.013 [-0.035, +0.008] |  | 11% |
-| hybrid | 0.561 [0.491, 0.634] | +0.013 [-0.008, +0.035] |  | 19 / 20 / 49 | 11% |
-| hybrid_jev_vision | 0.605 [0.534, 0.675] | +0.058 [+0.037, +0.081] | +0.045 [+0.028, +0.065] | 32 / 6 / 50 | 11% |
+| combined | 0.557 [0.485, 0.624] |  | +0.010 [-0.020, +0.038] |  | 11% |
+| hybrid | 0.547 [0.476, 0.615] | -0.010 [-0.038, +0.020] |  | 19 / 20 / 58 | 12% |
+| hybrid_jev_vision | 0.586 [0.515, 0.658] | +0.029 [+0.008, +0.052] | +0.039 [+0.016, +0.064] | 29 / 15 / 53 | 12% |
+
+### catalogue (94 queries)
+
+| ranking | attribute precision@10 | vs combined | vs hybrid | wins / losses / ties vs combined | cannot tell |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| combined | 0.657 [0.587, 0.729] |  | +0.033 [+0.009, +0.059] |  | 11% |
+| hybrid | 0.624 [0.554, 0.699] | -0.033 [-0.059, -0.009] |  | 12 / 30 / 52 | 13% |
+| hybrid_jev_vision | 0.676 [0.606, 0.747] | +0.018 [+0.001, +0.037] | +0.051 [+0.029, +0.076] | 26 / 19 / 49 | 13% |
 
 ## Negation (generated queries, also used to develop the ranking)
 
-Verdicts: has it 377, does not have it 847, cannot tell 142.
+Verdicts: has it 373, does not have it 842, cannot tell 158.
 
 ### all (65 queries)
 
 | ranking | violations@10 (has what the query rules out) | vs combined | vs hybrid | wins / losses / ties vs combined | cannot tell |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| combined | 0.488 [0.418, 0.557] |  | +0.388 [+0.317, +0.454] |  | 7% |
-| hybrid | 0.100 [0.060, 0.149] | -0.388 [-0.454, -0.317] |  | 58 / 2 / 5 | 13% |
-| hybrid_jev_vision | 0.034 [0.009, 0.072] | -0.454 [-0.528, -0.377] | -0.066 [-0.098, -0.038] | 59 / 1 / 5 | 12% |
+| combined | 0.503 [0.434, 0.571] |  | +0.429 [+0.351, +0.502] |  | 7% |
+| hybrid | 0.074 [0.035, 0.118] | -0.429 [-0.502, -0.351] |  | 60 / 2 / 3 | 17% |
+| hybrid_jev_vision | 0.035 [0.011, 0.068] | -0.468 [-0.542, -0.392] | -0.038 [-0.071, -0.012] | 61 / 2 / 2 | 15% |

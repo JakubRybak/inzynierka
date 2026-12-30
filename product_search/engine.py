@@ -7,7 +7,6 @@ import time
 import traceback
 
 import numpy as np
-import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ranking"))
 import bank
@@ -131,15 +130,12 @@ class SearchEngine(hybrid.Ranker):
 
 
 def load_product_embeddings(products, meta):
-    """Embeddings of the descriptions and of the 1024 px photos, aligned with the products."""
-    _, text, _ = common.load_embeddings(meta["embeddings"])
-    stored = pd.read_parquet(common.ENHANCED_IMAGE_EMBEDDINGS, columns=["product_id", "embedding"])
-    image = dict(zip(stored["product_id"], stored["embedding"]))
+    """Embeddings of the descriptions and of the photos, aligned with the products."""
+    _, text, image = common.load_embeddings(meta["embeddings"])
     missing = [p["product_id"] for p in products if p["product_id"] not in text or p["product_id"] not in image]
     if missing:
         raise SystemExit(f"No embeddings for {len(missing)} products, e.g. {missing[:3]}")
-    return [common.normalize(np.stack([np.asarray(vectors[p["product_id"]], np.float32) for p in products]))
-            for vectors in (text, image)]
+    return [common.normalize(np.stack([vectors[p["product_id"]] for p in products])) for vectors in (text, image)]
 
 
 def load_feature_embeddings(products, folder=common.DATA):
@@ -156,7 +152,7 @@ def load_engine(parser=None, embedder=None, folder=common.DATA):
     products, meta = common.load_index(folder)
     rows, stored = bank.load_rows(), np.load(folder / bank.VECTORS)
     colour_data, detail_data = colours.load(products, folder), details.load(products, folder)
-    db = database.connect(folder / database.FILE)
+    db = database.connect(folder / common.CATALOG)
     if {i for i, in db.execute("select product_id from products")} != {p["product_id"] for p in products} \
             or stored["phrases"].tolist() != [r["phrase"] for r in rows] or colour_data is None or detail_data is None:
         raise SystemExit("The index does not match the ranking data; rerun prepare.py")

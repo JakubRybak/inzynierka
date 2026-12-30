@@ -4,6 +4,7 @@ import html
 import io
 import json
 import math
+import os
 from pathlib import Path
 import random
 import sys
@@ -34,11 +35,9 @@ VISION_INSTRUCTIONS = (
     "decoration from the photo; use the text for material composition. Focus on the garment being sold, not the "
     "model, other clothing, accessories or background. A detail hidden from this view is unknown, not absent. "
     "If photo is null, judge from the text only and do not invent visual evidence.")
-# measured on 10 dev queries: $0.0010 per search against $0.0040 with 1024 px photos, in a third of the time; the
-# grades of both agree (Spearman 0.82)
 MAX_IMAGE_SIZE = 384
 MIN_IMAGE_SIZE = 280  # Jev requires at least 280 px on each side.
-PHOTO_CACHE = common.DATA / f"jev_photos_{MAX_IMAGE_SIZE}"
+PHOTO_CACHE = common.DATA / "jev_photos"
 
 
 class NoProductImages(ValueError):
@@ -46,7 +45,7 @@ class NoProductImages(ValueError):
 
 
 def product_photo(product, image_dir, cache=None):
-    """Prefer the enhanced main photo; return an upright JPEG of at most MAX_IMAGE_SIZE px or None if none can be read.
+    """The main photo as an upright JPEG of MIN_IMAGE_SIZE to MAX_IMAGE_SIZE px, or None if no photo can be read.
     cache: a folder that keeps the JPEG of every product once made, so a later search only reads it."""
     pid = product.get("product_id")
     cached = Path(cache) / f"{pid}.jpg" if cache is not None and pid else None
@@ -56,10 +55,8 @@ def product_photo(product, image_dir, cache=None):
 
     root = Path(image_dir).resolve()
     paths = sorted(product.get("images") or [], key=lambda p: not Path(p).stem.endswith("_id_gridfs_1"))
-    if pid:
-        paths.insert(0, Path(common.PILOT.name) / "images_enhanced" / pid / f"{pid}_id_gridfs_1.webp")
     for name in paths:
-        path = (root / name).resolve()
+        path = Path(os.path.normpath(root / name))  # does not follow links: the photo folder may be one
         if not path.is_relative_to(root):
             continue
         try:

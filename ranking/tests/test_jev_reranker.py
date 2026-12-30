@@ -66,22 +66,6 @@ class Photos(unittest.TestCase):
             self.assertLess(g + b, 10)
         self.assertEqual((self.root / "p_id_gridfs_1.png").read_bytes(), original)
 
-    def test_enhanced_photo_is_preferred_at_most_max_size(self):
-        enhanced = self.root / "pilot_9922/images_enhanced/p/p_id_gridfs_1.webp"
-        enhanced.parent.mkdir(parents=True)
-        Image.new("RGB", (1024, 1024), "red").save(enhanced, lossless=True)
-        Image.new("RGB", (256, 256), "blue").save(self.root / "p_id_gridfs_1.png")
-        original = enhanced.read_bytes()
-        for images in (["p_id_gridfs_1.png"], []):
-            with self.subTest(images=images):
-                p = dict(product_id="p", images=images)
-                with decode_photo(jev.product_photo(p, self.root)) as im:
-                    self.assertEqual(im.size, (jev.MAX_IMAGE_SIZE, jev.MAX_IMAGE_SIZE))
-                    r, g, b = im.getpixel((jev.MAX_IMAGE_SIZE // 2, jev.MAX_IMAGE_SIZE // 2))
-                    self.assertGreater(r, 240)
-                    self.assertLess(g + b, 10)
-        self.assertEqual(enhanced.read_bytes(), original)
-
     def test_cached_photo_is_read_again_without_the_source(self):
         Image.new("RGB", (256, 256), "green").save(self.root / "q_id_gridfs_1.png")
         p = dict(product_id="q", images=["q_id_gridfs_1.png"])
@@ -93,10 +77,7 @@ class Photos(unittest.TestCase):
         self.assertIsNone(jev.product_photo(p, self.root))
         self.assertEqual(jev.prepare_photos([p], self.root, cache), 0)
 
-    def test_unreadable_enhanced_photo_uses_original_at_minimum_size(self):
-        enhanced = self.root / "pilot_9922/images_enhanced/p/p_id_gridfs_1.webp"
-        enhanced.parent.mkdir(parents=True)
-        enhanced.write_text("broken image")
+    def test_small_photo_is_enlarged_to_the_minimum_size(self):
         Image.new("RGB", (256, 256), "blue").save(self.root / "p_id_gridfs_1.png")
         p = dict(product_id="p", images=["p_id_gridfs_1.png"])
         with decode_photo(jev.product_photo(p, self.root)) as im:
@@ -233,10 +214,6 @@ class Integration(unittest.TestCase):
         self.assertIn("showing the hybrid ranking", out["warnings"][0])
 
     def test_vision_uses_hybrid_and_pairs_each_text_with_its_own_photo(self):
-        for pid in ("d1", "d2", "d3"):
-            enhanced = self.image_dir / "pilot_9922/images_enhanced" / pid / f"{pid}_id_gridfs_1.webp"
-            enhanced.parent.mkdir(parents=True)
-            Image.new("RGB", (1024, 1024), "red" if pid == "d2" else "blue").save(enhanced, lossless=True)
         base = self.engine.search("white dress", "hybrid")
         out = self.engine.search("white dress", "hybrid_jev_vision")
         self.assertEqual(out["rerank"]["status"], "applied")
@@ -256,9 +233,9 @@ class Integration(unittest.TestCase):
         for label, product in body["state"]["PRODUCTS"].items():
             pid = product["text"].split(" | ")[0]
             with Image.open(io.BytesIO(photos[product["photo"]])) as im:
-                self.assertEqual(im.size, (jev.MAX_IMAGE_SIZE, jev.MAX_IMAGE_SIZE))
-                expected = (255, 0, 0) if pid == "d2" else (0, 0, 255)
-                middle = (jev.MAX_IMAGE_SIZE // 2, jev.MAX_IMAGE_SIZE // 2)
+                self.assertEqual(im.size, (jev.MIN_IMAGE_SIZE, jev.MIN_IMAGE_SIZE))
+                expected = (255, 255, 255) if pid == "d2" else (0, 0, 0)
+                middle = (jev.MIN_IMAGE_SIZE // 2, jev.MIN_IMAGE_SIZE // 2)
                 self.assertLess(sum(abs(a - b) for a, b in zip(im.getpixel(middle), expected)), 10)
             self.assertIn(f"Grade the product {label}.", body["questions"][label]["instructions"])
         json.dumps(out, allow_nan=False)

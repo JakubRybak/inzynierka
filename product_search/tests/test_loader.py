@@ -10,6 +10,7 @@ import pandas as pd
 TESTS = Path(__file__).resolve().parent
 sys.path[:0] = [str(TESTS), str(TESTS.parent), str(TESTS.parents[1] / "ranking")]
 import common
+import database
 from engine import load_feature_embeddings
 
 RECORDS = [
@@ -50,10 +51,10 @@ class LoadFeatures(unittest.TestCase):
 
     def test_existing_index_excludes_products_and_aligns_embeddings(self):
         records = [
-            dict(product_id="342903", category="Blouses", features="{}", images="[]"),
-            dict(product_id="101", category="Dresses", features="{}", images="[]"),
+            dict(product_id="342903", section="Shirts & Blouses", category="Blouses", features={}, images=[]),
+            dict(product_id="101", section="Dresses", category="Dresses", features={}, images=[]),
         ]
-        pd.DataFrame(records).to_parquet(self.d / common.INDEX)
+        database.create(records, self.d / common.CATALOG).close()
         (self.d / common.META).write_text(json.dumps({"products": 2, "categories": {"Blouses": 1, "Dresses": 1}}))
         np.savez(self.d / common.FEATURE_VECTORS, ids=["342903", "101"], vectors=[[1., 0.], [0., 1.]])
         products, meta = common.load_index(self.d)
@@ -65,8 +66,8 @@ class LoadFeatures(unittest.TestCase):
     def test_index_paths_are_kept_relative_to_the_repository(self):
         self.assertEqual(common.repo_relative(common.DATASET), "data/processed/fashiongen")
         self.assertEqual(common.repo_relative(self.d), str(self.d.resolve()))
-        pd.DataFrame([dict(product_id="101", category="Dresses", features="{}", images="[]")]).to_parquet(
-            self.d / common.INDEX)
+        database.create([dict(product_id="101", section="Dresses", category="Dresses", features={}, images=[])],
+                        self.d / common.CATALOG).close()
         (self.d / common.META).write_text(json.dumps(dict(dataset="data/processed/fashiongen", embeddings="/elsewhere",
                                                           concepts=dict(yaml="ranking/data/concepts.yaml"))))
         _, meta = common.load_index(self.d)

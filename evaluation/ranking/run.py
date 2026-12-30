@@ -116,7 +116,7 @@ def bilingual_parses():
 
 def benchmark_rows(split):
     """The benchmark queries with something to rank: a residual and at least two products that pass the filters."""
-    db = database.connect(common.DATA / database.FILE)
+    db = database.connect(common.DATA / common.CATALOG)
     return [r for r in benchmark_queries.ROWS if r["split"] == split and r["category"] and r["residual"]
             and len(database.filter_products(parser_adapter.to_condition(r), db)) > 1]
 
