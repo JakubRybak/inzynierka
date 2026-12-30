@@ -49,13 +49,16 @@ LATENCY = DATA / "latency.jsonl"
 EMBEDDINGS = DATA / "embeddings.sqlite"
 CATALOGUE = HERE / "catalogue_queries" / "queries.csv"
 NEGATION = HERE / "negation_queries" / "queries.csv"
+# the same queries in English and Polish, simple and complex, of the parser evaluation, and the parses of its parser
+BILINGUAL = HERE.parents[1] / "evaluation" / "query_parsing" / "benchmark" / "datasets"
+BILINGUAL_PARSES = HERE.parents[1] / "evaluation" / "query_parsing" / "results" / "benchmark_all.json"
 # random and combined order the products that pass the filters; vsm_text (the description) and vsm (the description and
 # the photo) order the whole catalogue by vector similarity alone, without the parser
 SEARCH = ("hybrid", "hybrid_jev_vision")
 BASELINES = ("random", "combined")
 VSM = ("vsm_text", "vsm")
 RANKINGS = dict(benchmark=BASELINES + SEARCH, benchmark_parser=VSM + SEARCH, catalogue=VSM + BASELINES + SEARCH,
-                negation=("combined",) + SEARCH)
+                negation=("combined",) + SEARCH, bilingual=BASELINES + SEARCH, bilingual_parser=SEARCH)
 COMPLETE = 20  # with at most this many candidates all of them are graded
 PARSE_COST, JEV_COST = 0.002, 0.001  # estimates in dollars per query
 LATENCY_QUERIES = 50
@@ -83,6 +86,34 @@ def negation_rows():
             for r in read_csv(NEGATION)]
 
 
+def bilingual_rows():
+    """Pairs of the same query in English and Polish with their reviewed parses. A pair is left out when its English
+    query is a dev query of the benchmark, on which the ranking was tuned, or outside the catalogue. The products of
+    both languages are graded against the English query, under the id of the pair (judge_id)."""
+    dev = {parser_adapter.normalize_text(r["query"]) for r in benchmark_queries.ROWS if r["split"] == "dev"}
+    out = []
+    for kind in ("simple", "complex"):
+        for k, (en, pl) in enumerate(zip(*(read_csv(BILINGUAL / f"{lang}_{kind}.csv") for lang in ("en", "pl")))):
+            if json.loads(en["expected_output"])["category"] is None or parser_adapter.normalize_text(en["query"]) in dev:
+                continue
+            for language, r in (("en", en), ("pl", pl)):
+                out.append(dict(json.loads(r["expected_output"]), id=f"bi-{kind}-{k:02d}-{language}", query=r["query"],
+                                language=language, kind=kind, judge_id=f"bi-{kind}-{k:02d}", judge_query=en["query"]))
+    return out
+
+
+def bilingual_parses():
+    """{(language, kind, query): the parse of the parser evaluation}."""
+    out = {}
+    for q in json.loads(BILINGUAL_PARSES.read_text(encoding="utf-8"))["queries"]:
+        stages = q["stages"]
+        parse = stages.get("two_stage_loose_qwen", {})
+        out[q["language"], q["complexity"], q["query"]] = dict(category=stages["category"]["category"],
+                                                               filters=parse.get("filters", []),
+                                                               residual=parse.get("residual", []))
+    return out
+
+
 def benchmark_rows(split):
     """The benchmark queries with something to rank: a residual and at least two products that pass the filters."""
     db = database.connect(common.DATA / database.FILE)
@@ -101,7 +132,7 @@ def latest_runs():
 
 def queries(split):
     """The queries of a split: benchmark (reviewed parses) and for dev the negation queries, for test the benchmark
-    again and the catalogue queries with the parses of the real parser."""
+    again and the catalogue queries with the parses of the real parser, and the bilingual queries with both."""
     out = [dict(r, set="benchmark", parse=r) for r in benchmark_rows(split)]
     if split == "dev":
         out += [dict(r, set="negation", split=split, parse=r) for r in negation_rows()]
@@ -109,6 +140,10 @@ def queries(split):
         parsed = parses()
         for name, rows in (("benchmark_parser", benchmark_rows(split)), ("catalogue", catalogue_rows())):
             out += [dict(r, set=name, split=split, parse=parsed[r["id"]]) for r in rows]
+        parsed = bilingual_parses()
+        for r in bilingual_rows():
+            out += [dict(r, set="bilingual", split=split, parse=r),
+                    dict(r, set="bilingual_parser", split=split, parse=parsed[r["language"], r["kind"], r["query"]])]
     return out
 
 
@@ -213,16 +248,19 @@ def load_pool():
 
 
 def grade(execute, budget_usd):
+    """Grades the products the rankings returned; a bilingual pair has one id and the English query."""
+    every = [q for split in ("dev", "test") for q in queries(split)]
+    key = {q["id"]: q.get("judge_id", q["id"]) for q in every}
+    asked = {key[q["id"]]: dict(q, query=q.get("judge_query", q["query"])) for q in every}
     pool, shown = load_pool(), {}
     for (name, qid, ranking), run in latest_runs().items():
         if name == "negation":  # graded only by attribute_judge.py
             continue
         products = {*run["top"], *run.get("candidates", [])}
-        shown.setdefault(qid, set()).update(products)
+        shown.setdefault(key[qid], set()).update(products)
         if ranking not in VSM:
-            pool.setdefault(qid, set()).update(products)
+            pool.setdefault(key[qid], set()).update(products)
     POOL.write_text("".join(json.dumps(dict(id=i, product_ids=sorted(p, key=int))) + "\n" for i, p in pool.items()))
-    asked = {q["id"]: q for split in ("dev", "test") for q in queries(split)}
     judge([dict(id=i, query=asked[i]["query"], category=asked[i]["category"],
                 product_ids=sorted(shown[i] | pool[i], key=int)) for i in asked if i in shown], execute, budget_usd)
 

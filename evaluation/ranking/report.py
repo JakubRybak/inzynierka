@@ -48,7 +48,7 @@ def table(runs, grades, ids, names, base_name):
     return lines
 
 
-def groups(name, hybrid, grades, languages):
+def groups(name, hybrid, grades, languages, kinds):
     """[(label, query ids)] of the tables of one set."""
     size = {i: r["n"] for i, r in hybrid.items()}
     ids = list(hybrid)
@@ -58,8 +58,10 @@ def groups(name, hybrid, grades, languages):
            ("candidates 2-9", [i for i in ids if 2 <= size[i] <= 9]),
            ("candidates 10-49", [i for i in ids if 10 <= size[i] <= 49]),
            ("candidates 50+", [i for i in ids if size[i] >= 50])]
-    if name == "catalogue":
+    if name in ("catalogue", "bilingual", "bilingual_parser"):
         out += [(f"language {g}", [i for i in ids if languages[i] == g]) for g in ("en", "pl")]
+    if name in ("bilingual", "bilingual_parser"):
+        out += [(f"{k} queries", [i for i in ids if kinds[i] == k]) for k in ("simple", "complex")]
     out += [(f"asks for {label}", [i for i in ids if t in hybrid[i].get("terms", [])]) for t, label in TERMS]
     return out + [("nothing hybrid adds to the whole query", [i for i in ids if not hybrid[i].get("terms")])]
 
@@ -80,6 +82,39 @@ def parser_lines(runs, grades):
             f"{len(pairs)} queries", ""]
 
 
+def bilingual_note(name):
+    """What the bilingual sets are."""
+    if name == "bilingual_parser":
+        return ["The queries of the bilingual set, with the parses of the parser saved by its evaluation "
+                "(`evaluation/query_parsing/results/benchmark_all.json`).", ""]
+    pairs = sum(len(run.read_csv(run.BILINGUAL / f"en_{kind}.csv")) for kind in ("simple", "complex"))
+    return [f"The queries of the parser evaluation (`evaluation/query_parsing/benchmark/datasets`): {pairs} pairs of the "
+            "same query in English and in Polish, simple and complex, with reviewed parses. "
+            f"{len(run.bilingual_rows()) // 2} pairs are kept; a pair is left out when its English query is a dev query "
+            "of the benchmark, on which the ranking was tuned, or outside the catalogue. The products of both languages "
+            "are graded against the English query.", ""]
+
+
+def bilingual_lines(runs, grades):
+    """The Polish version of a query against the English one: the difference of their nDCG@10, paired by query."""
+    pairs, kind = defaultdict(dict), {}
+    for r in run.bilingual_rows():
+        pairs[r["judge_id"]][r["language"]], kind[r["judge_id"]] = r["id"], r["kind"]
+    lines = ["### Polish against English", "",
+             f"nDCG@{K} of the Polish query minus that of the same query in English, paired by query; the products of "
+             "both are graded against the English query.", "",
+             "| parses | ranking | all pairs | simple | complex |", "| --- | --- | ---: | ---: | ---: |"]
+    for name, label in (("bilingual", "reviewed"), ("bilingual_parser", "parser")):
+        by = runs.get((name, "test"), {})
+        for ranking in [n for n in NAMES if n in by]:
+            ndcg = {i: metrics(r["top"], grades.get(i, {}))["ndcg"] for i, r in by[ranking].items()}
+            d = {j: ndcg[p["pl"]] - ndcg[p["en"]] for j, p in pairs.items()
+                 if ndcg.get(p["pl"]) is not None and ndcg.get(p["en"]) is not None}
+            cells = [interval([v for j, v in d.items() if k in (None, kind[j])], "+") for k in (None, "simple", "complex")]
+            lines.append(f"| {label} | {ranking} | " + " | ".join(cells) + " |")
+    return lines + [""]
+
+
 def ranking_report(runs, grades):
     lines = ["# Evaluation of the ranking", "",
              f"Means over queries with 95% bootstrap intervals. nDCG@{K}, MRR and P@1 over the judge's grades 0-3, with "
@@ -87,17 +122,21 @@ def ranking_report(runs, grades):
              f"without a relevant product no MRR or P@1. P@{K}: share of the shown products with a grade of at least "
              f"{RELEVANT}; errors@{K}: share with grade 0. The ideal order of nDCG is that of the graded products that "
              "pass the filters, because the rankings only order those.", ""]
-    languages = {r["id"]: r["language"] for r in run.catalogue_rows()}
+    languages = {r["id"]: r["language"] for r in run.catalogue_rows() + run.bilingual_rows()}
+    kinds = {r["id"]: r["kind"] for r in run.bilingual_rows()}
     for (name, split), by in runs.items():
         empty = sum(r["n"] == 0 for r in by["hybrid"].values())
-        lines += [f"## {name}, {split}", "", f"{empty} of {len(by['hybrid'])} queries have no product after the filters.", ""]
+        lines += [f"## {name}, {split}", ""] + (bilingual_note(name) if name.startswith("bilingual") else []) + [
+            f"{empty} of {len(by['hybrid'])} queries have no product after the filters.", ""]
         names = [n for n in NAMES if n in by]
-        for label, ids in groups(name, by["hybrid"], grades, languages):
+        for label, ids in groups(name, by["hybrid"], grades, languages, kinds):
             lines += [f"### {label} ({len(ids)} queries)", ""]
             if ids:
                 lines += table(by, grades, ids, names, "combined" if "combined" in by else "hybrid") + [""]
-    if ("benchmark_parser", "test") in runs:
-        lines += parser_lines(runs, grades)
+        if name == "benchmark_parser":
+            lines += parser_lines(runs, grades)
+        if name == "bilingual_parser":
+            lines += bilingual_lines(runs, grades)
     jev = [r["rerank"]["cost_usd"] for by in runs.values() for r in by["hybrid_jev_vision"].values()
            if r.get("rerank", {}).get("cost_usd")]
     parser = [r["cost_usd"] for r in run.parses().values() if r.get("cost_usd")]
@@ -158,8 +197,11 @@ def main():
         runs[r["set"], r["split"]][r["ranking"]][r["id"]] = r
     grades, pool = load_grades(), run.load_pool()
     filtered = {i: {p: g for p, g in by.items() if p in pool.get(i, ())} for i, by in grades.items()}
+    for r in run.bilingual_rows():  # both languages of a pair share its grades
+        filtered[r["id"]] = filtered.get(r["judge_id"], {})
     order = [(name, split) for name, split in (("benchmark", "dev"), ("benchmark", "test"), ("catalogue", "test"),
-                                               ("benchmark_parser", "test")) if (name, split) in runs]
+                                               ("benchmark_parser", "test"), ("bilingual", "test"),
+                                               ("bilingual_parser", "test")) if (name, split) in runs]
     RESULTS.mkdir(exist_ok=True)
     for path, lines in (("ranking_report.md", ranking_report({k: runs[k] for k in order}, filtered)),
                         ("vsm_report.md", vsm_report(runs, grades))):
